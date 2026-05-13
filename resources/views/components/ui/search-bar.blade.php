@@ -1,4 +1,9 @@
-@props(['placeholder' => 'Cari data...', 'filterTargetId' => null])
+@props([
+    'placeholder' => 'Cari data...', 
+    'filterTargetId' => null,
+    'name' => 'search',
+    'value' => ''
+])
 
 <div class="flex items-center w-full sm:w-auto">
     <!-- Tombol Filter (Hanya muncul jika parameter filterTargetId diisi) -->
@@ -10,9 +15,25 @@
     
     <!-- Input Pencarian -->
     <div class="relative w-full {{ $filterTargetId ? 'sm:w-56' : 'sm:w-64' }}">
-        <input type="text" placeholder="{{ $placeholder }}" class="w-full pl-3 pr-10 py-2 border border-gray-300 {{ $filterTargetId ? 'rounded-r-lg' : 'rounded-lg' }} focus:ring-blue-500 focus:border-blue-500 outline-none text-sm transition-colors">
-        <div class="absolute inset-y-0 right-0 pr-3 flex items-center pointer-events-none">
-            <svg class="w-4 h-4 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"></path></svg>
-        </div>
+        <input 
+            type="text" 
+            name="{{ $name }}"
+            value="{{ $value }}"
+            placeholder="{{ $placeholder }}" 
+            {{ $attributes->merge(['class' => 'w-full pl-3 pr-10 py-2 border border-gray-300 ' . ($filterTargetId ? 'rounded-r-lg' : 'rounded-lg') . ' focus:ring-blue-500 focus:border-blue-500 outline-none text-sm transition-colors']) }}
+        >
+        
+        <!-- Logika Penampilan Icon -->
+        @if($value)
+            <!-- Tombol X (Clear Search) - Kembali ke URL asli tanpa parameter -->
+            <a href="{{ request()->url() }}" class="absolute inset-y-0 right-0 pr-3 flex items-center text-gray-400 hover:text-red-500 transition-colors focus:outline-none cursor-pointer" title="Reset Pencarian">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path></svg>
+            </a>
+        @else
+            <!-- Icon Kaca Pembesar Default -->
+            <div class="absolute inset-y-0 right-0 pr-3 flex items-center pointer-events-none">
+                <svg class="w-4 h-4 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"></path></svg>
+            </div>
+        @endif
     </div>
 </div>

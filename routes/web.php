@@ -6,6 +6,7 @@ use App\Http\Controllers\Admin\RuanganController;
 use App\Http\Controllers\Admin\KasurController;
 use App\Http\Controllers\Admin\PenggunaController;
 use App\Http\Controllers\Admin\TindakanController;
+use App\Http\Controllers\Admisi\PasienController;
 use App\Http\Controllers\Auth\AuthController;
 use Illuminate\Support\Facades\Route;
 
@@ -74,15 +75,15 @@ Route::middleware('auth')->group(function () {
         Route::resource('pengguna', PenggunaController::class)->parameters([
             'pengguna' => 'pengguna'
         ]);
-        Route::get('/kamar', function () { return view('dashboard'); })->name('kamar.index');
-        Route::get('/ranjang', function () { return view('dashboard'); })->name('ranjang.index');
-        Route::get('/kode-icd', function () { return view('dashboard'); })->name('kode-icd.index');
     });
 
     // Admisi Routes
     Route::prefix('admisi')->name('admisi.')->group(function() {
         Route::get('/dashboard', function () { return view('dashboard'); })->name('dashboard');
-        Route::get('/pasien', function () { return view('dashboard'); })->name('pasien.index');
+        // Route Pasien
+        Route::resource('pasien', PasienController::class)->parameters([
+            'pasien' => 'pasien'
+        ]);
         Route::get('/rawat-inap', function () { return view('dashboard'); })->name('rawat-inap.index');
     });
 
