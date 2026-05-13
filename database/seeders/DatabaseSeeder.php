@@ -19,6 +19,7 @@ class DatabaseSeeder extends Seeder
             KelasSeeder::class,
             RuanganSeeder::class,
             KasurSeeder::class,
+            DiagnosisSeeder::class,
         ]);
     }
 }
