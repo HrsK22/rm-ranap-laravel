@@ -18,6 +18,7 @@ class DatabaseSeeder extends Seeder
             UserSeeder::class,
             KelasSeeder::class,
             RuanganSeeder::class,
+            KasurSeeder::class,
         ]);
     }
 }
