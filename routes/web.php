@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\Admin\KelasController;
+use App\Http\Controllers\Admin\RuanganController;
 use App\Http\Controllers\Auth\AuthController;
 use Illuminate\Support\Facades\Route;
 
@@ -40,8 +41,18 @@ Route::middleware('auth')->group(function () {
     // Admin Routes
     Route::prefix('admin')->name('admin.')->group(function() {
         Route::get('/dashboard', function () { return view('dashboard'); })->name('dashboard');
+        /* 
+        |--------------------------------------------------------------------------
+        | MASTER DATA ROUTES
+        |--------------------------------------------------------------------------
+        */
+        // Route Kelas
         Route::resource('kelas', KelasController::class)->parameters([
             'kelas' => 'kelas' // Memastikan parameter di URL bernama {kelas}
+        ]);
+        // Route Ruangan
+        Route::resource('ruangan', RuanganController::class)->parameters([
+            'ruangan' => 'ruangan'
         ]);
         Route::get('/pengguna', function () { return view('dashboard'); })->name('pengguna.index');
         Route::get('/kamar', function () { return view('dashboard'); })->name('kamar.index');
