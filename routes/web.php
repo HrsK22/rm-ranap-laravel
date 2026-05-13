@@ -4,6 +4,7 @@ use App\Http\Controllers\Admin\DiagnosisController;
 use App\Http\Controllers\Admin\KelasController;
 use App\Http\Controllers\Admin\RuanganController;
 use App\Http\Controllers\Admin\KasurController;
+use App\Http\Controllers\Admin\PenggunaController;
 use App\Http\Controllers\Admin\TindakanController;
 use App\Http\Controllers\Auth\AuthController;
 use Illuminate\Support\Facades\Route;
@@ -69,7 +70,10 @@ Route::middleware('auth')->group(function () {
         Route::resource('tindakan', TindakanController::class)->parameters([
             'tindakan' => 'tindakan'
         ]);
-        Route::get('/pengguna', function () { return view('dashboard'); })->name('pengguna.index');
+        // Route Pengguna (Akun)
+        Route::resource('pengguna', PenggunaController::class)->parameters([
+            'pengguna' => 'pengguna'
+        ]);
         Route::get('/kamar', function () { return view('dashboard'); })->name('kamar.index');
         Route::get('/ranjang', function () { return view('dashboard'); })->name('ranjang.index');
         Route::get('/kode-icd', function () { return view('dashboard'); })->name('kode-icd.index');
