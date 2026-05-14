@@ -6,6 +6,8 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasOne;
+use Illuminate\Database\Eloquent\Relations\HasMany; // Tambahkan ini
 
 class Pendaftaran extends Model
 {
@@ -43,5 +45,15 @@ class Pendaftaran extends Model
     public function dpjp(): BelongsTo
     {
         return $this->belongsTo(User::class, 'id_dpjp', 'id_user');
+    }
+
+    public function resumeMedis(): HasOne
+    {
+        return $this->hasOne(ResumeMedis::class, 'id_pendaftaran', 'id_pendaftaran');
+    }
+
+    public function cppts(): HasMany
+    {
+        return $this->hasMany(Cppt::class, 'id_pendaftaran', 'id_pendaftaran');
     }
 }

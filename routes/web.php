@@ -10,6 +10,7 @@ use App\Http\Controllers\Admisi\PasienController;
 use App\Http\Controllers\Admisi\PendaftaranController;
 use App\Http\Controllers\Perawat\CpptController as PerawatCpptController;
 use App\Http\Controllers\Dokter\CpptController as DokterCpptController;
+use App\Http\Controllers\Dokter\ResumeMedisController;
 use App\Http\Controllers\Auth\AuthController;
 use Illuminate\Support\Facades\Route;
 
@@ -118,6 +119,11 @@ Route::middleware('auth')->group(function () {
         Route::get('cppt', [DokterCpptController::class, 'index'])->name('cppt.index');
         Route::get('cppt/{pendaftaran}', [DokterCpptController::class, 'show'])->name('cppt.show');
         Route::patch('cppt/{pendaftaran}/verify/{cppt}', [DokterCpptController::class, 'verify'])->name('cppt.verify');
+
+        // Route Kelola Resume Medis
+        Route::get('resume-medis', [ResumeMedisController::class, 'index'])->name('resume-medis.index');
+        Route::get('resume-medis/{pendaftaran}/create', [ResumeMedisController::class, 'create'])->name('resume-medis.create');
+        Route::post('resume-medis/{pendaftaran}', [ResumeMedisController::class, 'store'])->name('resume-medis.store');
     });
 
     // Otoritas / Kepala Routes
