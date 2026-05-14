@@ -7,8 +7,10 @@ use App\Http\Controllers\Admin\KasurController;
 use App\Http\Controllers\Admin\PenggunaController;
 use App\Http\Controllers\Admin\TindakanController;
 use App\Http\Controllers\Admisi\PasienController;
+use App\Http\Controllers\Admisi\PendaftaranController;
 use App\Http\Controllers\Auth\AuthController;
 use Illuminate\Support\Facades\Route;
+
 
 /*
 |--------------------------------------------------------------------------
@@ -84,19 +86,22 @@ Route::middleware('auth')->group(function () {
         Route::resource('pasien', PasienController::class)->parameters([
             'pasien' => 'pasien'
         ]);
-        Route::get('/rawat-inap', function () { return view('dashboard'); })->name('rawat-inap.index');
+
+        Route::patch('pendaftaran/{pendaftaran}/cancel', [PendaftaranController::class, 'cancel'])
+             ->name('pendaftaran.cancel');
+        Route::resource('pendaftaran', PendaftaranController::class)->parameters([
+            'pendaftaran' => 'pendaftaran'
+        ]);
+        
     });
 
     // Dokter Routes
     Route::prefix('dokter')->name('dokter.')->group(function() {
         Route::get('/dashboard', function () { return view('dashboard'); })->name('dashboard');
-        Route::get('/cppt', function () { return view('dashboard'); })->name('cppt.index');
-        Route::get('/resume-medis', function () { return view('dashboard'); })->name('resume-medis.index');
     });
 
     // Otoritas / Kepala Routes
     Route::prefix('otoritas')->name('otoritas.')->group(function() {
         Route::get('/dashboard', function () { return view('dashboard'); })->name('dashboard');
-        Route::get('/verifikasi-resume', function () { return view('dashboard'); })->name('verifikasi-resume.index');
     });
 });
