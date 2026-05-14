@@ -22,6 +22,8 @@ class DatabaseSeeder extends Seeder
             DiagnosisSeeder::class,
             TindakanSeeder::class,
             PasienSeeder::class,
+            PendaftaranSeeder::class,
+            CpptSeeder::class,
         ]);
     }
 }
