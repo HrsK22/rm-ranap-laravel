@@ -118,11 +118,6 @@
                 CPPT Pasien
             </x-ui.nav-link>
 
-            <x-ui.nav-link href="{{ route('dokter.resume-medis.index') }}" :active="request()->is('dokter/resume-medis*')">
-                <svg class="w-5 h-5 mr-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4H5m14 0a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg>
-                Resume Medis Akhir
-            </x-ui.nav-link>
-
         <!-- MENU KHUSUS OTORITAS / KEPALA RM -->
         @elseif(Auth::user()->role === 'otoritas')
             <x-ui.nav-link href="{{ route('otoritas.dashboard') }}" :active="request()->is('otoritas/dashboard')">

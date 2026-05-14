@@ -8,6 +8,8 @@ use App\Http\Controllers\Admin\PenggunaController;
 use App\Http\Controllers\Admin\TindakanController;
 use App\Http\Controllers\Admisi\PasienController;
 use App\Http\Controllers\Admisi\PendaftaranController;
+use App\Http\Controllers\Perawat\CpptController as PerawatCpptController;
+use App\Http\Controllers\Dokter\CpptController as DokterCpptController;
 use App\Http\Controllers\Auth\AuthController;
 use Illuminate\Support\Facades\Route;
 
@@ -98,19 +100,24 @@ Route::middleware('auth')->group(function () {
     Route::prefix('perawat')->name('perawat.')->group(function() {
         Route::get('/dashboard', function () { return view('dashboard'); })->name('dashboard');
         
-        // Route khusus CPPT Perawat (Nested Resource: pendaftaran -> cppt)
-        Route::get('cppt', [App\Http\Controllers\Perawat\CpptController::class, 'index'])->name('cppt.index');
-        Route::get('cppt/{pendaftaran}', [App\Http\Controllers\Perawat\CpptController::class, 'show'])->name('cppt.show');
-        Route::get('cppt/{pendaftaran}/create', [App\Http\Controllers\Perawat\CpptController::class, 'create'])->name('cppt.create');
+        // Route khusus CPPT Perawat
+        Route::get('cppt', [PerawatCpptController::class, 'index'])->name('cppt.index');
+        Route::get('cppt/{pendaftaran}', [PerawatCpptController::class, 'show'])->name('cppt.show');
+        Route::get('cppt/{pendaftaran}/create', [PerawatCpptController::class, 'create'])->name('cppt.create');
         // PASTIKAN BARIS INI ADA DAN MENGGUNAKAN POST
-        Route::post('cppt/{pendaftaran}', [App\Http\Controllers\Perawat\CpptController::class, 'store'])->name('cppt.store');
-        Route::get('cppt/{pendaftaran}/edit/{cppt}', [App\Http\Controllers\Perawat\CpptController::class, 'edit'])->name('cppt.edit');
-        Route::put('cppt/{pendaftaran}/update/{cppt}', [App\Http\Controllers\Perawat\CpptController::class, 'update'])->name('cppt.update');
+        Route::post('cppt/{pendaftaran}', [PerawatCpptController::class, 'store'])->name('cppt.store');
+        Route::get('cppt/{pendaftaran}/edit/{cppt}', [PerawatCpptController::class, 'edit'])->name('cppt.edit');
+        Route::put('cppt/{pendaftaran}/update/{cppt}', [PerawatCpptController::class, 'update'])->name('cppt.update');
     });
 
     // Dokter Routes
     Route::prefix('dokter')->name('dokter.')->group(function() {
         Route::get('/dashboard', function () { return view('dashboard'); })->name('dashboard');
+
+        // Rute untuk Modul Verifikasi CPPT
+        Route::get('cppt', [DokterCpptController::class, 'index'])->name('cppt.index');
+        Route::get('cppt/{pendaftaran}', [DokterCpptController::class, 'show'])->name('cppt.show');
+        Route::patch('cppt/{pendaftaran}/verify/{cppt}', [DokterCpptController::class, 'verify'])->name('cppt.verify');
     });
 
     // Otoritas / Kepala Routes
