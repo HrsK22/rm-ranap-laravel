@@ -1,6 +1,6 @@
 <?php
 
-use App\Http\Controllers\Admin\DashboardController as AdminDashboardController;
+
 use App\Http\Controllers\Admin\DiagnosisController;
 use App\Http\Controllers\Admin\KelasController;
 use App\Http\Controllers\Admin\RuanganController;
@@ -15,6 +15,8 @@ use App\Http\Controllers\Dokter\ResumeMedisController;
 use App\Http\Controllers\Auth\AuthController;
 use App\Http\Controllers\Otoritas\VerifikasiRekamMedisController;
 use Illuminate\Support\Facades\Route;
+use App\Http\Controllers\Admin\DashboardController as AdminDashboardController;
+use App\Http\Controllers\Admisi\DashboardController as AdmisiDashboardController;
 
 
 /*
@@ -86,7 +88,7 @@ Route::middleware('auth')->group(function () {
 
     // Admisi Routes
     Route::prefix('admisi')->name('admisi.')->group(function() {
-        Route::get('/dashboard', function () { return view('dashboard'); })->name('dashboard');
+        Route::get('/dashboard', [AdmisiDashboardController::class, 'index'])->name('dashboard');
         // Route Pasien
         Route::resource('pasien', PasienController::class)->parameters([
             'pasien' => 'pasien'
