@@ -17,6 +17,7 @@ use App\Http\Controllers\Otoritas\VerifikasiRekamMedisController;
 use Illuminate\Support\Facades\Route;
 use App\Http\Controllers\Admin\DashboardController as AdminDashboardController;
 use App\Http\Controllers\Admisi\DashboardController as AdmisiDashboardController;
+use App\Http\Controllers\Perawat\DashboardController as PerawatDashboardController;
 
 
 /*
@@ -103,13 +104,12 @@ Route::middleware('auth')->group(function () {
 
     // Perawat Routes (Ditambahkan sesuai Use Case)
     Route::prefix('perawat')->name('perawat.')->group(function() {
-        Route::get('/dashboard', function () { return view('dashboard'); })->name('dashboard');
+        Route::get('/dashboard', [PerawatDashboardController::class, 'index'])->name('dashboard');
         
         // Route khusus CPPT Perawat
         Route::get('cppt', [PerawatCpptController::class, 'index'])->name('cppt.index');
         Route::get('cppt/{pendaftaran}', [PerawatCpptController::class, 'show'])->name('cppt.show');
         Route::get('cppt/{pendaftaran}/create', [PerawatCpptController::class, 'create'])->name('cppt.create');
-        // PASTIKAN BARIS INI ADA DAN MENGGUNAKAN POST
         Route::post('cppt/{pendaftaran}', [PerawatCpptController::class, 'store'])->name('cppt.store');
         Route::get('cppt/{pendaftaran}/edit/{cppt}', [PerawatCpptController::class, 'edit'])->name('cppt.edit');
         Route::put('cppt/{pendaftaran}/update/{cppt}', [PerawatCpptController::class, 'update'])->name('cppt.update');
