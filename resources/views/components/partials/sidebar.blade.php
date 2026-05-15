@@ -123,19 +123,17 @@
                 Resume Medis
             </x-ui.nav-link>
 
-        <!-- MENU KHUSUS OTORITAS / KEPALA RM -->
-        @elseif(Auth::user()->role === 'otoritas')
+        <!-- MENU KHUSUS KEPALA RUANGAN & KEPALA RM (VERIFIKATOR) -->
+        @elseif(Auth::user()->getRawRole() === 'Kepala Ruangan' || Auth::user()->getRawRole() === 'Kepala Rekam Medis')
             <x-ui.nav-link href="{{ route('otoritas.dashboard') }}" :active="request()->is('otoritas/dashboard')">
                 <svg class="w-5 h-5 mr-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z"></path></svg>
                 Dashboard Otoritas
             </x-ui.nav-link>
             
-            <!-- Menu Baru: Verifikasi Resume -->
             <x-ui.nav-link href="{{ route('otoritas.verifikasi-resume.index') }}" :active="request()->is('otoritas/verifikasi-resume*')">
                 <svg class="w-5 h-5 mr-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4H5m14 0a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg>
-                Verifikasi Resume
+                Verifikasi Dokumen
             </x-ui.nav-link>
-            <!-- Menu lain (Verifikasi Blockchain, dll) akan ditambahkan di sini -->
         @endif
 
         <!-- Tombol Logout Menggunakan Form POST Laravel -->
@@ -157,8 +155,8 @@
                 {{ substr(Auth::user()->name ?? 'A', 0, 1) }}
             </div>
             <div class="ml-3">
-                <p class="text-sm font-medium text-white truncate w-40">{{ Auth::user()->name ?? 'Admin Utama' }}</p>
-                <p class="text-xs text-gray-400 uppercase">{{ Auth::user()->role ?? 'Admin' }}</p>
+                <p class="text-sm font-medium text-white truncate w-40">{{ Auth::user()->nama_lengkap ?? 'User' }}</p>
+                <p class="text-xs text-gray-400 uppercase">{{ Auth::user()->getRawRole()  ?? 'Admin' }}</p>
             </div>
         </div>
     </div>

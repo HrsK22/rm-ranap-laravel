@@ -56,4 +56,9 @@ class Pendaftaran extends Model
     {
         return $this->hasMany(Cppt::class, 'id_pendaftaran', 'id_pendaftaran');
     }
+
+    public function rekamMedisBlockchain(): HasOne
+    {
+        return $this->hasOne(RekamMedisBlockchain::class, 'id_pendaftaran', 'id_pendaftaran');
+    }
 }

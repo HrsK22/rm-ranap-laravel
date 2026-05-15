@@ -12,6 +12,7 @@ use App\Http\Controllers\Perawat\CpptController as PerawatCpptController;
 use App\Http\Controllers\Dokter\CpptController as DokterCpptController;
 use App\Http\Controllers\Dokter\ResumeMedisController;
 use App\Http\Controllers\Auth\AuthController;
+use App\Http\Controllers\Otoritas\VerifikasiRekamMedisController;
 use Illuminate\Support\Facades\Route;
 
 
@@ -129,5 +130,11 @@ Route::middleware('auth')->group(function () {
     // Otoritas / Kepala Routes
     Route::prefix('otoritas')->name('otoritas.')->group(function() {
         Route::get('/dashboard', function () { return view('dashboard'); })->name('dashboard');
+        
+        // Rute Verifikasi Rekam Medis (Blockchain & IPFS)
+        Route::get('verifikasi-resume', [VerifikasiRekamMedisController::class, 'index'])->name('verifikasi-resume.index');
+        Route::get('verifikasi-resume/{pendaftaran}', [VerifikasiRekamMedisController::class, 'show'])->name('verifikasi-resume.show');
+        Route::post('verifikasi-resume/{pendaftaran}/ipfs', [VerifikasiRekamMedisController::class, 'generateIpfs'])->name('verifikasi-resume.ipfs');
+        Route::post('verifikasi-resume/{pendaftaran}/store', [VerifikasiRekamMedisController::class, 'storeBlockchain'])->name('verifikasi-resume.store');
     });
 });
