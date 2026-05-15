@@ -69,7 +69,7 @@ class UserSeeder extends Seeder
                 'email' => 'karu@gmail.com',
                 'password' => $defaultPassword,
                 'role' => 'Kepala Ruangan',
-                'wallet_address' => '0x742d35Cc6634C0532925a3b844Bc454e4438f44e', // Contoh dummy wallet Ethereum
+                'wallet_address' => '0xf39Fd6e51aad88F6F4ce6aB8827279cffFb92266', // Contoh dummy wallet Ethereum
                 'created_at' => $now,
                 'updated_at' => $now,
             ],
@@ -80,7 +80,7 @@ class UserSeeder extends Seeder
                 'email' => 'krm@gmail.com',
                 'password' => $defaultPassword,
                 'role' => 'Kepala Rekam Medis',
-                'wallet_address' => '0x89205A3A3b2A69De6Dbf7f01ED13B2108B2c43e7', // Contoh dummy wallet Ethereum
+                'wallet_address' => '0x70997970C51812dc3A010C7d01b50e0d17dc79C8', // Contoh dummy wallet Ethereum
                 'created_at' => $now,
                 'updated_at' => $now,
             ],

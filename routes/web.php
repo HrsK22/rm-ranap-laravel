@@ -127,7 +127,7 @@ Route::middleware('auth')->group(function () {
         Route::post('resume-medis/{pendaftaran}', [ResumeMedisController::class, 'store'])->name('resume-medis.store');
     });
 
-    // Otoritas / Kepala Routes
+    // Route Kepalar Ruangan / Kepala Rekam Medis
     Route::prefix('otoritas')->name('otoritas.')->group(function() {
         Route::get('/dashboard', function () { return view('dashboard'); })->name('dashboard');
         

@@ -14,15 +14,23 @@ class CpptSeeder extends Seeder
 
         $pendaftarans = DB::table('pendaftarans')->get();
 
-        $user = DB::table('users')
+        $perawat = DB::table('users')
             ->where('role', 'Perawat')
             ->first();
 
-        foreach ($pendaftarans as $pendaftaran) {
+        $dpjp = DB::table('users')
+            ->where('role', 'DPJP')
+            ->first();
+
+        foreach ($pendaftarans as $index => $pendaftaran) {
+
+            // hanya 2 pasien pertama yang sudah diverifikasi
+            $isVerified = $index < 2;
+
             for ($i = 1; $i <= 5; $i++) {
                 DB::table('cppts')->insert([
                     'id_pendaftaran' => $pendaftaran->id_pendaftaran,
-                    'id_user'        => $user->id_user,
+                    'id_user'        => $perawat->id_user,
                     'waktu_catatan'  => now()->subDays(5 - $i),
 
                     'subjektif'      => $faker->sentence(8),
@@ -31,8 +39,8 @@ class CpptSeeder extends Seeder
                     'plan'           => $faker->sentence(8),
                     'instruksi'      => $faker->sentence(8),
 
-                    'verified_by'    => null,
-                    'verified_at'    => null,
+                    'verified_by'    => $isVerified ? $dpjp->id_user : null,
+                    'verified_at'    => $isVerified ? now() : null,
 
                     'created_at'     => now(),
                     'updated_at'     => now(),
