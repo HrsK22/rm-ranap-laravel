@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\Admin\DashboardController as AdminDashboardController;
 use App\Http\Controllers\Admin\DiagnosisController;
 use App\Http\Controllers\Admin\KelasController;
 use App\Http\Controllers\Admin\RuanganController;
@@ -51,7 +52,7 @@ Route::middleware('auth')->group(function () {
     
     // Admin Routes
     Route::prefix('admin')->name('admin.')->group(function() {
-        Route::get('/dashboard', function () { return view('dashboard'); })->name('dashboard');
+        Route::get('/dashboard', [AdminDashboardController::class, 'index'])->name('dashboard');
         /* 
         |--------------------------------------------------------------------------
         | MASTER DATA ROUTES
