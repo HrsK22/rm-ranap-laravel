@@ -71,6 +71,7 @@ class AuthController extends Controller
             'admin' => redirect()->route('admin.dashboard'),
             'admisi' => redirect()->route('admisi.dashboard'),
             'dokter' => redirect()->route('dokter.dashboard'),
+            'perawat' => redirect()->route('perawat.dashboard'),
             'otoritas' => redirect()->route('otoritas.dashboard'),
             default => redirect()->route('dashboard'),
         };
