@@ -1,23 +1,24 @@
 <?php
 
 
-use App\Http\Controllers\Admin\DashboardController as AdminDashboardController;
 use App\Http\Controllers\Admin\DiagnosisController;
 use App\Http\Controllers\Admin\KasurController;
 use App\Http\Controllers\Admin\KelasController;
 use App\Http\Controllers\Admin\PenggunaController;
 use App\Http\Controllers\Admin\RuanganController;
 use App\Http\Controllers\Admin\TindakanController;
-use App\Http\Controllers\Admisi\DashboardController as AdmisiDashboardController;
 use App\Http\Controllers\Admisi\PasienController;
 use App\Http\Controllers\Admisi\PendaftaranController;
 use App\Http\Controllers\Auth\AuthController;
 use App\Http\Controllers\Dokter\CpptController as DokterCpptController;
 use App\Http\Controllers\Dokter\ResumeMedisController;
 use App\Http\Controllers\Otoritas\VerifikasiRekamMedisController;
+use App\Http\Controllers\Admin\DashboardController as AdminDashboardController;
+use App\Http\Controllers\Admisi\DashboardController as AdmisiDashboardController;
 use App\Http\Controllers\Perawat\CpptController as PerawatCpptController;
-use App\Http\Controllers\Perawat\DashboardController as PerawatDashboardController;
 use App\Http\Controllers\Dokter\DashboardController as DokterDashboardController;
+use App\Http\Controllers\Perawat\DashboardController as PerawatDashboardController;
+use App\Http\Controllers\Otoritas\DashboardController as OtoritasDashboardController;
 use Illuminate\Support\Facades\Route;
 
 
@@ -133,7 +134,7 @@ Route::middleware('auth')->group(function () {
 
     // Route Kepalar Ruangan / Kepala Rekam Medis
     Route::prefix('otoritas')->name('otoritas.')->group(function() {
-        Route::get('/dashboard', function () { return view('dashboard'); })->name('dashboard');
+        Route::get('/dashboard', [OtoritasDashboardController::class, 'index'])->name('dashboard');
         
         // Rute Verifikasi Rekam Medis (Blockchain & IPFS)
         Route::get('verifikasi-resume', [VerifikasiRekamMedisController::class, 'index'])->name('verifikasi-resume.index');
