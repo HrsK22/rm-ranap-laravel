@@ -141,5 +141,10 @@ Route::middleware('auth')->group(function () {
         Route::get('verifikasi-resume/{pendaftaran}', [VerifikasiRekamMedisController::class, 'show'])->name('verifikasi-resume.show');
         Route::post('verifikasi-resume/{pendaftaran}/ipfs', [VerifikasiRekamMedisController::class, 'generateIpfs'])->name('verifikasi-resume.ipfs');
         Route::post('verifikasi-resume/{pendaftaran}/store', [VerifikasiRekamMedisController::class, 'storeBlockchain'])->name('verifikasi-resume.store');
+
+        // Rute Arsip Rekam Medis
+        Route::get('arsip', [App\Http\Controllers\Otoritas\ArsipRekamMedisController::class, 'index'])->name('arsip.index');
+        Route::get('arsip/pasien/{pasien}', [App\Http\Controllers\Otoritas\ArsipRekamMedisController::class, 'riwayat'])->name('arsip.riwayat');
+        Route::get('arsip/dokumen/{pendaftaran}', [App\Http\Controllers\Otoritas\ArsipRekamMedisController::class, 'show'])->name('arsip.show');
     });
 });

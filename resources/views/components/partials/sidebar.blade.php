@@ -134,6 +134,14 @@
                 <svg class="w-5 h-5 mr-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 8h14M5 8a2 2 0 110-4h14a2 2 0 110 4M5 8v10a2 2 0 002 2h10a2 2 0 002-2V8m-9 4h4"></path></svg>
                 Verifikasi Rekam Medis
             </x-ui.nav-link>
+
+            <!-- HANYA MUNCUL UNTUK KEPALA REKAM MEDIS -->
+            @if(Auth::user()->getRawRole() === 'Kepala Rekam Medis')
+            <x-ui.nav-link href="{{ route('otoritas.arsip.index') }}" :active="request()->is('otoritas/arsip*')">
+                <svg class="w-5 h-5 mr-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 8h14M5 8a2 2 0 110-4h14a2 2 0 110 4M5 8v10a2 2 0 002 2h10a2 2 0 002-2V8m-9 4h4"></path></svg>
+                Arsip Rekam Medis
+            </x-ui.nav-link>
+            @endif
         @endif
 
         <!-- Tombol Logout Menggunakan Form POST Laravel -->
