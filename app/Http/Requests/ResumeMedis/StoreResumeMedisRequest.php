@@ -23,14 +23,27 @@ class StoreResumeMedisRequest extends FormRequest
             'diet' => ['nullable', 'string', 'max:255'],
             'instruksi_edukasi' => ['nullable', 'string'],
             'terapi_selama_dirawat' => ['nullable', 'string'],
-            'cara_pulang' => ['required', 'in:Sembuh,Membaik,Pulang atas permintaan sendiri,Meninggal,Pindah rumah sakit'],
-            
-            // Validasi Array dari input dinamis Javascript
+            'cara_pulang' => [
+                'required',
+                'in:Sembuh,Membaik,Pulang atas permintaan sendiri,Meninggal,Pindah rumah sakit'
+            ],
+
+            // Diagnosis akhir
             'diagnosis_ids' => ['nullable', 'array'],
             'diagnosis_ids.*' => ['exists:diagnosis,id_diagnosis'],
-            
+
+            // Tindakan medis
             'tindakan_ids' => ['nullable', 'array'],
             'tindakan_ids.*' => ['exists:tindakans,id_tindakan'],
+
+            // Wallet DPJP dari MetaMask
+            // Bukti final tetap berasal dari msg.sender di smart contract
+            'wallet_address_dpjp' => [
+                'nullable',
+                'string',
+                'size:42',
+                'regex:/^0x[a-fA-F0-9]{40}$/',
+            ],
         ];
     }
 
@@ -38,6 +51,9 @@ class StoreResumeMedisRequest extends FormRequest
     {
         return [
             'cara_pulang.required' => 'Cara pulang wajib dipilih untuk memulangkan pasien.',
+
+            'wallet_address_dpjp.size' => 'Wallet address DPJP harus berjumlah 42 karakter.',
+            'wallet_address_dpjp.regex' => 'Format wallet address DPJP tidak valid.',
         ];
     }
 }

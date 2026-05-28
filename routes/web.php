@@ -126,9 +126,17 @@ Route::middleware('auth')->group(function () {
         Route::post('cppt/{pendaftaran}/verify/{cppt}', [DokterCpptController::class, 'verify'])->name('cppt.verify');
         
         // Route Kelola Resume Medis
-        Route::get('resume-medis', [ResumeMedisController::class, 'index'])->name('resume-medis.index');
-        Route::get('resume-medis/{pendaftaran}/create', [ResumeMedisController::class, 'create'])->name('resume-medis.create');
-        Route::post('resume-medis/{pendaftaran}', [ResumeMedisController::class, 'store'])->name('resume-medis.store');
+        Route::get('resume-medis', [ResumeMedisController::class, 'index'])
+            ->name('resume-medis.index');
+
+        Route::get('resume-medis/{pendaftaran}/create', [ResumeMedisController::class, 'create'])
+            ->name('resume-medis.create');
+
+        Route::post('resume-medis/{pendaftaran}', [ResumeMedisController::class, 'store'])
+            ->name('resume-medis.store');
+
+        Route::post('resume-medis/{pendaftaran}/blockchain/{resumeMedis}', [ResumeMedisController::class, 'storeBlockchain'])
+            ->name('resume-medis.blockchain');
     });
 
     // Route Kepalar Ruangan / Kepala Rekam Medis
