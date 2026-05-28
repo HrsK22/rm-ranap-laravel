@@ -137,10 +137,14 @@ Route::middleware('auth')->group(function () {
         Route::get('/dashboard', [OtoritasDashboardController::class, 'index'])->name('dashboard');
         
         // Rute Verifikasi Rekam Medis (Blockchain & IPFS)
-        Route::get('verifikasi-resume', [VerifikasiRekamMedisController::class, 'index'])->name('verifikasi-resume.index');
-        Route::get('verifikasi-resume/{pendaftaran}', [VerifikasiRekamMedisController::class, 'show'])->name('verifikasi-resume.show');
-        Route::post('verifikasi-resume/{pendaftaran}/ipfs', [VerifikasiRekamMedisController::class, 'generateIpfs'])->name('verifikasi-resume.ipfs');
-        Route::post('verifikasi-resume/{pendaftaran}/store', [VerifikasiRekamMedisController::class, 'storeBlockchain'])->name('verifikasi-resume.store');
+        Route::get('verifikasi-resume', [VerifikasiRekamMedisController::class, 'index'])
+            ->name('verifikasi-resume.index');
+
+        Route::get('verifikasi-resume/{pendaftaran}', [VerifikasiRekamMedisController::class, 'show'])
+            ->name('verifikasi-resume.show');
+
+        Route::post('verifikasi-resume/{pendaftaran}/store', [VerifikasiRekamMedisController::class, 'storeBlockchain'])
+            ->name('verifikasi-resume.store');
 
         // Rute Arsip Rekam Medis
         Route::get('arsip', [App\Http\Controllers\Otoritas\ArsipRekamMedisController::class, 'index'])->name('arsip.index');
