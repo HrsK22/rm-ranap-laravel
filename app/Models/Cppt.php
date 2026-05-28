@@ -14,23 +14,41 @@ class Cppt extends Model
     protected $table = 'cppts';
     protected $primaryKey = 'id_cppt';
 
-    // PASTIKAN FIELD INI SEMUA TERCANTUM
     protected $fillable = [
         'id_pendaftaran',
         'id_user',
         'waktu_catatan',
+
+        // Format SOAP
         'subjektif',
         'objektif',
         'asesmen',
         'plan',
         'instruksi',
+
+        // Data IPFS dan Blockchain saat Perawat submit CPPT
+        'cid_ipfs',
+        'tx_hash',
+        'wallet_address_perawat',
+        'blockchain_cppt_index',
+
+        // Data verifikasi DPJP di MySQL
         'verified_by',
         'verified_at',
+
+        // Cache status verifikasi dari blockchain
+        'is_verified_dpjp',
+
+        // Data transaksi verifikasi DPJP di blockchain
+        'wallet_address_dpjp',
+        'tx_hash_verif_dpjp',
     ];
 
     protected $casts = [
         'waktu_catatan' => 'datetime',
         'verified_at' => 'datetime',
+        'is_verified_dpjp' => 'boolean',
+        'blockchain_cppt_index' => 'integer',
     ];
 
     public function pendaftaran(): BelongsTo

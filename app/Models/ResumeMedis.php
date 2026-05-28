@@ -17,6 +17,8 @@ class ResumeMedis extends Model
 
     protected $fillable = [
         'id_pendaftaran',
+
+        // Data Resume Medis
         'indikasi_dirawat',
         'diagnosa_masuk',
         'ringkasan_riwayat_penyakit',
@@ -27,8 +29,15 @@ class ResumeMedis extends Model
         'instruksi_edukasi',
         'terapi_selama_dirawat',
         'cara_pulang',
+
+        // Data DPJP di MySQL
         'verified_by_dpjp',
         'verified_at_dpjp',
+
+        // Data IPFS dan Blockchain saat DPJP submit Resume Medis
+        'cid_ipfs',
+        'tx_hash',
+        'wallet_address_dpjp',
     ];
 
     protected $casts = [
@@ -49,9 +58,9 @@ class ResumeMedis extends Model
     public function diagnosis(): BelongsToMany
     {
         return $this->belongsToMany(
-            Diagnosis::class, 
+            Diagnosis::class,
             'resume_medis_dianosis', // Sesuai ejaan dbdiagram
-            'id_resume', 
+            'id_resume',
             'id_diagnosis'
         );
     }
@@ -60,9 +69,9 @@ class ResumeMedis extends Model
     public function tindakan(): BelongsToMany
     {
         return $this->belongsToMany(
-            Tindakan::class, 
-            'resume_medis_tindakan', 
-            'id_resume', 
+            Tindakan::class,
+            'resume_medis_tindakan',
+            'id_resume',
             'id_tindakan'
         );
     }

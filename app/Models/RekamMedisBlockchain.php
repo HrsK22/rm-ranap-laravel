@@ -16,10 +16,16 @@ class RekamMedisBlockchain extends Model
 
     protected $fillable = [
         'id_pendaftaran',
-        'cid_ipfs',
+
+        // Cache status validasi blockchain
+        'status_blockchain',
+
+        // Jejak validasi Kepala Ruangan / Tahap 1
         'wallet_karu',
         'tx_hash_karu',
         'verified_at_karu',
+
+        // Jejak validasi Kepala Rekam Medis / Tahap 2
         'wallet_krm',
         'tx_hash_krm',
         'verified_at_krm',
