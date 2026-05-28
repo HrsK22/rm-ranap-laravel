@@ -262,4 +262,67 @@ class CpptService
             }
         }
     }
+
+    public function getDpjpCpptDetail(Pendaftaran $pendaftaran, int $idDpjp): array
+    {
+        $this->ensureDpjpCanAccessPendaftaran($pendaftaran, $idDpjp);
+
+        $pendaftaran->load(['pasien', 'kasur.ruangan']);
+
+        $cppts = $this->getHistoryByPendaftaran($pendaftaran->id_pendaftaran);
+
+        return [
+            'pendaftaran' => $pendaftaran,
+            'cppts' => $cppts,
+        ];
+    }
+
+    public function verifyByDpjpBlockchain(
+        Pendaftaran $pendaftaran,
+        Cppt $cppt,
+        int $idDpjp,
+        string $walletAddressDpjp,
+        string $txHashVerifDpjp
+    ): Cppt {
+        $this->ensureDpjpCanAccessPendaftaran($pendaftaran, $idDpjp);
+
+        if ((int) $cppt->id_pendaftaran !== (int) $pendaftaran->id_pendaftaran) {
+            throw new RuntimeException('Data CPPT tidak sesuai dengan pendaftaran.');
+        }
+
+        if (empty($cppt->cid_ipfs)) {
+            throw new RuntimeException('CPPT belum memiliki CID IPFS.');
+        }
+
+        if (empty($cppt->tx_hash) || $cppt->blockchain_cppt_index === null) {
+            throw new RuntimeException('CPPT belum tercatat di blockchain oleh Perawat.');
+        }
+
+        if ($cppt->is_verified_dpjp || $cppt->verified_by !== null) {
+            throw new RuntimeException('Catatan CPPT sudah diverifikasi sebelumnya.');
+        }
+
+        $this->ensureWalletMatchesUser(
+            idUser: $idDpjp,
+            walletAddress: $walletAddressDpjp,
+            required: true
+        );
+
+        $cppt->update([
+            'verified_by' => $idDpjp,
+            'verified_at' => Carbon::now(),
+            'is_verified_dpjp' => true,
+            'wallet_address_dpjp' => $walletAddressDpjp,
+            'tx_hash_verif_dpjp' => $txHashVerifDpjp,
+        ]);
+
+        return $cppt;
+    }
+
+    private function ensureDpjpCanAccessPendaftaran(Pendaftaran $pendaftaran, int $idDpjp): void
+    {
+        if ((int) $pendaftaran->id_dpjp !== $idDpjp) {
+            throw new RuntimeException('Akses ditolak. Anda bukan DPJP untuk pasien ini.');
+        }
+    }
 }
