@@ -75,8 +75,10 @@ class ResumeMedisService
      * Membuat Resume Medis, generate payload, upload ke IPFS, lalu simpan ke MySQL.
      *
      * Catatan:
-     * - tx_hash masih null pada tahap ini.
-     * - tx_hash baru disimpan setelah MetaMask berhasil menjalankan submitResume().
+     * - Pada tahap ini pasien belum diubah menjadi Pulang.
+     * - Kasur juga belum dikosongkan.
+     * - Status Pulang dan kasur Tersedia baru diproses setelah submitResume()
+     *   berhasil dicatat melalui storeBlockchainData().
      */
     public function createWithIpfs(ResumeMedisDTO $dto): ResumeMedis
     {
@@ -93,6 +95,7 @@ class ResumeMedisService
         ])->findOrFail($dto->id_pendaftaran);
 
         $this->ensureCanCreateResume($pendaftaran, $dto->verified_by_dpjp);
+
         $this->ensureWalletMatchesUser(
             idUser: $dto->verified_by_dpjp,
             walletAddress: $dto->wallet_address_dpjp,
@@ -117,11 +120,17 @@ class ResumeMedisService
 
         $dtoWithCid = $this->withCid($dto, $cid);
 
-        return $this->create($dtoWithCid, $pendaftaran);
+        return $this->create($dtoWithCid);
     }
 
     /**
      * Menyimpan hasil transaksi submitResume() dari smart contract ke MySQL.
+     *
+     * Setelah transaksi blockchain berhasil:
+     * - tx_hash disimpan ke resume_mediss.
+     * - status pasien diubah menjadi Pulang.
+     * - tanggal_keluar diisi.
+     * - kasur dikosongkan menjadi Tersedia.
      */
     public function storeBlockchainData(
         Pendaftaran $pendaftaran,
@@ -152,12 +161,32 @@ class ResumeMedisService
             required: true
         );
 
-        $resume->update([
-            'wallet_address_dpjp' => $walletAddressDpjp,
-            'tx_hash' => $txHash,
-        ]);
+        return DB::transaction(function () use (
+            $pendaftaran,
+            $resume,
+            $walletAddressDpjp,
+            $txHash
+        ) {
+            $now = Carbon::now();
 
-        return $resume;
+            $resume->update([
+                'wallet_address_dpjp' => $walletAddressDpjp,
+                'tx_hash' => $txHash,
+            ]);
+
+            $pendaftaran->update([
+                'status_perawatan' => 'Pulang',
+                'tanggal_keluar' => $now,
+            ]);
+
+            if ($pendaftaran->id_kasur) {
+                Kasur::where('id_kasur', $pendaftaran->id_kasur)->update([
+                    'status' => 'Tersedia',
+                ]);
+            }
+
+            return $resume->refresh();
+        });
     }
 
     /**
@@ -206,10 +235,14 @@ class ResumeMedisService
 
     /**
      * Simpan data Resume Medis ke database.
+     *
+     * Catatan:
+     * - Tidak mengubah status pasien menjadi Pulang di sini.
+     * - Tidak mengosongkan kasur di sini.
      */
-    private function create(ResumeMedisDTO $dto, Pendaftaran $pendaftaran): ResumeMedis
+    private function create(ResumeMedisDTO $dto): ResumeMedis
     {
-        return DB::transaction(function () use ($dto, $pendaftaran) {
+        return DB::transaction(function () use ($dto) {
             $now = Carbon::now();
 
             $resume = ResumeMedis::create([
@@ -236,17 +269,6 @@ class ResumeMedisService
 
             $resume->diagnosis()->sync($dto->diagnosis_ids);
             $resume->tindakan()->sync($dto->tindakan_ids);
-
-            $pendaftaran->update([
-                'status_perawatan' => 'Pulang',
-                'tanggal_keluar' => $now,
-            ]);
-
-            if ($pendaftaran->id_kasur) {
-                Kasur::where('id_kasur', $pendaftaran->id_kasur)->update([
-                    'status' => 'Tersedia',
-                ]);
-            }
 
             return $resume;
         });
