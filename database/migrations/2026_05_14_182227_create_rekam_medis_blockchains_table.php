@@ -10,23 +10,35 @@ return new class extends Migration
     {
         Schema::create('rekam_medis_blockchains', function (Blueprint $table) {
             $table->id('id_rm_blockchain');
-            $table->unsignedBigInteger('id_pendaftaran')->unique()->comment('Kunci relasi ke seluruh data pasien');
 
-            // -- Jejak Verifikasi Karu (Maker / Verifikator 1) --
-            $table->string('cid_ipfs', 255)->nullable();
-            $table->string('wallet_karu', 255)->nullable();
-            $table->string('tx_hash_karu', 255)->nullable();
+            $table->unsignedBigInteger('id_pendaftaran')
+                ->unique()
+                ->comment('Relasi ke pendaftaran rawat inap');
+
+            // Status cache dari proses validasi blockchain
+            // Sumber kebenaran tetap smart contract
+            $table->enum('status_blockchain', [
+                'active',
+                'pending_krm',
+                'finalized'
+            ])->default('active');
+
+            // Jejak Validasi Kepala Ruangan / Tahap 1
+            $table->string('wallet_karu', 42)->nullable();
+            $table->string('tx_hash_karu', 66)->nullable()->unique();
             $table->timestamp('verified_at_karu')->nullable();
 
-            // -- Jejak Verifikasi KRM (Checker / Verifikator 2) --
-            $table->string('wallet_krm', 255)->nullable();
-            $table->string('tx_hash_krm', 255)->nullable();
+            // Jejak Validasi Kepala Rekam Medis / Tahap 2 / Finalisasi
+            $table->string('wallet_krm', 42)->nullable();
+            $table->string('tx_hash_krm', 66)->nullable()->unique();
             $table->timestamp('verified_at_krm')->nullable();
 
             $table->timestamps();
             $table->softDeletes();
 
-            $table->foreign('id_pendaftaran')->references('id_pendaftaran')->on('pendaftarans');
+            $table->foreign('id_pendaftaran')
+                ->references('id_pendaftaran')
+                ->on('pendaftarans');
         });
     }
 
