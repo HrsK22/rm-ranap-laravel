@@ -2,123 +2,69 @@
 
 namespace App\Http\Controllers\Perawat;
 
-use App\Http\Controllers\Controller;
-use App\Services\Cppt\CpptService;
-use App\Services\Ipfs\IpfsService;
-use App\Services\Verifikasi\VerifikasiRekamMedisService;
-use App\Http\Requests\Cppt\StoreCpptRequest;
-use App\Http\Requests\Cppt\StoreCpptBlockchainRequest;
 use App\DTOs\Cppt\CpptDTO;
-use App\Models\Pendaftaran;
+use App\Http\Controllers\Controller;
+use App\Http\Requests\Cppt\StoreCpptBlockchainRequest;
+use App\Http\Requests\Cppt\StoreCpptRequest;
 use App\Models\Cppt;
-use Illuminate\Http\Request;
+use App\Models\Pendaftaran;
+use App\Services\Cppt\CpptService;
 use Illuminate\Http\JsonResponse;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
+use Illuminate\View\View;
 
 class CpptController extends Controller
 {
     public function __construct(
-        private CpptService $service,
-        private IpfsService $ipfsService,
-        private VerifikasiRekamMedisService $verifikasiService
+        private readonly CpptService $cpptService
     ) {}
 
-    public function index(Request $request)
+    public function index(Request $request): View
     {
         $search = $request->query('search');
 
-        $pendaftarans = $this->service->getActivePatients(10, $search);
+        $pendaftarans = $this->cpptService->getActivePatients(10, $search);
 
         return view('perawat.cppt.index', compact('pendaftarans', 'search'));
     }
 
-    public function show(Pendaftaran $pendaftaran)
+    public function show(Pendaftaran $pendaftaran): View
     {
         $pendaftaran->load(['pasien', 'dpjp', 'kasur.ruangan']);
 
-        $cppts = $this->service->getHistoryByPendaftaran($pendaftaran->id_pendaftaran);
+        $cppts = $this->cpptService->getHistoryByPendaftaran($pendaftaran->id_pendaftaran);
 
         return view('perawat.cppt.show', compact('pendaftaran', 'cppts'));
     }
 
-    public function create(Pendaftaran $pendaftaran)
-    {
-        $pendaftaran->load(['pasien', 'dpjp', 'kasur.ruangan']);
-
-        return view('perawat.cppt.create', compact('pendaftaran'));
-    }
-
-    /**
-     * Menyimpan CPPT baru.
-     *
-     * Alur:
-     * 1. Perawat mengisi form CPPT.
-     * 2. Backend membuat payload JSON CPPT.
-     * 3. Backend upload payload ke IPFS.
-     * 4. CID IPFS disimpan ke tabel cppts.
-     * 5. Frontend melanjutkan transaksi MetaMask ke submitCPPT().
-     */
-    public function store(StoreCpptRequest $request, Pendaftaran $pendaftaran)
+    public function create(Pendaftaran $pendaftaran): View|RedirectResponse
     {
         try {
-            $pendaftaran->loadMissing([
-                'pasien',
-                'dpjp',
-                'kasur.ruangan',
-                'resumeMedis',
-            ]);
+            $data = $this->cpptService->getCreateData($pendaftaran);
 
-            if ($pendaftaran->resumeMedis) {
-                $message = 'CPPT tidak dapat ditambahkan karena Resume Medis sudah dibuat.';
+            return view('perawat.cppt.create', $data);
+        } catch (\Throwable $e) {
+            return redirect()
+                ->route('perawat.cppt.show', $pendaftaran->id_pendaftaran)
+                ->with('error', $e->getMessage());
+        }
+    }
 
-                if ($request->expectsJson()) {
-                    return response()->json([
-                        'success' => false,
-                        'message' => $message,
-                    ], 422);
-                }
-
-                return back()
-                    ->withInput()
-                    ->with('error', $message);
-            }
-
-            /** @var \App\Models\User|null $user */
+    public function store(StoreCpptRequest $request, Pendaftaran $pendaftaran): RedirectResponse|JsonResponse
+    {
+        try {
+            /** @var \App\Models\User $user */
             $user = $request->user();
-
-            if (! $user) {
-                abort(401, 'User tidak terautentikasi.');
-            }
-
-            $idUser = (int) $user->getKey();
-
-            $validated = $request->validated();
-
-            $validated['id_pendaftaran'] = $pendaftaran->id_pendaftaran;
-            $validated['id_user'] = $idUser;
-
-            $walletAddressPerawat = $request->input('wallet_address_perawat');
-
-            $payload = $this->verifikasiService->generateCpptIpfs(
-                pendaftaran: $pendaftaran,
-                cpptData: $validated,
-                walletAddressPerawat: $walletAddressPerawat
-            );
-
-            $cid = $this->ipfsService->uploadJson(
-                $payload,
-                'CPPT_' . $pendaftaran->no_registrasi . '_' . now()->format('YmdHis')
-            );
 
             $request->merge([
                 'id_pendaftaran' => $pendaftaran->id_pendaftaran,
-                'id_user' => $idUser,
-                'cid_ipfs' => $cid,
-                'wallet_address_perawat' => $walletAddressPerawat,
+                'id_user' => (int) $user->getKey(),
             ]);
 
             $dto = CpptDTO::fromRequest($request);
 
-            $cppt = $this->service->create($dto);
+            $cppt = $this->cpptService->createWithIpfs($dto);
 
             if ($request->expectsJson()) {
                 return response()->json([
@@ -127,8 +73,8 @@ class CpptController extends Controller
                     'data' => [
                         'id_cppt' => $cppt->id_cppt,
                         'no_registrasi' => $pendaftaran->no_registrasi,
-                        'cid_ipfs' => $cid,
-                        'wallet_address_perawat' => $walletAddressPerawat,
+                        'cid_ipfs' => $cppt->cid_ipfs,
+                        'wallet_address_perawat' => $cppt->wallet_address_perawat,
                     ],
                 ]);
             }
@@ -140,49 +86,44 @@ class CpptController extends Controller
             if ($request->expectsJson()) {
                 return response()->json([
                     'success' => false,
-                    'message' => 'Gagal menyimpan CPPT.',
-                    'error' => $e->getMessage(),
+                    'message' => $e->getMessage(),
                 ], 500);
             }
 
-            return back()
+            return redirect()
+                ->back()
                 ->withInput()
-                ->with('error', 'Gagal menyimpan CPPT: ' . $e->getMessage());
+                ->with('error', $e->getMessage());
         }
     }
 
-    /**
-     * Menyimpan hasil transaksi submitCPPT() dari smart contract ke MySQL.
-     *
-     * Endpoint ini dipanggil setelah MetaMask berhasil melakukan transaksi.
-     */
-    public function storeBlockchain(StoreCpptBlockchainRequest $request, Pendaftaran $pendaftaran, Cppt $cppt): JsonResponse
-    {
-        $validated = $request->validated();
+    public function storeBlockchain(
+        StoreCpptBlockchainRequest $request,
+        Pendaftaran $pendaftaran,
+        Cppt $cppt
+    ): JsonResponse {
+        try {
+            /** @var \App\Models\User $user */
+            $user = $request->user();
 
-        if ($cppt->id_pendaftaran !== $pendaftaran->id_pendaftaran) {
+            $this->cpptService->storeSubmitBlockchainData(
+                pendaftaran: $pendaftaran,
+                cppt: $cppt,
+                idPerawat: (int) $user->getKey(),
+                walletAddressPerawat: $request->validated('wallet_address_perawat'),
+                txHash: $request->validated('tx_hash'),
+                blockchainCpptIndex: (int) $request->validated('blockchain_cppt_index')
+            );
+
+            return response()->json([
+                'success' => true,
+                'message' => 'Data transaksi blockchain CPPT berhasil disimpan.',
+            ]);
+        } catch (\Throwable $e) {
             return response()->json([
                 'success' => false,
-                'message' => 'Data CPPT tidak sesuai dengan pendaftaran.',
-            ], 422);
+                'message' => $e->getMessage(),
+            ], 500);
         }
-
-        if (empty($cppt->cid_ipfs)) {
-            return response()->json([
-                'success' => false,
-                'message' => 'CPPT belum memiliki CID IPFS.',
-            ], 422);
-        }
-
-        $cppt->update([
-            'tx_hash' => $validated['tx_hash'],
-            'wallet_address_perawat' => $validated['wallet_address_perawat'],
-            'blockchain_cppt_index' => $validated['blockchain_cppt_index'],
-        ]);
-
-        return response()->json([
-            'success' => true,
-            'message' => 'Data transaksi blockchain CPPT berhasil disimpan.',
-        ]);
     }
 }
