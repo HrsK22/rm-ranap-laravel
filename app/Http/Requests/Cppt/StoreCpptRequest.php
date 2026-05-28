@@ -14,13 +14,21 @@ class StoreCpptRequest extends FormRequest
     public function rules(): array
     {
         return [
-            // 'id_pendaftaran' => ['required', 'exists:pendaftarans,id_pendaftaran'],
             'waktu_catatan' => ['required', 'date'],
             'subjektif' => ['nullable', 'string'],
             'objektif' => ['nullable', 'string'],
             'asesmen' => ['nullable', 'string'],
             'plan' => ['nullable', 'string'],
             'instruksi' => ['nullable', 'string'],
+
+            // Wallet Perawat dari MetaMask
+            // Bukti final tetap berasal dari msg.sender di smart contract
+            'wallet_address_perawat' => [
+                'nullable',
+                'string',
+                'size:42',
+                'regex:/^0x[a-fA-F0-9]{40}$/',
+            ],
         ];
     }
 
@@ -28,6 +36,8 @@ class StoreCpptRequest extends FormRequest
     {
         return [
             'waktu_catatan.required' => 'Waktu catatan wajib diisi.',
+            'wallet_address_perawat.size' => 'Wallet address harus berjumlah 42 karakter.',
+            'wallet_address_perawat.regex' => 'Format wallet address tidak valid.',
         ];
     }
 }
