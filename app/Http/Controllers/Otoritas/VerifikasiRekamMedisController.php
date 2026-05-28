@@ -2,20 +2,22 @@
 
 namespace App\Http\Controllers\Otoritas;
 
+use App\DTOs\Verifikasi\VerifikasiRekamMedisDTO;
 use App\Http\Controllers\Controller;
+use App\Http\Requests\Verifikasi\StoreVerifikasiRequest;
 use App\Models\Pendaftaran;
 use App\Services\Verifikasi\VerifikasiRekamMedisService;
-use App\Http\Requests\Verifikasi\StoreVerifikasiRequest;
-use App\DTOs\Verifikasi\VerifikasiRekamMedisDTO;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\View\View;
 
 class VerifikasiRekamMedisController extends Controller
 {
     public function __construct(
-        private VerifikasiRekamMedisService $verifikasiService
+        private readonly VerifikasiRekamMedisService $verifikasiService
     ) {}
 
-    public function index(Request $request)
+    public function index(Request $request): View
     {
         $search = $request->query('search');
 
@@ -24,7 +26,7 @@ class VerifikasiRekamMedisController extends Controller
         return view('otoritas.verifikasi_resume.index', compact('pendaftarans', 'search'));
     }
 
-    public function show(Pendaftaran $pendaftaran)
+    public function show(Pendaftaran $pendaftaran): View
     {
         $pendaftaran->load([
             'pasien',
@@ -49,14 +51,58 @@ class VerifikasiRekamMedisController extends Controller
      * - Tidak menerima cid_ipfs.
      * - Smart contract tetap menjadi sumber kebenaran utama.
      */
-    public function storeBlockchain(StoreVerifikasiRequest $request, Pendaftaran $pendaftaran)
-    {
+    public function storeBlockchain(
+        StoreVerifikasiRequest $request,
+        Pendaftaran $pendaftaran
+    ): JsonResponse {
         try {
+            /** @var \App\Models\User|null $user */
+            $user = $request->user();
+
+            if (! $user) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'User tidak terautentikasi.',
+                ], 401);
+            }
+
+            $tahap = $request->validated('tahap');
+            $wallet = $request->validated('wallet');
+            $rawRole = $user->getRawRole();
+
+            if ($tahap === 'karu' && $rawRole !== 'Kepala Ruangan') {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'Akses ditolak. Hanya Kepala Ruangan yang dapat melakukan validasi tahap 1.',
+                ], 403);
+            }
+
+            if ($tahap === 'krm' && $rawRole !== 'Kepala Rekam Medis') {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'Akses ditolak. Hanya Kepala Rekam Medis yang dapat melakukan finalisasi.',
+                ], 403);
+            }
+
+            if (empty($user->wallet_address)) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'Akun Anda belum memiliki wallet address terdaftar.',
+                ], 422);
+            }
+
+            if (strtolower($user->wallet_address) !== strtolower($wallet)) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'Wallet address tidak sesuai dengan akun yang sedang login.',
+                ], 403);
+            }
+
             $dto = VerifikasiRekamMedisDTO::fromRequest($request);
 
             $this->verifikasiService->storeBlockchainData($dto);
 
-            $message = $request->validated('tahap') === 'karu'
+            $message = $tahap === 'karu'
                 ? 'Validasi tahap 1 oleh Kepala Ruangan berhasil dicatat.'
                 : 'Validasi akhir oleh Kepala Rekam Medis berhasil dicatat.';
 
@@ -69,8 +115,7 @@ class VerifikasiRekamMedisController extends Controller
         } catch (\Throwable $e) {
             return response()->json([
                 'success' => false,
-                'message' => 'Gagal menyimpan data transaksi blockchain.',
-                'error' => $e->getMessage(),
+                'message' => $e->getMessage(),
             ], 500);
         }
     }

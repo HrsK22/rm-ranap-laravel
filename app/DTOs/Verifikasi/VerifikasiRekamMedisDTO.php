@@ -2,7 +2,7 @@
 
 namespace App\DTOs\Verifikasi;
 
-use Illuminate\Http\Request;
+use App\Http\Requests\Verifikasi\StoreVerifikasiRequest;
 
 class VerifikasiRekamMedisDTO
 {
@@ -13,7 +13,7 @@ class VerifikasiRekamMedisDTO
         public readonly string $wallet
     ) {}
 
-    public static function fromRequest(Request $request): self
+    public static function fromRequest(StoreVerifikasiRequest $request): self
     {
         return new self(
             id_pendaftaran: $request->route('pendaftaran')->id_pendaftaran,

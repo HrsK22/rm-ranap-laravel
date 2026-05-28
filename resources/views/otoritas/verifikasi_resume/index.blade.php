@@ -18,15 +18,20 @@
                     <td class="py-3 px-6">{{ $item->tanggal_keluar->format('d M Y, H:i') }}</td>
                     <td class="py-3 px-6">{{ $item->dpjp->nama_lengkap ?? '-' }}</td>
                     <td class="py-3 px-6">
-                        @php $rmb = $item->rekamMedisBlockchain; @endphp
-                        
-                        @if(!$rmb || !$rmb->tx_hash_karu)
-                            <x-ui.badge color="gray">Menunggu Karu</x-ui.badge>
-                        @elseif($rmb->tx_hash_karu && !$rmb->tx_hash_krm)
-                            <x-ui.badge color="yellow">Menunggu KRM</x-ui.badge>
-                        @else
-                            <x-ui.badge color="green">Finalized (Secured)</x-ui.badge>
-                        @endif
+                    @php 
+                        $rmb = $item->rekamMedisBlockchain;
+                        $status = $rmb?->status_blockchain ?? 'active';
+                    @endphp
+
+                    @if($status === 'active')
+                        <x-ui.badge color="gray">Menunggu Karu</x-ui.badge>
+                    @elseif($status === 'pending_krm')
+                        <x-ui.badge color="yellow">Menunggu KRM</x-ui.badge>
+                    @elseif($status === 'finalized')
+                        <x-ui.badge color="green">Finalized (Secured)</x-ui.badge>
+                    @else
+                        <x-ui.badge color="gray">Tidak Diketahui</x-ui.badge>
+                    @endif
                     </td>
                     <td class="py-3 px-6 flex justify-end">
                         <x-ui.action-button href="{{ route('otoritas.verifikasi-resume.show', $item->id_pendaftaran) }}" color="blue" title="Audit & Verifikasi Dokumen">

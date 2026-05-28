@@ -129,10 +129,30 @@
             <!-- Info Karu -->
             <div class="flex items-center justify-between p-4 rounded-lg border {{ $statusChain !== 'NONE' ? 'bg-blue-50 border-blue-200' : 'bg-gray-50 border-gray-200' }}">
                 <div>
-                    <h4 class="font-bold text-gray-800">Tahap 1: Verifikasi Kepala Ruangan (Maker)</h4>
-                    <p class="text-sm text-gray-600">IPFS CID: <span class="font-mono text-xs">{{ $statusChain !== 'NONE' ? $rmb->cid_ipfs : 'Belum ada data' }}</span></p>
-                    <p class="text-sm text-gray-600">Tx Hash: <span class="font-mono text-xs">{{ $statusChain !== 'NONE' ? $rmb->tx_hash_karu : '-' }}</span></p>
+                    <h4 class="font-bold text-gray-800">Tahap 1: Validasi Kepala Ruangan</h4>
+
+                    <p class="text-sm text-gray-600">
+                        Status:
+                        <span class="font-medium">
+                            {{ $statusChain !== 'NONE' ? 'Sudah divalidasi Karu' : 'Menunggu validasi Karu' }}
+                        </span>
+                    </p>
+
+                    <p class="text-sm text-gray-600">
+                        Wallet Karu:
+                        <span class="font-mono text-xs break-all">
+                            {{ $statusChain !== 'NONE' ? ($rmb->wallet_karu ?? '-') : '-' }}
+                        </span>
+                    </p>
+
+                    <p class="text-sm text-gray-600">
+                        Tx Hash:
+                        <span class="font-mono text-xs break-all">
+                            {{ $statusChain !== 'NONE' ? ($rmb->tx_hash_karu ?? '-') : '-' }}
+                        </span>
+                    </p>
                 </div>
+
                 <div>
                     @if($statusChain !== 'NONE')
                         <x-ui.badge color="blue">Terkonfirmasi</x-ui.badge>
@@ -145,9 +165,30 @@
             <!-- Info KRM -->
             <div class="flex items-center justify-between p-4 rounded-lg border {{ $statusChain === 'FINALIZED' ? 'bg-green-50 border-green-200' : 'bg-gray-50 border-gray-200' }}">
                 <div>
-                    <h4 class="font-bold text-gray-800">Tahap 2: Verifikasi Kepala Rekam Medis (Checker)</h4>
-                    <p class="text-sm text-gray-600">Tx Hash: <span class="font-mono text-xs">{{ $statusChain === 'FINALIZED' ? $rmb->tx_hash_krm : '-' }}</span></p>
+                    <h4 class="font-bold text-gray-800">Tahap 2: Finalisasi Kepala Rekam Medis</h4>
+
+                    <p class="text-sm text-gray-600">
+                        Status:
+                        <span class="font-medium">
+                            {{ $statusChain === 'FINALIZED' ? 'Finalized / Locked' : 'Menunggu finalisasi KRM' }}
+                        </span>
+                    </p>
+
+                    <p class="text-sm text-gray-600">
+                        Wallet KRM:
+                        <span class="font-mono text-xs break-all">
+                            {{ $statusChain === 'FINALIZED' ? ($rmb->wallet_krm ?? '-') : '-' }}
+                        </span>
+                    </p>
+
+                    <p class="text-sm text-gray-600">
+                        Tx Hash:
+                        <span class="font-mono text-xs break-all">
+                            {{ $statusChain === 'FINALIZED' ? ($rmb->tx_hash_krm ?? '-') : '-' }}
+                        </span>
+                    </p>
                 </div>
+
                 <div>
                     @if($statusChain === 'FINALIZED')
                         <x-ui.badge color="green">Finalized</x-ui.badge>
@@ -164,27 +205,32 @@
             @if($statusChain === 'NONE')
                 @if($isKaru)
                     <x-ui.button type="button" variant="primary" id="btnKaru" onclick="eksekusiKaru()">
-                        <svg class="w-5 h-5 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z"></path></svg>
-                        Verifikasi Karu (Upload IPFS & Blockchain)
+                        <svg class="w-5 h-5 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z"></path>
+                        </svg>
+                        Validasi Tahap 1 Karu
                     </x-ui.button>
                 @else
-                    <p class="text-gray-500 italic">Menunggu Kepala Ruangan melakukan verifikasi Tahap 1.</p>
+                    <p class="text-gray-500 italic">Menunggu Kepala Ruangan melakukan validasi Tahap 1.</p>
                 @endif
                 
             @elseif($statusChain === 'PENDING_KRM')
                 @if($isKRM)
-                    <!-- Mengirimkan cid_ipfs ke eksekusiKRM() untuk Double Hash -->
-                    <x-ui.button type="button" variant="primary" id="btnKRM" class="bg-green-600 hover:bg-green-700" onclick="eksekusiKRM('{{ $rmb->cid_ipfs }}')">
-                        <svg class="w-5 h-5 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z"></path></svg>
-                        Verifikasi Final KRM (Double-Hash Verification)
+                    <x-ui.button type="button" variant="primary" id="btnKRM" class="bg-green-600 hover:bg-green-700" onclick="eksekusiKRM()">
+                        <svg class="w-5 h-5 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z"></path>
+                        </svg>
+                        Finalisasi Tahap 2 KRM
                     </x-ui.button>
                 @else
-                    <p class="text-gray-500 italic">Menunggu Kepala Rekam Medis melakukan verifikasi Tahap 2.</p>
+                    <p class="text-gray-500 italic">Menunggu Kepala Rekam Medis melakukan finalisasi Tahap 2.</p>
                 @endif
                 
             @elseif($statusChain === 'FINALIZED')
                 <p class="text-green-600 font-bold flex items-center">
-                    <svg class="w-6 h-6 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg>
+                    <svg class="w-6 h-6 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"></path>
+                    </svg>
                     Dokumen Rekam Medis Telah Terkunci Aman di Blockchain.
                 </p>
             @endif
@@ -258,20 +304,17 @@
     <!-- SCRIPT ETHERS.JS V6 & WEB3 LOGIC           -->
     <!-- ========================================== -->
     @push('scripts')
-    <!-- KEMBALI KE ETHERS.JS VERSI 6 (Sesuai kode asli Anda yang berhasil) -->
     <script src="https://cdnjs.cloudflare.com/ajax/libs/ethers/6.7.0/ethers.umd.min.js"></script>
     <script>
-        // Konfigurasi Smart Contract & Identitas
         const CONTRACT_ADDRESS = "{{ env('SMART_CONTRACT_ADDRESS') }}";
         const NO_REGISTRASI = "{{ $pendaftaran->no_registrasi }}";
-        const ID_PENDAFTARAN = "{{ $pendaftaran->id_pendaftaran }}";
         const CSRF_TOKEN = document.querySelector('meta[name="csrf-token"]').getAttribute('content');
-        
-        // Identitas User yang Sedang Login
+
+        const STORE_VERIFIKASI_URL = "{{ route('otoritas.verifikasi-resume.store', $pendaftaran->id_pendaftaran) }}";
+
         const REGISTERED_WALLET = "{{ Auth::user()->wallet_address ? strtolower(Auth::user()->wallet_address) : '' }}";
         const USER_ROLE = "{{ $role }}";
 
-        // Fungsi UI Loading
         function showLoading(title, desc) {
             document.getElementById('loadingTitle').innerText = title;
             document.getElementById('loadingDesc').innerText = desc;
@@ -285,16 +328,23 @@
             document.body.style.overflow = '';
         }
 
-        // Fungsi Error Modal
-        function showErrorModal(message) {
-            hideLoading();
-            document.getElementById('generalErrorMessage').innerText = message;
-            document.getElementById('modalGeneralError').classList.remove('hidden');
-            document.getElementById('modalGeneralError').classList.add('flex');
+        function openModal(id) {
+            document.getElementById(id).classList.remove('hidden');
+            document.getElementById(id).classList.add('flex');
             document.body.style.overflow = 'hidden';
         }
 
-        // Fungsi Validasi Wallet (Keamanan Utama)
+        function closeModal(id) {
+            document.getElementById(id).classList.replace('flex', 'hidden');
+            document.body.style.overflow = '';
+        }
+
+        function showErrorModal(message) {
+            hideLoading();
+            document.getElementById('generalErrorMessage').innerText = message;
+            openModal('modalGeneralError');
+        }
+
         async function validateWalletIdentity(signerAddress) {
             if (!REGISTERED_WALLET) {
                 showErrorModal(`Akun Anda (${USER_ROLE}) belum memiliki Wallet Address yang terdaftar. Hubungi Admin IT.`);
@@ -304,167 +354,170 @@
             if (signerAddress.toLowerCase() !== REGISTERED_WALLET) {
                 hideLoading();
                 document.getElementById('mismatchActiveWallet').innerText = signerAddress;
-                document.getElementById('modalWalletMismatch').classList.remove('hidden');
-                document.getElementById('modalWalletMismatch').classList.add('flex');
-                document.body.style.overflow = 'hidden';
+                openModal('modalWalletMismatch');
                 return false;
             }
             
             return true;
         }
 
-        // Fetch ABI dinamis dari Server (Arsitektur Modern)
         async function fetchContractABI() {
             try {
                 const response = await fetch('/contracts/RekamMedis.json');
-                if (!response.ok) throw new Error("Gagal mengambil ABI dari /contracts/RekamMedis.json (Error 404/500)");
+
+                if (!response.ok) {
+                    throw new Error('Gagal mengambil ABI dari /contracts/RekamMedis.json');
+                }
+
                 const data = await response.json();
                 return data.abi;
             } catch (error) {
                 console.error(error);
-                showErrorModal("Gagal memuat arsitektur Smart Contract (ABI). Pastikan file JSON ada di folder public/contracts/.");
+                showErrorModal('Gagal memuat ABI Smart Contract. Pastikan file JSON ada di folder public/contracts.');
                 return null;
             }
         }
 
-        // Fungsi Error Handler khusus Ethers v6
         function handleBlockchainError(error) {
-            console.error("Blockchain Error:", error);
-            let errorMsg = "Terjadi kesalahan yang tidak terduga.";
+            console.error('Blockchain Error:', error);
+
+            let errorMsg = 'Terjadi kesalahan yang tidak terduga.';
             
             if (error.reason) {
-                // Pesan require() dari Solidity (misal: "Akses Ditolak: CID tidak cocok!")
                 errorMsg = error.reason;
             } else if (error.info && error.info.error && error.info.error.message) {
-                // Pesan revert dari RPC node
                 errorMsg = error.info.error.message;
             } else if (error.message) {
                 errorMsg = error.message;
             }
             
-            // Tangkap jika user reject di MetaMask
             if (error.code === 'ACTION_REJECTED' || error.code === 4001) {
-                errorMsg = "Transaksi dibatalkan secara manual oleh Anda (MetaMask).";
+                errorMsg = 'Transaksi dibatalkan secara manual oleh Anda melalui MetaMask.';
             }
             
             showErrorModal(errorMsg);
         }
 
-        // ==========================================
-        // EKSEKUSI TAHAP 1: KEPALA RUANGAN
-        // ==========================================
+        async function getBlockchainContract() {
+            if (!window.ethereum) {
+                showErrorModal('MetaMask tidak terdeteksi di browser Anda.');
+                return null;
+            }
+
+            showLoading('Menghubungkan MetaMask', 'Memverifikasi identitas wallet Anda...');
+
+            const provider = new ethers.BrowserProvider(window.ethereum);
+            const signer = await provider.getSigner();
+            const walletAddress = await signer.getAddress();
+
+            const isWalletValid = await validateWalletIdentity(walletAddress);
+            if (!isWalletValid) {
+                return null;
+            }
+
+            const abi = await fetchContractABI();
+            if (!abi) {
+                return null;
+            }
+
+            const contract = new ethers.Contract(CONTRACT_ADDRESS, abi, signer);
+
+            return {
+                contract,
+                walletAddress,
+            };
+        }
+
+        async function simpanVerifikasiKeDatabase(tahap, txHash, walletAddress) {
+            const responseDb = await fetch(STORE_VERIFIKASI_URL, {
+                method: 'POST',
+                headers: {
+                    'X-CSRF-TOKEN': CSRF_TOKEN,
+                    'Content-Type': 'application/json',
+                    'Accept': 'application/json',
+                },
+                body: JSON.stringify({
+                    tahap: tahap,
+                    tx_hash: txHash,
+                    wallet: walletAddress,
+                }),
+            });
+
+            const dataDb = await responseDb.json();
+
+            if (!responseDb.ok || !dataDb.success) {
+                throw new Error(dataDb.message || dataDb.error || 'Transaksi blockchain berhasil, tetapi gagal menyimpan riwayat ke database lokal.');
+            }
+
+            return dataDb;
+        }
+
         async function eksekusiKaru() {
-            if (!window.ethereum) return showErrorModal("MetaMask tidak terdeteksi di browser Anda!");
-            
+            const btnKaru = document.getElementById('btnKaru');
+            if (btnKaru) btnKaru.disabled = true;
+
             try {
-                showLoading("Menghubungkan MetaMask", "Memverifikasi identitas dompet Anda...");
-                
-                // Gunakan Ethers v6 BrowserProvider
-                const provider = new ethers.BrowserProvider(window.ethereum);
-                const signer = await provider.getSigner();
-                const walletAddress = await signer.getAddress();
-                
-                // Cek apakah wallet cocok dengan database MySQL
-                const isWalletValid = await validateWalletIdentity(walletAddress);
-                if (!isWalletValid) return;
+                const blockchain = await getBlockchainContract();
 
-                // Mengambil ABI
-                const abi = await fetchContractABI();
-                if (!abi) return;
-
-                // Proses IPFS
-                showLoading("Langkah 1/2: Upload ke IPFS", "Sedang mengemas dokumen dan mengirimnya ke Pinata...");
-                const responseIpfs = await fetch(`/otoritas/verifikasi-resume/${ID_PENDAFTARAN}/ipfs`, {
-                    method: 'POST',
-                    headers: { 'X-CSRF-TOKEN': CSRF_TOKEN, 'Accept': 'application/json' }
-                });
-                const dataIpfs = await responseIpfs.json();
-                if (!dataIpfs.success) throw new Error("Gagal mengunggah ke IPFS: " + dataIpfs.message);
-                const cid = dataIpfs.cid;
-
-                // Proses Blockchain
-                showLoading("Langkah 2/2: Kunci ke Blockchain", "Mohon konfirmasi transaksi yang muncul di MetaMask Anda...");
-                const contract = new ethers.Contract(CONTRACT_ADDRESS, abi, signer);
-                
-                const tx = await contract.verifikasiKaru(NO_REGISTRASI, cid);
-                
-                showLoading("Menunggu Konfirmasi Jaringan", "Transaksi sedang diproses oleh jaringan Blockchain...");
-                const receipt = await tx.wait(); 
-
-                // Simpan ke MySQL
-                const responseDb = await fetch(`/otoritas/verifikasi-resume/${ID_PENDAFTARAN}/store`, {
-                    method: 'POST',
-                    headers: { 'X-CSRF-TOKEN': CSRF_TOKEN, 'Content-Type': 'application/json', 'Accept': 'application/json' },
-                    body: JSON.stringify({
-                        tahap: 'karu',
-                        cid_ipfs: cid,
-                        tx_hash: receipt.hash, // Di v6 namanya receipt.hash
-                        wallet: walletAddress
-                    })
-                });
-
-                if (responseDb.ok) {
-                    window.location.reload();
-                } else {
-                    throw new Error("Transaksi Blockchain berhasil, tetapi gagal menyimpan riwayat ke database lokal.");
+                if (!blockchain) {
+                    if (btnKaru) btnKaru.disabled = false;
+                    return;
                 }
 
+                showLoading('Validasi Tahap 1 Karu', 'Mohon konfirmasi transaksi validasiKaru() di MetaMask...');
+
+                const tx = await blockchain.contract.validasiKaru(NO_REGISTRASI);
+
+                showLoading('Menunggu Konfirmasi Jaringan', 'Transaksi validasi Karu sedang diproses oleh blockchain...');
+
+                const receipt = await tx.wait();
+
+                showLoading('Sinkronisasi Database', 'Menyimpan transaction hash validasi Karu ke database...');
+
+                await simpanVerifikasiKeDatabase(
+                    'karu',
+                    receipt.hash || tx.hash,
+                    blockchain.walletAddress
+                );
+
+                window.location.reload();
             } catch (error) {
+                if (btnKaru) btnKaru.disabled = false;
                 handleBlockchainError(error);
             }
         }
 
-        // ==========================================
-        // EKSEKUSI TAHAP 2: KEPALA REKAM MEDIS
-        // ==========================================
-        async function eksekusiKRM(cidIPFS) {
-            if (!window.ethereum) return showErrorModal("MetaMask tidak terdeteksi!");
-            if (!cidIPFS) return showErrorModal("CID IPFS tidak ditemukan. Karu belum menyelesaikan Tahap 1.");
-            
+        async function eksekusiKRM() {
+            const btnKRM = document.getElementById('btnKRM');
+            if (btnKRM) btnKRM.disabled = true;
+
             try {
-                showLoading("Menghubungkan MetaMask", "Memverifikasi identitas dompet Anda...");
-                
-                // Gunakan Ethers v6 BrowserProvider
-                const provider = new ethers.BrowserProvider(window.ethereum);
-                const signer = await provider.getSigner();
-                const walletAddress = await signer.getAddress();
-                
-                // Cek apakah wallet KRM cocok dengan database
-                const isWalletValid = await validateWalletIdentity(walletAddress);
-                if (!isWalletValid) return;
-                
-                // Mengambil ABI
-                const abi = await fetchContractABI();
-                if (!abi) return;
+                const blockchain = await getBlockchainContract();
 
-                showLoading("Double-Hash Verification", "Mencocokkan CID dan meminta persetujuan di MetaMask...");
-                const contract = new ethers.Contract(CONTRACT_ADDRESS, abi, signer);
-                
-                // Eksekusi fungsi KRM dengan parameter CID untuk dicocokkan
-                const tx = await contract.verifikasiKRM(NO_REGISTRASI, cidIPFS);
-                
-                showLoading("Menunggu Konfirmasi Jaringan", "Transaksi Pengesahan Final sedang diproses...");
-                const receipt = await tx.wait(); 
-
-                // Simpan ke MySQL
-                const responseDb = await fetch(`/otoritas/verifikasi-resume/${ID_PENDAFTARAN}/store`, {
-                    method: 'POST',
-                    headers: { 'X-CSRF-TOKEN': CSRF_TOKEN, 'Content-Type': 'application/json', 'Accept': 'application/json' },
-                    body: JSON.stringify({
-                        tahap: 'krm',
-                        cid_ipfs: cidIPFS,
-                        tx_hash: receipt.hash,
-                        wallet: walletAddress
-                    })
-                });
-
-                if (responseDb.ok) {
-                    window.location.reload();
-                } else {
-                    throw new Error("Gagal menyimpan data konfirmasi ke database lokal.");
+                if (!blockchain) {
+                    if (btnKRM) btnKRM.disabled = false;
+                    return;
                 }
 
+                showLoading('Finalisasi Tahap 2 KRM', 'Mohon konfirmasi transaksi validasiKRM() di MetaMask...');
+
+                const tx = await blockchain.contract.validasiKRM(NO_REGISTRASI);
+
+                showLoading('Menunggu Konfirmasi Jaringan', 'Transaksi finalisasi KRM sedang diproses oleh blockchain...');
+
+                const receipt = await tx.wait();
+
+                showLoading('Sinkronisasi Database', 'Menyimpan transaction hash finalisasi KRM ke database...');
+
+                await simpanVerifikasiKeDatabase(
+                    'krm',
+                    receipt.hash || tx.hash,
+                    blockchain.walletAddress
+                );
+
+                window.location.reload();
             } catch (error) {
+                if (btnKRM) btnKRM.disabled = false;
                 handleBlockchainError(error);
             }
         }

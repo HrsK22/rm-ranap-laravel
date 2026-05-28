@@ -179,6 +179,14 @@ class VerifikasiRekamMedisService
         ]);
 
         if ($dto->tahap === 'karu') {
+            if (! empty($rmb->tx_hash_karu)) {
+                throw new \RuntimeException('Validasi Karu sudah pernah dilakukan.');
+            }
+
+            if (! empty($rmb->tx_hash_krm) || $rmb->status_blockchain === 'finalized') {
+                throw new \RuntimeException('Dokumen sudah difinalisasi oleh Kepala Rekam Medis.');
+            }
+
             $rmb->status_blockchain = 'pending_krm';
             $rmb->wallet_karu = $dto->wallet;
             $rmb->tx_hash_karu = $dto->tx_hash;
@@ -186,6 +194,14 @@ class VerifikasiRekamMedisService
         }
 
         if ($dto->tahap === 'krm') {
+            if (empty($rmb->tx_hash_karu)) {
+                throw new \RuntimeException('Dokumen belum divalidasi oleh Kepala Ruangan.');
+            }
+
+            if (! empty($rmb->tx_hash_krm) || $rmb->status_blockchain === 'finalized') {
+                throw new \RuntimeException('Finalisasi KRM sudah pernah dilakukan.');
+            }
+
             $rmb->status_blockchain = 'finalized';
             $rmb->wallet_krm = $dto->wallet;
             $rmb->tx_hash_krm = $dto->tx_hash;

@@ -136,11 +136,11 @@ Route::middleware('auth')->group(function () {
         Route::get('resume-medis/{pendaftaran}/create', [ResumeMedisController::class, 'create'])
             ->name('resume-medis.create');
 
+        Route::post('resume-medis/{pendaftaran}/prepare-ipfs', [ResumeMedisController::class, 'prepareIpfs'])
+            ->name('resume-medis.prepare-ipfs');
+
         Route::post('resume-medis/{pendaftaran}', [ResumeMedisController::class, 'store'])
             ->name('resume-medis.store');
-
-        Route::post('resume-medis/{pendaftaran}/blockchain/{resumeMedis}', [ResumeMedisController::class, 'storeBlockchain'])
-            ->name('resume-medis.blockchain');
     });
 
     // Route Kepalar Ruangan / Kepala Rekam Medis

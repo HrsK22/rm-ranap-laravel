@@ -2,12 +2,11 @@
 
 namespace App\Http\Controllers\Dokter;
 
-use App\Http\Controllers\Controller;
 use App\DTOs\ResumeMedis\ResumeMedisDTO;
-use App\Http\Requests\ResumeMedis\StoreResumeBlockchainRequest;
+use App\Http\Controllers\Controller;
+use App\Http\Requests\ResumeMedis\PrepareResumeIpfsRequest;
 use App\Http\Requests\ResumeMedis\StoreResumeMedisRequest;
 use App\Models\Pendaftaran;
-use App\Models\ResumeMedis;
 use App\Services\ResumeMedis\ResumeMedisService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
@@ -56,6 +55,53 @@ class ResumeMedisController extends Controller
         }
     }
 
+    /**
+     * Tahap 1:
+     * Upload payload Resume Medis ke IPFS.
+     *
+     * Catatan:
+     * - Belum menyimpan data ke tabel resume_mediss.
+     * - Jika MetaMask dibatalkan setelah tahap ini, database tetap bersih.
+     */
+    public function prepareIpfs(
+        PrepareResumeIpfsRequest $request,
+        Pendaftaran $pendaftaran
+    ): JsonResponse {
+        try {
+            /** @var \App\Models\User $user */
+            $user = $request->user();
+
+            $request->merge([
+                'id_pendaftaran' => $pendaftaran->id_pendaftaran,
+                'verified_by_dpjp' => (int) $user->getKey(),
+            ]);
+
+            $dto = ResumeMedisDTO::fromRequest($request);
+
+            $data = $this->resumeMedisService->prepareIpfs($dto);
+
+            return response()->json([
+                'success' => true,
+                'message' => 'Payload Resume Medis berhasil diupload ke IPFS.',
+                'data' => [
+                    'no_registrasi' => $data['no_registrasi'],
+                    'cid_ipfs' => $data['cid_ipfs'],
+                    'wallet_address_dpjp' => $request->validated('wallet_address_dpjp'),
+                ],
+            ]);
+        } catch (\Throwable $e) {
+            return response()->json([
+                'success' => false,
+                'message' => $e->getMessage(),
+            ], 500);
+        }
+    }
+
+    /**
+     * Tahap 2:
+     * Simpan Resume Medis ke database setelah transaksi submitResume()
+     * berhasil dikonfirmasi oleh MetaMask.
+     */
     public function store(StoreResumeMedisRequest $request, Pendaftaran $pendaftaran): RedirectResponse|JsonResponse
     {
         try {
@@ -69,16 +115,17 @@ class ResumeMedisController extends Controller
 
             $dto = ResumeMedisDTO::fromRequest($request);
 
-            $resume = $this->resumeMedisService->createWithIpfs($dto);
+            $resume = $this->resumeMedisService->createAfterBlockchain($dto);
 
             if ($request->expectsJson()) {
                 return response()->json([
                     'success' => true,
-                    'message' => 'Resume Medis berhasil disimpan dan diupload ke IPFS.',
+                    'message' => 'Resume Medis berhasil disimpan setelah transaksi blockchain berhasil.',
                     'data' => [
                         'id_resume' => $resume->id_resume,
                         'no_registrasi' => $pendaftaran->no_registrasi,
                         'cid_ipfs' => $resume->cid_ipfs,
+                        'tx_hash' => $resume->tx_hash,
                         'wallet_address_dpjp' => $resume->wallet_address_dpjp,
                     ],
                 ]);
@@ -86,7 +133,7 @@ class ResumeMedisController extends Controller
 
             return redirect()
                 ->route('dokter.resume-medis.index')
-                ->with('success', 'Resume Medis berhasil disimpan dan diupload ke IPFS.');
+                ->with('success', 'Resume Medis berhasil disimpan dan pasien telah dipulangkan.');
         } catch (\Throwable $e) {
             if ($request->expectsJson()) {
                 return response()->json([
@@ -99,35 +146,6 @@ class ResumeMedisController extends Controller
                 ->back()
                 ->withInput()
                 ->with('error', $e->getMessage());
-        }
-    }
-
-    public function storeBlockchain(
-        StoreResumeBlockchainRequest $request,
-        Pendaftaran $pendaftaran,
-        ResumeMedis $resumeMedis
-    ): JsonResponse {
-        try {
-            /** @var \App\Models\User $user */
-            $user = $request->user();
-
-            $this->resumeMedisService->storeBlockchainData(
-                pendaftaran: $pendaftaran,
-                resume: $resumeMedis,
-                idDpjp: (int) $user->getKey(),
-                walletAddressDpjp: $request->validated('wallet_address_dpjp'),
-                txHash: $request->validated('tx_hash')
-            );
-
-            return response()->json([
-                'success' => true,
-                'message' => 'Data transaksi blockchain Resume Medis berhasil disimpan.',
-            ]);
-        } catch (\Throwable $e) {
-            return response()->json([
-                'success' => false,
-                'message' => $e->getMessage(),
-            ], 500);
         }
     }
 }

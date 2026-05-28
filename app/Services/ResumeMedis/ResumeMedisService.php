@@ -72,15 +72,13 @@ class ResumeMedisService
     }
 
     /**
-     * Membuat Resume Medis, generate payload, upload ke IPFS, lalu simpan ke MySQL.
+     * Tahap 1:
+     * Upload payload Resume Medis ke IPFS saja.
      *
-     * Catatan:
-     * - Pada tahap ini pasien belum diubah menjadi Pulang.
-     * - Kasur juga belum dikosongkan.
-     * - Status Pulang dan kasur Tersedia baru diproses setelah submitResume()
-     *   berhasil dicatat melalui storeBlockchainData().
+     * Method ini TIDAK menyimpan Resume Medis ke database.
+     * Jika MetaMask dibatalkan, database tetap bersih.
      */
-    public function createWithIpfs(ResumeMedisDTO $dto): ResumeMedis
+    public function prepareIpfs(ResumeMedisDTO $dto): array
     {
         if ($dto->verified_by_dpjp === null) {
             throw new RuntimeException('DPJP pembuat Resume Medis tidak ditemukan.');
@@ -99,7 +97,7 @@ class ResumeMedisService
         $this->ensureWalletMatchesUser(
             idUser: $dto->verified_by_dpjp,
             walletAddress: $dto->wallet_address_dpjp,
-            required: false
+            required: true
         );
 
         $diagnosisPayload = $this->buildDiagnosisPayload($dto->diagnosis_ids);
@@ -118,75 +116,58 @@ class ResumeMedisService
             'RESUME_' . $pendaftaran->no_registrasi . '_' . now()->format('YmdHis')
         );
 
-        $dtoWithCid = $this->withCid($dto, $cid);
-
-        return $this->create($dtoWithCid);
+        return [
+            'no_registrasi' => $pendaftaran->no_registrasi,
+            'cid_ipfs' => $cid,
+        ];
     }
 
     /**
-     * Menyimpan hasil transaksi submitResume() dari smart contract ke MySQL.
+     * Tahap 2:
+     * Simpan Resume Medis ke database setelah submitResume() berhasil di MetaMask.
      *
-     * Setelah transaksi blockchain berhasil:
-     * - tx_hash disimpan ke resume_mediss.
+     * Pada tahap ini:
+     * - Resume Medis disimpan.
+     * - CID IPFS disimpan.
+     * - tx_hash disimpan.
      * - status pasien diubah menjadi Pulang.
-     * - tanggal_keluar diisi.
      * - kasur dikosongkan menjadi Tersedia.
      */
-    public function storeBlockchainData(
-        Pendaftaran $pendaftaran,
-        ResumeMedis $resume,
-        int $idDpjp,
-        string $walletAddressDpjp,
-        string $txHash
-    ): ResumeMedis {
-        if ((int) $pendaftaran->id_dpjp !== $idDpjp) {
-            throw new RuntimeException('Akses ditolak. Anda bukan DPJP untuk pasien ini.');
+    public function createAfterBlockchain(ResumeMedisDTO $dto): ResumeMedis
+    {
+        if ($dto->verified_by_dpjp === null) {
+            throw new RuntimeException('DPJP pembuat Resume Medis tidak ditemukan.');
         }
 
-        if ((int) $resume->id_pendaftaran !== (int) $pendaftaran->id_pendaftaran) {
-            throw new RuntimeException('Data Resume Medis tidak sesuai dengan pendaftaran.');
+        if (empty($dto->cid_ipfs)) {
+            throw new RuntimeException('CID IPFS wajib tersedia sebelum Resume Medis disimpan.');
         }
 
-        if (empty($resume->cid_ipfs)) {
-            throw new RuntimeException('Resume Medis belum memiliki CID IPFS.');
+        if (empty($dto->tx_hash)) {
+            throw new RuntimeException('Transaction hash wajib tersedia sebelum Resume Medis disimpan.');
         }
 
-        if (! empty($resume->tx_hash)) {
-            throw new RuntimeException('Transaksi blockchain Resume Medis sudah tercatat.');
+        if (empty($dto->wallet_address_dpjp)) {
+            throw new RuntimeException('Wallet address DPJP wajib tersedia sebelum Resume Medis disimpan.');
         }
+
+        $pendaftaran = Pendaftaran::with([
+            'pasien',
+            'dpjp',
+            'kasur.ruangan',
+            'cppts',
+            'resumeMedis',
+        ])->findOrFail($dto->id_pendaftaran);
+
+        $this->ensureCanCreateResume($pendaftaran, $dto->verified_by_dpjp);
 
         $this->ensureWalletMatchesUser(
-            idUser: $idDpjp,
-            walletAddress: $walletAddressDpjp,
+            idUser: $dto->verified_by_dpjp,
+            walletAddress: $dto->wallet_address_dpjp,
             required: true
         );
 
-        return DB::transaction(function () use (
-            $pendaftaran,
-            $resume,
-            $walletAddressDpjp,
-            $txHash
-        ) {
-            $now = Carbon::now();
-
-            $resume->update([
-                'wallet_address_dpjp' => $walletAddressDpjp,
-                'tx_hash' => $txHash,
-            ]);
-
-            $pendaftaran->update([
-                'status_perawatan' => 'Pulang',
-                'tanggal_keluar' => $now,
-            ]);
-
-            if ($pendaftaran->id_kasur) {
-                Kasur::where('id_kasur', $pendaftaran->id_kasur)->update([
-                    'status' => 'Tersedia',
-                ]);
-            }
-
-            return $resume->refresh();
-        });
+        return $this->create($dto, $pendaftaran);
     }
 
     /**
@@ -234,15 +215,11 @@ class ResumeMedisService
     }
 
     /**
-     * Simpan data Resume Medis ke database.
-     *
-     * Catatan:
-     * - Tidak mengubah status pasien menjadi Pulang di sini.
-     * - Tidak mengosongkan kasur di sini.
+     * Simpan data Resume Medis final ke database.
      */
-    private function create(ResumeMedisDTO $dto): ResumeMedis
+    private function create(ResumeMedisDTO $dto, Pendaftaran $pendaftaran): ResumeMedis
     {
-        return DB::transaction(function () use ($dto) {
+        return DB::transaction(function () use ($dto, $pendaftaran) {
             $now = Carbon::now();
 
             $resume = ResumeMedis::create([
@@ -269,6 +246,17 @@ class ResumeMedisService
 
             $resume->diagnosis()->sync($dto->diagnosis_ids);
             $resume->tindakan()->sync($dto->tindakan_ids);
+
+            $pendaftaran->update([
+                'status_perawatan' => 'Pulang',
+                'tanggal_keluar' => $now,
+            ]);
+
+            if ($pendaftaran->id_kasur) {
+                Kasur::where('id_kasur', $pendaftaran->id_kasur)->update([
+                    'status' => 'Tersedia',
+                ]);
+            }
 
             return $resume;
         });
@@ -312,29 +300,6 @@ class ResumeMedisService
             'terapi_selama_dirawat' => $dto->terapi_selama_dirawat,
             'cara_pulang' => $dto->cara_pulang,
         ];
-    }
-
-    private function withCid(ResumeMedisDTO $dto, string $cid): ResumeMedisDTO
-    {
-        return new ResumeMedisDTO(
-            id_pendaftaran: $dto->id_pendaftaran,
-            indikasi_dirawat: $dto->indikasi_dirawat,
-            diagnosa_masuk: $dto->diagnosa_masuk,
-            ringkasan_riwayat_penyakit: $dto->ringkasan_riwayat_penyakit,
-            pemeriksaan_fisik: $dto->pemeriksaan_fisik,
-            lab_usg_ekg_ctg: $dto->lab_usg_ekg_ctg,
-            alergi: $dto->alergi,
-            diet: $dto->diet,
-            instruksi_edukasi: $dto->instruksi_edukasi,
-            terapi_selama_dirawat: $dto->terapi_selama_dirawat,
-            cara_pulang: $dto->cara_pulang,
-            diagnosis_ids: $dto->diagnosis_ids,
-            tindakan_ids: $dto->tindakan_ids,
-            verified_by_dpjp: $dto->verified_by_dpjp,
-            cid_ipfs: $cid,
-            tx_hash: $dto->tx_hash,
-            wallet_address_dpjp: $dto->wallet_address_dpjp
-        );
     }
 
     private function ensureWalletMatchesUser(
