@@ -23,7 +23,7 @@ class DatabaseSeeder extends Seeder
             TindakanSeeder::class,
             PasienSeeder::class,
             PendaftaranSeeder::class,
-            CpptSeeder::class,
+            // CpptSeeder::class,
         ]);
     }
 }

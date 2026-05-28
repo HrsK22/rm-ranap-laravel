@@ -4,9 +4,8 @@ namespace App\Http\Controllers\Perawat;
 
 use App\DTOs\Cppt\CpptDTO;
 use App\Http\Controllers\Controller;
-use App\Http\Requests\Cppt\StoreCpptBlockchainRequest;
+use App\Http\Requests\Cppt\PrepareCpptIpfsRequest;
 use App\Http\Requests\Cppt\StoreCpptRequest;
-use App\Models\Cppt;
 use App\Models\Pendaftaran;
 use App\Services\Cppt\CpptService;
 use Illuminate\Http\JsonResponse;
@@ -51,6 +50,52 @@ class CpptController extends Controller
         }
     }
 
+    /**
+     * Tahap 1:
+     * Generate payload CPPT dan upload ke IPFS.
+     *
+     * Catatan:
+     * - Tidak menyimpan CPPT ke database.
+     * - Jika MetaMask dibatalkan setelah tahap ini, database tetap bersih.
+     */
+    public function prepareIpfs(
+        PrepareCpptIpfsRequest $request,
+        Pendaftaran $pendaftaran
+    ): JsonResponse {
+        try {
+            /** @var \App\Models\User $user */
+            $user = $request->user();
+
+            $request->merge([
+                'id_pendaftaran' => $pendaftaran->id_pendaftaran,
+                'id_user' => (int) $user->getKey(),
+            ]);
+
+            $dto = CpptDTO::fromRequest($request);
+
+            $data = $this->cpptService->prepareIpfs($dto);
+
+            return response()->json([
+                'success' => true,
+                'message' => 'Payload CPPT berhasil diupload ke IPFS.',
+                'data' => [
+                    'no_registrasi' => $data['no_registrasi'],
+                    'cid_ipfs' => $data['cid_ipfs'],
+                    'wallet_address_perawat' => $request->validated('wallet_address_perawat'),
+                ],
+            ]);
+        } catch (\Throwable $e) {
+            return response()->json([
+                'success' => false,
+                'message' => $e->getMessage(),
+            ], 500);
+        }
+    }
+
+    /**
+     * Tahap 2:
+     * Simpan CPPT ke database setelah transaksi submitCPPT() berhasil di MetaMask.
+     */
     public function store(StoreCpptRequest $request, Pendaftaran $pendaftaran): RedirectResponse|JsonResponse
     {
         try {
@@ -64,24 +109,26 @@ class CpptController extends Controller
 
             $dto = CpptDTO::fromRequest($request);
 
-            $cppt = $this->cpptService->createWithIpfs($dto);
+            $cppt = $this->cpptService->createAfterBlockchain($dto);
 
             if ($request->expectsJson()) {
                 return response()->json([
                     'success' => true,
-                    'message' => 'CPPT berhasil disimpan dan diupload ke IPFS.',
+                    'message' => 'CPPT berhasil disimpan setelah transaksi blockchain berhasil.',
                     'data' => [
                         'id_cppt' => $cppt->id_cppt,
                         'no_registrasi' => $pendaftaran->no_registrasi,
                         'cid_ipfs' => $cppt->cid_ipfs,
+                        'tx_hash' => $cppt->tx_hash,
                         'wallet_address_perawat' => $cppt->wallet_address_perawat,
+                        'blockchain_cppt_index' => $cppt->blockchain_cppt_index,
                     ],
                 ]);
             }
 
             return redirect()
                 ->route('perawat.cppt.show', $pendaftaran->id_pendaftaran)
-                ->with('success', 'Catatan CPPT berhasil ditambahkan dan diupload ke IPFS.');
+                ->with('success', 'Catatan CPPT berhasil ditambahkan dan tercatat di blockchain.');
         } catch (\Throwable $e) {
             if ($request->expectsJson()) {
                 return response()->json([
@@ -94,36 +141,6 @@ class CpptController extends Controller
                 ->back()
                 ->withInput()
                 ->with('error', $e->getMessage());
-        }
-    }
-
-    public function storeBlockchain(
-        StoreCpptBlockchainRequest $request,
-        Pendaftaran $pendaftaran,
-        Cppt $cppt
-    ): JsonResponse {
-        try {
-            /** @var \App\Models\User $user */
-            $user = $request->user();
-
-            $this->cpptService->storeSubmitBlockchainData(
-                pendaftaran: $pendaftaran,
-                cppt: $cppt,
-                idPerawat: (int) $user->getKey(),
-                walletAddressPerawat: $request->validated('wallet_address_perawat'),
-                txHash: $request->validated('tx_hash'),
-                blockchainCpptIndex: (int) $request->validated('blockchain_cppt_index')
-            );
-
-            return response()->json([
-                'success' => true,
-                'message' => 'Data transaksi blockchain CPPT berhasil disimpan.',
-            ]);
-        } catch (\Throwable $e) {
-            return response()->json([
-                'success' => false,
-                'message' => $e->getMessage(),
-            ], 500);
         }
     }
 }

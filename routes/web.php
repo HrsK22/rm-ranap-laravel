@@ -112,8 +112,12 @@ Route::middleware('auth')->group(function () {
         Route::get('cppt', [PerawatCpptController::class, 'index'])->name('cppt.index');
         Route::get('cppt/{pendaftaran}', [PerawatCpptController::class, 'show'])->name('cppt.show');
         Route::get('cppt/{pendaftaran}/create', [PerawatCpptController::class, 'create'])->name('cppt.create');
-        Route::post('cppt/{pendaftaran}', [PerawatCpptController::class, 'store'])->name('cppt.store');
-        Route::post('cppt/{pendaftaran}/blockchain/{cppt}', [PerawatCpptController::class, 'storeBlockchain'])->name('cppt.blockchain');
+
+        Route::post('cppt/{pendaftaran}/prepare-ipfs', [PerawatCpptController::class, 'prepareIpfs'])
+            ->name('cppt.prepare-ipfs');
+
+        Route::post('cppt/{pendaftaran}', [PerawatCpptController::class, 'store'])
+            ->name('cppt.store');
     });
 
     // Dokter Routes
