@@ -14,15 +14,15 @@ class ArsipRekamMedisService
     public function getPaginatedPasienWithArsip(int $perPage = 10, ?string $search = null): LengthAwarePaginator
     {
         $query = Pasien::whereHas('pendaftarans.rekamMedisBlockchain', function ($q) {
-            // Hanya ambil pasien yang punya dokumen dengan tx_hash_krm (Finalized)
-            $q->whereNotNull('tx_hash_krm');
-        })->orderBy('nama_lengkap', 'asc');
+                $q->where('status_blockchain', 'finalized');
+            })
+            ->orderBy('nama_lengkap', 'asc');
 
         if ($search) {
             $query->where(function ($q) use ($search) {
                 $q->where('nama_lengkap', 'like', "%{$search}%")
-                  ->orWhere('no_rm', 'like', "%{$search}%")
-                  ->orWhere('nik', 'like', "%{$search}%");
+                    ->orWhere('no_rm', 'like', "%{$search}%")
+                    ->orWhere('nik', 'like', "%{$search}%");
             });
         }
 
@@ -30,30 +30,49 @@ class ArsipRekamMedisService
     }
 
     /**
-     * Mengambil riwayat rawat inap (pendaftaran) milik satu pasien tertentu
+     * Mengambil riwayat rawat inap milik satu pasien
      * yang status blockchain-nya sudah FINALIZED.
      */
     public function getRiwayatFinalByPasien(int $idPasien)
     {
-        return Pendaftaran::with(['kasur.ruangan', 'dpjp', 'rekamMedisBlockchain'])
+        return Pendaftaran::with([
+                'kasur.ruangan',
+                'dpjp',
+                'rekamMedisBlockchain',
+            ])
             ->where('id_pasien', $idPasien)
             ->whereHas('rekamMedisBlockchain', function ($q) {
-                $q->whereNotNull('tx_hash_krm');
+                $q->where('status_blockchain', 'finalized');
             })
             ->orderBy('tanggal_keluar', 'desc')
             ->get();
     }
 
     /**
-     * Mengambil detail spesifik dari satu pendaftaran untuk dirender di halaman Show.
-     * Sangat ringan karena kita TIDAK me-load relasi CPPT dan ResumeMedis di sini
-     * (Data tersebut akan ditarik via IPFS di Frontend).
+     * Mengambil detail spesifik dari satu pendaftaran FINALIZED
+     * untuk halaman arsip rekam medis.
      */
     public function getDetailPendaftaranFinal(int $idPendaftaran): Pendaftaran
     {
-        return Pendaftaran::with(['pasien', 'dpjp', 'kasur.ruangan', 'rekamMedisBlockchain'])
+        return Pendaftaran::with([
+                'pasien',
+                'dpjp',
+                'kasur.ruangan',
+                'rekamMedisBlockchain',
+
+                // CPPT lengkap beserta CID, tx hash submit, dan verifikator DPJP
+                'cppts' => function ($query) {
+                    $query->orderBy('waktu_catatan', 'asc');
+                },
+                'cppts.pembuat',
+                'cppts.verifikator',
+
+                // Resume Medis lengkap beserta CID, tx hash, diagnosis, dan tindakan
+                'resumeMedis.diagnosis',
+                'resumeMedis.tindakan',
+            ])
             ->whereHas('rekamMedisBlockchain', function ($q) {
-                $q->whereNotNull('tx_hash_krm');
+                $q->where('status_blockchain', 'finalized');
             })
             ->findOrFail($idPendaftaran);
     }

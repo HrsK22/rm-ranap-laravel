@@ -6,39 +6,44 @@ use App\Http\Controllers\Controller;
 use App\Models\Pasien;
 use App\Services\Arsip\ArsipRekamMedisService;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Auth;
+use Illuminate\View\View;
 
 class ArsipRekamMedisController extends Controller
 {
     public function __construct(
-        private ArsipRekamMedisService $arsipService
+        private readonly ArsipRekamMedisService $arsipService
     ) {}
 
     /**
-     * Menampilkan Halaman 1: Daftar Pasien yang punya Arsip.
+     * Menampilkan halaman daftar pasien yang memiliki arsip rekam medis finalized.
      */
-    public function index(Request $request)
+    public function index(Request $request): View
     {
-        // Fitur ini khusus untuk Kepala Rekam Medis
         /** @var \App\Models\User $user */
-        $user = Auth::user();
+        $user = $request->user();
+
         if ($user->getRawRole() !== 'Kepala Rekam Medis') {
             abort(403, 'Akses Ditolak: Hanya Kepala Rekam Medis yang dapat mengakses Arsip.');
         }
 
         $search = $request->query('search');
-        $pasiens = $this->arsipService->getPaginatedPasienWithArsip(10, $search);
+
+        $pasiens = $this->arsipService->getPaginatedPasienWithArsip(
+            perPage: 10,
+            search: $search
+        );
 
         return view('otoritas.arsip.index', compact('pasiens', 'search'));
     }
 
     /**
-     * Menampilkan Halaman 2: Daftar Riwayat Rawat Inap (Pendaftaran) dari satu Pasien.
+     * Menampilkan daftar riwayat rawat inap finalized milik satu pasien.
      */
-    public function riwayat(Pasien $pasien)
+    public function riwayat(Request $request, Pasien $pasien): View
     {
         /** @var \App\Models\User $user */
-        $user = Auth::user();
+        $user = $request->user();
+
         if ($user->getRawRole() !== 'Kepala Rekam Medis') {
             abort(403, 'Akses Ditolak.');
         }
@@ -49,17 +54,17 @@ class ArsipRekamMedisController extends Controller
     }
 
     /**
-     * Menampilkan Halaman 3: Detail Arsip (Integrasi Web3/IPFS di Frontend).
+     * Menampilkan detail arsip rekam medis finalized.
      */
-    public function show(int $idPendaftaran)
+    public function show(Request $request, int $idPendaftaran): View
     {
         /** @var \App\Models\User $user */
-        $user = Auth::user();
+        $user = $request->user();
+
         if ($user->getRawRole() !== 'Kepala Rekam Medis') {
             abort(403, 'Akses Ditolak.');
         }
 
-        // Ambil data menggunakan service yang sudah diamankan filter FINALIZED
         $pendaftaran = $this->arsipService->getDetailPendaftaranFinal($idPendaftaran);
 
         return view('otoritas.arsip.show', compact('pendaftaran'));
