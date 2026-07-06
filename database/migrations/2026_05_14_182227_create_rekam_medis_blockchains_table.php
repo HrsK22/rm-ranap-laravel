@@ -15,12 +15,18 @@ return new class extends Migration
                 ->unique()
                 ->comment('Relasi ke pendaftaran rawat inap');
 
-            // Status cache dari proses validasi blockchain
-            // Sumber kebenaran tetap smart contract
+            // Status cache dari proses validasi blockchain.
+            // Sumber kebenaran tetap smart contract.
+            // Mapping smart contract:
+            // 0 = ACTIVE
+            // 1 = PENDING_KRM
+            // 2 = FINALIZED
+            // 3 = DESTROYED
             $table->enum('status_blockchain', [
                 'active',
                 'pending_krm',
-                'finalized'
+                'finalized',
+                'destroyed'
             ])->default('active');
 
             // Jejak Validasi Kepala Ruangan / Tahap 1

@@ -23,6 +23,15 @@ return new class extends Migration
             $table->text('plan')->nullable();
             $table->text('instruksi')->nullable();
 
+            // Penanda koreksi CPPT
+            // is_koreksi = false berarti CPPT asli
+            // is_koreksi = true berarti CPPT ini merupakan dokumen koreksi
+            $table->boolean('is_koreksi')->default(false);
+
+            // Referensi ke CPPT lama yang dikoreksi
+            // Null berarti CPPT ini bukan hasil koreksi dari CPPT lain
+            $table->unsignedBigInteger('cppt_id_asal')->nullable();
+
             // Data IPFS dan Blockchain saat Perawat submit CPPT
             $table->string('cid_ipfs')->nullable();
             $table->string('tx_hash', 66)->nullable()->unique();
@@ -57,12 +66,21 @@ return new class extends Migration
 
             $table->foreign('verified_by')
                 ->references('id_user')
-                ->on('users');
+                ->on('users')
+                ->nullOnDelete();
+
+            $table->foreign('cppt_id_asal')
+                ->references('id_cppt')
+                ->on('cppts')
+                ->nullOnDelete();
 
             $table->unique(
                 ['id_pendaftaran', 'blockchain_cppt_index'],
                 'cppts_pendaftaran_blockchain_index_unique'
             );
+
+            $table->index('cppt_id_asal', 'cppts_cppt_id_asal_index');
+            $table->index('is_koreksi', 'cppts_is_koreksi_index');
         });
     }
 

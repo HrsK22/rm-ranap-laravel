@@ -12,8 +12,9 @@ return new class extends Migration
         Schema::create('resume_mediss', function (Blueprint $table) {
             $table->id('id_resume');
 
-            // Satu pendaftaran hanya memiliki satu Resume Medis
-            $table->unsignedBigInteger('id_pendaftaran')->unique();
+            // Satu pendaftaran dapat memiliki lebih dari satu Resume Medis
+            // karena koreksi Resume disimpan sebagai dokumen baru, bukan menimpa data lama.
+            $table->unsignedBigInteger('id_pendaftaran');
 
             $table->text('indikasi_dirawat')->nullable();
             $table->string('diagnosa_masuk', 255)->nullable();
@@ -33,11 +34,20 @@ return new class extends Migration
                 'Pindah rumah sakit'
             ])->nullable();
 
+            // Penanda lokal untuk kebutuhan tampilan Laravel.
+            // Sumber validasi utama tetap smart contract dan transaction hash blockchain.
+            $table->boolean('is_koreksi')->default(false);
+
+            // Referensi ke Resume Medis lama yang dikoreksi.
+            // Null berarti Resume ini bukan hasil koreksi dari Resume lain.
+            $table->unsignedBigInteger('resume_id_asal')->nullable();
+
             // Data DPJP di MySQL
             $table->unsignedBigInteger('verified_by_dpjp')->nullable();
             $table->timestamp('verified_at_dpjp')->nullable();
 
             // Data IPFS dan Blockchain saat DPJP submit Resume Medis
+            // Untuk Resume koreksi, tx_hash menyimpan transaction hash dari fungsi koreksiResume().
             $table->string('cid_ipfs')->nullable();
             $table->string('tx_hash', 66)->nullable()->unique();
             $table->string('wallet_address_dpjp', 42)->nullable();
@@ -51,7 +61,17 @@ return new class extends Migration
 
             $table->foreign('verified_by_dpjp')
                 ->references('id_user')
-                ->on('users');
+                ->on('users')
+                ->nullOnDelete();
+
+            $table->foreign('resume_id_asal')
+                ->references('id_resume')
+                ->on('resume_mediss')
+                ->nullOnDelete();
+
+            $table->index('id_pendaftaran', 'resume_mediss_id_pendaftaran_index');
+            $table->index('is_koreksi', 'resume_mediss_is_koreksi_index');
+            $table->index('resume_id_asal', 'resume_mediss_resume_id_asal_index');
         });
 
         // Tabel Pivot Diagnosis (Mengikuti ejaan 'dianosis' dari dbdiagram Anda)
