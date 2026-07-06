@@ -10,6 +10,7 @@ use App\Services\Ipfs\IpfsService;
 use App\Services\Verifikasi\VerifikasiRekamMedisService;
 use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\DB;
 use RuntimeException;
 
 class CpptService
@@ -60,7 +61,12 @@ class CpptService
 
     public function getHistoryByPendaftaran(int $idPendaftaran)
     {
-        return Cppt::with(['pembuat', 'verifikator'])
+        return Cppt::with([
+                'pembuat',
+                'verifikator',
+                'cpptAsal',
+                'koreksi',
+            ])
             ->where('id_pendaftaran', $idPendaftaran)
             ->orderBy('waktu_catatan', 'desc')
             ->get();
@@ -70,9 +76,7 @@ class CpptService
     {
         $pendaftaran->load(['pasien', 'dpjp', 'kasur.ruangan', 'resumeMedis']);
 
-        if ($pendaftaran->resumeMedis) {
-            throw new RuntimeException('CPPT tidak dapat ditambahkan karena Resume Medis sudah dibuat.');
-        }
+        $this->ensureCanCreateCppt($pendaftaran);
 
         return [
             'pendaftaran' => $pendaftaran,
@@ -88,6 +92,10 @@ class CpptService
      */
     public function prepareIpfs(CpptDTO $dto): array
     {
+        if ($dto->is_koreksi) {
+            throw new RuntimeException('Alur koreksi CPPT harus menggunakan KoreksiCpptService.');
+        }
+
         $pendaftaran = Pendaftaran::with([
             'pasien',
             'dpjp',
@@ -126,6 +134,10 @@ class CpptService
      */
     public function createAfterBlockchain(CpptDTO $dto): Cppt
     {
+        if ($dto->is_koreksi) {
+            throw new RuntimeException('Alur koreksi CPPT harus menggunakan KoreksiCpptService.');
+        }
+
         $pendaftaran = Pendaftaran::with(['resumeMedis'])
             ->findOrFail($dto->id_pendaftaran);
 
@@ -175,8 +187,17 @@ class CpptService
     ): Cppt {
         $this->ensureDpjpCanAccessPendaftaran($pendaftaran, $idDpjp);
 
+        $this->ensureBlockchainStatusActiveOrEmpty(
+            idPendaftaran: $pendaftaran->id_pendaftaran,
+            message: 'CPPT tidak dapat diverifikasi karena dokumen sudah divalidasi atau dikunci.'
+        );
+
         if ((int) $cppt->id_pendaftaran !== (int) $pendaftaran->id_pendaftaran) {
             throw new RuntimeException('Data CPPT tidak sesuai dengan pendaftaran.');
+        }
+
+        if (!$cppt->isAktif()) {
+            throw new RuntimeException('CPPT ini sudah tidak aktif karena sudah memiliki dokumen koreksi.');
         }
 
         if (empty($cppt->cid_ipfs)) {
@@ -196,6 +217,13 @@ class CpptService
             walletAddress: $walletAddressDpjp,
             required: true
         );
+
+        if (
+            !empty($cppt->wallet_address_perawat) &&
+            strtolower($cppt->wallet_address_perawat) === strtolower($walletAddressDpjp)
+        ) {
+            throw new RuntimeException('Perawat pembuat CPPT tidak boleh memverifikasi CPPT sendiri.');
+        }
 
         $cppt->update([
             'verified_by' => $idDpjp,
@@ -221,19 +249,43 @@ class CpptService
             'plan' => $dto->plan,
             'instruksi' => $dto->instruksi,
 
+            'is_koreksi' => $dto->is_koreksi,
+            'cppt_id_asal' => $dto->cppt_id_asal,
+
             'cid_ipfs' => $dto->cid_ipfs,
             'tx_hash' => $dto->tx_hash,
             'wallet_address_perawat' => $dto->wallet_address_perawat,
             'blockchain_cppt_index' => $dto->blockchain_cppt_index,
 
+            'verified_by' => null,
+            'verified_at' => null,
             'is_verified_dpjp' => false,
+            'wallet_address_dpjp' => null,
+            'tx_hash_verif_dpjp' => null,
         ]);
     }
 
     private function ensureCanCreateCppt(Pendaftaran $pendaftaran): void
     {
+        $this->ensureBlockchainStatusActiveOrEmpty(
+            idPendaftaran: $pendaftaran->id_pendaftaran,
+            message: 'CPPT tidak dapat ditambahkan karena dokumen sudah divalidasi atau dikunci.'
+        );
+
         if ($pendaftaran->resumeMedis()->exists()) {
             throw new RuntimeException('CPPT tidak dapat ditambahkan karena Resume Medis sudah dibuat.');
+        }
+    }
+
+    private function ensureBlockchainStatusActiveOrEmpty(int $idPendaftaran, string $message): void
+    {
+        $statusBlockchain = DB::table('rekam_medis_blockchains')
+            ->where('id_pendaftaran', $idPendaftaran)
+            ->whereNull('deleted_at')
+            ->value('status_blockchain');
+
+        if ($statusBlockchain !== null && $statusBlockchain !== 'active') {
+            throw new RuntimeException($message);
         }
     }
 

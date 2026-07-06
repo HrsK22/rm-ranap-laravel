@@ -5,9 +5,13 @@ namespace App\Http\Controllers\Perawat;
 use App\DTOs\Cppt\CpptDTO;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Cppt\PrepareCpptIpfsRequest;
+use App\Http\Requests\Cppt\PrepareKoreksiCpptIpfsRequest;
 use App\Http\Requests\Cppt\StoreCpptRequest;
+use App\Http\Requests\Cppt\StoreKoreksiCpptBlockchainRequest;
+use App\Models\Cppt;
 use App\Models\Pendaftaran;
 use App\Services\Cppt\CpptService;
+use App\Services\Cppt\KoreksiCpptService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -16,7 +20,8 @@ use Illuminate\View\View;
 class CpptController extends Controller
 {
     public function __construct(
-        private readonly CpptService $cpptService
+        private readonly CpptService $cpptService,
+        private readonly KoreksiCpptService $koreksiCpptService
     ) {}
 
     public function index(Request $request): View
@@ -51,26 +56,16 @@ class CpptController extends Controller
     }
 
     /**
-     * Tahap 1:
+     * Tahap 1 CPPT awal:
      * Generate payload CPPT dan upload ke IPFS.
      *
-     * Catatan:
-     * - Tidak menyimpan CPPT ke database.
-     * - Jika MetaMask dibatalkan setelah tahap ini, database tetap bersih.
+     * Belum menyimpan CPPT ke database.
      */
     public function prepareIpfs(
         PrepareCpptIpfsRequest $request,
         Pendaftaran $pendaftaran
     ): JsonResponse {
         try {
-            /** @var \App\Models\User $user */
-            $user = $request->user();
-
-            $request->merge([
-                'id_pendaftaran' => $pendaftaran->id_pendaftaran,
-                'id_user' => (int) $user->getKey(),
-            ]);
-
             $dto = CpptDTO::fromRequest($request);
 
             $data = $this->cpptService->prepareIpfs($dto);
@@ -81,7 +76,7 @@ class CpptController extends Controller
                 'data' => [
                     'no_registrasi' => $data['no_registrasi'],
                     'cid_ipfs' => $data['cid_ipfs'],
-                    'wallet_address_perawat' => $request->validated('wallet_address_perawat'),
+                    'wallet_address_perawat' => $dto->wallet_address_perawat,
                 ],
             ]);
         } catch (\Throwable $e) {
@@ -93,20 +88,15 @@ class CpptController extends Controller
     }
 
     /**
-     * Tahap 2:
-     * Simpan CPPT ke database setelah transaksi submitCPPT() berhasil di MetaMask.
+     * Tahap 2 CPPT awal:
+     * Simpan CPPT ke database setelah transaksi submitCPPT()
+     * berhasil di MetaMask.
      */
-    public function store(StoreCpptRequest $request, Pendaftaran $pendaftaran): RedirectResponse|JsonResponse
-    {
+    public function store(
+        StoreCpptRequest $request,
+        Pendaftaran $pendaftaran
+    ): RedirectResponse|JsonResponse {
         try {
-            /** @var \App\Models\User $user */
-            $user = $request->user();
-
-            $request->merge([
-                'id_pendaftaran' => $pendaftaran->id_pendaftaran,
-                'id_user' => (int) $user->getKey(),
-            ]);
-
             $dto = CpptDTO::fromRequest($request);
 
             $cppt = $this->cpptService->createAfterBlockchain($dto);
@@ -129,6 +119,134 @@ class CpptController extends Controller
             return redirect()
                 ->route('perawat.cppt.show', $pendaftaran->id_pendaftaran)
                 ->with('success', 'Catatan CPPT berhasil ditambahkan dan tercatat di blockchain.');
+        } catch (\Throwable $e) {
+            if ($request->expectsJson()) {
+                return response()->json([
+                    'success' => false,
+                    'message' => $e->getMessage(),
+                ], 500);
+            }
+
+            return redirect()
+                ->back()
+                ->withInput()
+                ->with('error', $e->getMessage());
+        }
+    }
+
+    /**
+     * Menampilkan form koreksi CPPT.
+     */
+    public function koreksi(Cppt $cppt): View|RedirectResponse
+    {
+        try {
+            $cppt->load([
+                'pendaftaran.pasien',
+                'pendaftaran.dpjp',
+                'pendaftaran.kasur.ruangan',
+                'pembuat',
+                'koreksi',
+            ]);
+
+            $this->koreksiCpptService->pastikanCpptSiapDikoreksi($cppt);
+
+            return view('perawat.cppt.koreksi', [
+                'cppt' => $cppt,
+                'pendaftaran' => $cppt->pendaftaran,
+            ]);
+        } catch (\Throwable $e) {
+            return redirect()
+                ->route('perawat.cppt.show', $cppt->id_pendaftaran)
+                ->with('error', $e->getMessage());
+        }
+    }
+
+    /**
+     * Tahap 1 koreksi CPPT:
+     * Membuat JSON koreksi CPPT dan upload ke IPFS.
+     *
+     * Belum menyimpan data ke MySQL.
+     * Setelah CID diterima, JavaScript memanggil MetaMask:
+     * koreksiCPPT(noRegistrasi, cpptIndexAsal, cidBaru)
+     */
+    public function prepareKoreksiIpfs(
+        PrepareKoreksiCpptIpfsRequest $request,
+        Cppt $cppt
+    ): JsonResponse {
+        try {
+            $cppt->load(['pendaftaran', 'pembuat', 'koreksi']);
+
+            /** @var \App\Models\User $user */
+            $user = $request->user();
+
+            $dto = CpptDTO::fromKoreksiRequest($request, $cppt);
+
+            $data = $this->koreksiCpptService->buatDokumenKoreksiIpfs(
+                cpptAsal: $cppt,
+                dto: $dto,
+                user: $user
+            );
+
+            return response()->json([
+                'success' => true,
+                'message' => 'Payload koreksi CPPT berhasil diupload ke IPFS.',
+                'data' => [
+                    'id_cppt_asal' => $cppt->id_cppt,
+                    'no_registrasi' => $cppt->pendaftaran->no_registrasi,
+                    'cppt_index_asal' => $cppt->blockchain_cppt_index,
+                    'cid_ipfs_asal' => $cppt->cid_ipfs,
+                    'cid_ipfs_baru' => $data['cid_ipfs'],
+                    'wallet_address_perawat' => $dto->wallet_address_perawat,
+                ],
+            ]);
+        } catch (\Throwable $e) {
+            return response()->json([
+                'success' => false,
+                'message' => $e->getMessage(),
+            ], 500);
+        }
+    }
+
+    /**
+     * Tahap 2 koreksi CPPT:
+     * Menyimpan CPPT koreksi ke MySQL setelah transaksi koreksiCPPT()
+     * di smart contract berhasil melalui MetaMask.
+     */
+    public function storeKoreksi(
+        StoreKoreksiCpptBlockchainRequest $request,
+        Cppt $cppt
+    ): RedirectResponse|JsonResponse {
+        try {
+            $cppt->load(['pendaftaran', 'koreksi']);
+
+            $dto = CpptDTO::fromKoreksiRequest($request, $cppt);
+
+            $cpptKoreksi = $this->koreksiCpptService->simpanSetelahBlockchain(
+                cpptAsal: $cppt,
+                dto: $dto,
+                cidIpfs: (string) $dto->cid_ipfs,
+                txHash: (string) $dto->tx_hash
+            );
+
+            if ($request->expectsJson()) {
+                return response()->json([
+                    'success' => true,
+                    'message' => 'Koreksi CPPT berhasil disimpan setelah transaksi blockchain berhasil.',
+                    'data' => [
+                        'id_cppt' => $cpptKoreksi->id_cppt,
+                        'id_cppt_asal' => $cppt->id_cppt,
+                        'no_registrasi' => $cppt->pendaftaran->no_registrasi,
+                        'cid_ipfs' => $cpptKoreksi->cid_ipfs,
+                        'tx_hash' => $cpptKoreksi->tx_hash,
+                        'wallet_address_perawat' => $cpptKoreksi->wallet_address_perawat,
+                        'blockchain_cppt_index' => $cpptKoreksi->blockchain_cppt_index,
+                    ],
+                ]);
+            }
+
+            return redirect()
+                ->route('perawat.cppt.show', $cppt->id_pendaftaran)
+                ->with('success', 'Koreksi CPPT berhasil dibuat dan tercatat di blockchain.');
         } catch (\Throwable $e) {
             if ($request->expectsJson()) {
                 return response()->json([
