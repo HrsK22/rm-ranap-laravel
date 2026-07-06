@@ -7,6 +7,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 
 class ResumeMedis extends Model
 {
@@ -30,11 +31,17 @@ class ResumeMedis extends Model
         'terapi_selama_dirawat',
         'cara_pulang',
 
+        // Penanda lokal koreksi Resume Medis
+        // Sumber validasi utama tetap smart contract dan transaction hash blockchain
+        'is_koreksi',
+        'resume_id_asal',
+
         // Data DPJP di MySQL
         'verified_by_dpjp',
         'verified_at_dpjp',
 
         // Data IPFS dan Blockchain saat DPJP submit Resume Medis
+        // Untuk Resume koreksi, tx_hash menyimpan transaction hash dari fungsi koreksiResume()
         'cid_ipfs',
         'tx_hash',
         'wallet_address_dpjp',
@@ -42,6 +49,8 @@ class ResumeMedis extends Model
 
     protected $casts = [
         'verified_at_dpjp' => 'datetime',
+        'is_koreksi' => 'boolean',
+        'resume_id_asal' => 'integer',
     ];
 
     public function pendaftaran(): BelongsTo
@@ -52,6 +61,21 @@ class ResumeMedis extends Model
     public function dpjp(): BelongsTo
     {
         return $this->belongsTo(User::class, 'verified_by_dpjp', 'id_user');
+    }
+
+    public function resumeAsal(): BelongsTo
+    {
+        return $this->belongsTo(ResumeMedis::class, 'resume_id_asal', 'id_resume');
+    }
+
+    public function koreksi(): HasOne
+    {
+        return $this->hasOne(ResumeMedis::class, 'resume_id_asal', 'id_resume');
+    }
+
+    public function isAktif(): bool
+    {
+        return !$this->koreksi()->exists();
     }
 
     // Relasi Many-to-Many ke Diagnosis via tabel pivot custom
