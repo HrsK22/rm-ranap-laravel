@@ -19,6 +19,7 @@ use App\Http\Controllers\Perawat\CpptController as PerawatCpptController;
 use App\Http\Controllers\Dokter\DashboardController as DokterDashboardController;
 use App\Http\Controllers\Perawat\DashboardController as PerawatDashboardController;
 use App\Http\Controllers\Otoritas\DashboardController as OtoritasDashboardController;
+use App\Http\Controllers\Otoritas\PemusnahanArsipController;
 use Illuminate\Support\Facades\Route;
 
 
@@ -118,6 +119,16 @@ Route::middleware('auth')->group(function () {
 
         Route::post('cppt/{pendaftaran}', [PerawatCpptController::class, 'store'])
             ->name('cppt.store');
+
+        // Route Koreksi CPPT
+        Route::get('cppt/{cppt}/koreksi', [PerawatCpptController::class, 'koreksi'])
+            ->name('cppt.koreksi');
+
+        Route::post('cppt/{cppt}/koreksi/prepare-ipfs', [PerawatCpptController::class, 'prepareKoreksiIpfs'])
+            ->name('cppt.koreksi.prepare-ipfs');
+
+        Route::post('cppt/{cppt}/koreksi', [PerawatCpptController::class, 'storeKoreksi'])
+            ->name('cppt.koreksi.store');
     });
 
     // Dokter Routes
@@ -141,9 +152,19 @@ Route::middleware('auth')->group(function () {
 
         Route::post('resume-medis/{pendaftaran}', [ResumeMedisController::class, 'store'])
             ->name('resume-medis.store');
+
+        // Route Koreksi Resume Medis
+        Route::get('resume-medis/{resume}/koreksi', [ResumeMedisController::class, 'koreksi'])
+            ->name('resume-medis.koreksi');
+
+        Route::post('resume-medis/{resume}/koreksi/prepare-ipfs', [ResumeMedisController::class, 'prepareKoreksiIpfs'])
+            ->name('resume-medis.koreksi.prepare-ipfs');
+
+        Route::post('resume-medis/{resume}/koreksi', [ResumeMedisController::class, 'storeKoreksi'])
+            ->name('resume-medis.koreksi.store');
     });
 
-    // Route Kepalar Ruangan / Kepala Rekam Medis
+    // Route Kepala Ruangan / Kepala Rekam Medis
     Route::prefix('otoritas')->name('otoritas.')->group(function() {
         Route::get('/dashboard', [OtoritasDashboardController::class, 'index'])->name('dashboard');
         
@@ -156,6 +177,10 @@ Route::middleware('auth')->group(function () {
 
         Route::post('verifikasi-resume/{pendaftaran}/store', [VerifikasiRekamMedisController::class, 'storeBlockchain'])
             ->name('verifikasi-resume.store');
+
+        // Route Pemusnahan Arsip Rekam Medis
+        Route::post('verifikasi-resume/{pendaftaran}/pemusnahan', [PemusnahanArsipController::class, 'store'])
+            ->name('pemusnahan-arsip.store');
 
         // Rute Arsip Rekam Medis
         Route::get('arsip', [App\Http\Controllers\Otoritas\ArsipRekamMedisController::class, 'index'])->name('arsip.index');
