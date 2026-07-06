@@ -1,0 +1,65 @@
+<?php
+
+namespace App\Http\Requests\ResumeMedis;
+
+use Illuminate\Foundation\Http\FormRequest;
+
+class PrepareKoreksiResumeIpfsRequest extends FormRequest
+{
+    public function authorize(): bool
+    {
+        return $this->user() !== null;
+    }
+
+    public function rules(): array
+    {
+        return [
+            'indikasi_dirawat' => ['nullable', 'string'],
+            'diagnosa_masuk' => ['nullable', 'string', 'max:255'],
+            'ringkasan_riwayat_penyakit' => ['nullable', 'string'],
+            'pemeriksaan_fisik' => ['nullable', 'string'],
+            'lab_usg_ekg_ctg' => ['nullable', 'string'],
+            'alergi' => ['nullable', 'string', 'max:255'],
+            'diet' => ['nullable', 'string', 'max:255'],
+            'instruksi_edukasi' => ['nullable', 'string'],
+            'terapi_selama_dirawat' => ['nullable', 'string'],
+
+            'cara_pulang' => [
+                'required',
+                'in:Sembuh,Membaik,Pulang atas permintaan sendiri,Meninggal,Pindah rumah sakit',
+            ],
+
+            'diagnosis_ids' => ['nullable', 'array'],
+            'diagnosis_ids.*' => ['exists:diagnosis,id_diagnosis'],
+
+            'tindakan_ids' => ['nullable', 'array'],
+            'tindakan_ids.*' => ['exists:tindakans,id_tindakan'],
+
+            // Wallet DPJP dari MetaMask untuk validasi identitas sebelum upload IPFS
+            'wallet_address_dpjp' => [
+                'required',
+                'string',
+                'size:42',
+                'regex:/^0x[a-fA-F0-9]{40}$/',
+            ],
+        ];
+    }
+
+    public function messages(): array
+    {
+        return [
+            'cara_pulang.required' => 'Cara pulang wajib dipilih.',
+            'cara_pulang.in' => 'Cara pulang tidak valid.',
+
+            'diagnosis_ids.array' => 'Format diagnosis tidak valid.',
+            'diagnosis_ids.*.exists' => 'Diagnosis yang dipilih tidak valid.',
+
+            'tindakan_ids.array' => 'Format tindakan tidak valid.',
+            'tindakan_ids.*.exists' => 'Tindakan yang dipilih tidak valid.',
+
+            'wallet_address_dpjp.required' => 'Wallet address DPJP wajib dikirim.',
+            'wallet_address_dpjp.size' => 'Wallet address DPJP harus berjumlah 42 karakter.',
+            'wallet_address_dpjp.regex' => 'Format wallet address DPJP tidak valid.',
+        ];
+    }
+}

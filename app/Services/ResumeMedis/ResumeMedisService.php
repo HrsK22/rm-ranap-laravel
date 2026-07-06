@@ -62,6 +62,8 @@ class ResumeMedisService
             'kasur.ruangan',
             'cppts.pembuat',
             'cppts.verifikator',
+            'cppts.cpptAsal',
+            'cppts.koreksi',
         ]);
 
         return [
@@ -80,6 +82,10 @@ class ResumeMedisService
      */
     public function prepareIpfs(ResumeMedisDTO $dto): array
     {
+        if ($dto->is_koreksi) {
+            throw new RuntimeException('Alur koreksi Resume Medis harus menggunakan KoreksiResumeMedisService.');
+        }
+
         if ($dto->verified_by_dpjp === null) {
             throw new RuntimeException('DPJP pembuat Resume Medis tidak ditemukan.');
         }
@@ -124,17 +130,15 @@ class ResumeMedisService
 
     /**
      * Tahap 2:
-     * Simpan Resume Medis ke database setelah submitResume() berhasil di MetaMask.
-     *
-     * Pada tahap ini:
-     * - Resume Medis disimpan.
-     * - CID IPFS disimpan.
-     * - tx_hash disimpan.
-     * - status pasien diubah menjadi Pulang.
-     * - kasur dikosongkan menjadi Tersedia.
+     * Simpan Resume Medis ke database setelah submitResume()
+     * berhasil di MetaMask.
      */
     public function createAfterBlockchain(ResumeMedisDTO $dto): ResumeMedis
     {
+        if ($dto->is_koreksi) {
+            throw new RuntimeException('Alur koreksi Resume Medis harus menggunakan KoreksiResumeMedisService.');
+        }
+
         if ($dto->verified_by_dpjp === null) {
             throw new RuntimeException('DPJP pembuat Resume Medis tidak ditemukan.');
         }
@@ -171,7 +175,7 @@ class ResumeMedisService
     }
 
     /**
-     * Validasi aturan bisnis sebelum Resume Medis dibuat.
+     * Validasi aturan bisnis sebelum Resume Medis awal dibuat.
      */
     private function ensureCanCreateResume(Pendaftaran $pendaftaran, int $idDpjp): void
     {
@@ -179,28 +183,33 @@ class ResumeMedisService
             throw new RuntimeException('Akses ditolak. Anda bukan DPJP untuk pasien ini.');
         }
 
+        $this->ensureBlockchainStatusActiveOrEmpty(
+            idPendaftaran: $pendaftaran->id_pendaftaran,
+            message: 'Resume Medis tidak dapat dibuat karena dokumen sudah divalidasi atau dikunci.'
+        );
+
         if ($pendaftaran->resumeMedis()->exists()) {
             throw new RuntimeException('Resume Medis untuk pasien ini sudah dibuat.');
         }
 
-        if (! $pendaftaran->cppts()->exists()) {
-            throw new RuntimeException('Resume Medis belum dapat dibuat karena pasien belum memiliki CPPT.');
+        if (!$this->activeCpptQuery($pendaftaran)->exists()) {
+            throw new RuntimeException('Resume Medis belum dapat dibuat karena pasien belum memiliki CPPT aktif.');
         }
 
-        if ($pendaftaran->cppts()->whereNull('cid_ipfs')->exists()) {
-            throw new RuntimeException('Masih terdapat CPPT yang belum memiliki CID IPFS.');
+        if ($this->activeCpptQuery($pendaftaran)->whereNull('cid_ipfs')->exists()) {
+            throw new RuntimeException('Masih terdapat CPPT aktif yang belum memiliki CID IPFS.');
         }
 
-        if ($pendaftaran->cppts()->whereNull('tx_hash')->exists()) {
-            throw new RuntimeException('Masih terdapat CPPT yang belum tercatat di blockchain oleh Perawat.');
+        if ($this->activeCpptQuery($pendaftaran)->whereNull('tx_hash')->exists()) {
+            throw new RuntimeException('Masih terdapat CPPT aktif yang belum tercatat di blockchain oleh Perawat.');
         }
 
-        if ($pendaftaran->cppts()->whereNull('blockchain_cppt_index')->exists()) {
-            throw new RuntimeException('Masih terdapat CPPT yang belum memiliki index blockchain.');
+        if ($this->activeCpptQuery($pendaftaran)->whereNull('blockchain_cppt_index')->exists()) {
+            throw new RuntimeException('Masih terdapat CPPT aktif yang belum memiliki index blockchain.');
         }
 
         if (
-            $pendaftaran->cppts()
+            $this->activeCpptQuery($pendaftaran)
                 ->where(function ($query) {
                     $query->where('is_verified_dpjp', false)
                         ->orWhereNull('verified_by')
@@ -210,12 +219,23 @@ class ResumeMedisService
                 })
                 ->exists()
         ) {
-            throw new RuntimeException('Masih terdapat CPPT yang belum diverifikasi DPJP.');
+            throw new RuntimeException('Masih terdapat CPPT aktif yang belum diverifikasi DPJP.');
         }
     }
 
     /**
-     * Simpan data Resume Medis final ke database.
+     * Query CPPT aktif.
+     *
+     * CPPT lama yang sudah memiliki koreksi tidak dihitung sebagai CPPT aktif.
+     */
+    private function activeCpptQuery(Pendaftaran $pendaftaran)
+    {
+        return $pendaftaran->cppts()
+            ->whereDoesntHave('koreksi');
+    }
+
+    /**
+     * Simpan data Resume Medis awal ke database.
      */
     private function create(ResumeMedisDTO $dto, Pendaftaran $pendaftaran): ResumeMedis
     {
@@ -235,6 +255,9 @@ class ResumeMedisService
                 'instruksi_edukasi' => $dto->instruksi_edukasi,
                 'terapi_selama_dirawat' => $dto->terapi_selama_dirawat,
                 'cara_pulang' => $dto->cara_pulang,
+
+                'is_koreksi' => false,
+                'resume_id_asal' => null,
 
                 'verified_by_dpjp' => $dto->verified_by_dpjp,
                 'verified_at_dpjp' => $now,
@@ -260,6 +283,18 @@ class ResumeMedisService
 
             return $resume;
         });
+    }
+
+    private function ensureBlockchainStatusActiveOrEmpty(int $idPendaftaran, string $message): void
+    {
+        $statusBlockchain = DB::table('rekam_medis_blockchains')
+            ->where('id_pendaftaran', $idPendaftaran)
+            ->whereNull('deleted_at')
+            ->value('status_blockchain');
+
+        if ($statusBlockchain !== null && $statusBlockchain !== 'active') {
+            throw new RuntimeException($message);
+        }
     }
 
     private function buildDiagnosisPayload(array $diagnosisIds): array
