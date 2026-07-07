@@ -18,13 +18,6 @@ class PemusnahanArsipController extends Controller
     /**
      * Menyimpan data pemusnahan arsip setelah transaksi musnahkanArsip()
      * berhasil dijalankan melalui MetaMask.
-     *
-     * Alur:
-     * 1. Frontend menjalankan musnahkanArsip(noRegistrasi, alasan) di smart contract.
-     * 2. MetaMask menghasilkan transaction hash.
-     * 3. Frontend mengirim tx_hash_pemusnahan, wallet_krm, dan alasan ke endpoint ini.
-     * 4. Laravel mencatat pemusnahan, mengubah status lokal menjadi destroyed,
-     *    mengosongkan isi klinis MySQL, dan melakukan unpin CID dari Pinata.
      */
     public function store(
         StorePemusnahanArsipRequest $request,
@@ -34,13 +27,17 @@ class PemusnahanArsipController extends Controller
             /** @var \App\Models\User $user */
             $user = $request->user();
 
-            $pemusnahanArsip = $this->pemusnahanArsipService->simpanPemusnahanSetelahBlockchain(
-                pendaftaran: $pendaftaran,
-                idKrm: (int) $user->getKey(),
-                txHashPemusnahan: (string) $request->validated('tx_hash_pemusnahan'),
-                walletKrm: (string) $request->validated('wallet_krm'),
-                alasan: (string) $request->validated('alasan')
+            $validated = $request->validated();
+
+            $result = $this->pemusnahanArsipService->simpanPemusnahanSetelahBlockchain(
+                $pendaftaran,
+                $user,
+                (string) $validated['tx_hash_pemusnahan'],
+                (string) $validated['wallet_krm'],
+                (string) $validated['alasan']
             );
+
+            $pemusnahanArsip = $result['pemusnahan_arsip'];
 
             if ($request->expectsJson()) {
                 return response()->json([
@@ -54,6 +51,8 @@ class PemusnahanArsipController extends Controller
                         'waktu_pemusnahan' => $pemusnahanArsip->waktu_pemusnahan?->toDateTimeString(),
                         'is_unpinned_from_pinata' => $pemusnahanArsip->is_unpinned_from_pinata,
                         'unpinned_at' => $pemusnahanArsip->unpinned_at?->toDateTimeString(),
+                        'unpinned_cids' => $result['unpinned_cids'] ?? [],
+                        'failed_cids' => $result['failed_cids'] ?? [],
                     ],
                 ]);
             }

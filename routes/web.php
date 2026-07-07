@@ -186,5 +186,6 @@ Route::middleware('auth')->group(function () {
         Route::get('arsip', [App\Http\Controllers\Otoritas\ArsipRekamMedisController::class, 'index'])->name('arsip.index');
         Route::get('arsip/pasien/{pasien}', [App\Http\Controllers\Otoritas\ArsipRekamMedisController::class, 'riwayat'])->name('arsip.riwayat');
         Route::get('arsip/dokumen/{pendaftaran}', [App\Http\Controllers\Otoritas\ArsipRekamMedisController::class, 'show'])->name('arsip.show');
+        Route::post('arsip/dokumen/{pendaftaran}/pemusnahan', [PemusnahanArsipController::class, 'store'])->name('arsip.pemusnahan.store');
     });
 });

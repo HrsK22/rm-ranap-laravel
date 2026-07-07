@@ -99,7 +99,10 @@ class ArsipRekamMedisService
                 'resumeMedisRiwayat.koreksi',
             ])
             ->whereHas('rekamMedisBlockchain', function ($q) {
-                $q->where('status_blockchain', 'finalized');
+                $q->whereIn('status_blockchain', [
+                    'finalized',
+                    'destroyed',
+                ]);
             })
             ->findOrFail($idPendaftaran);
     }

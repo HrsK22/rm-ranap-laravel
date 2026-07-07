@@ -5,7 +5,6 @@ namespace App\Http\Controllers\Otoritas;
 use App\Http\Controllers\Controller;
 use App\Models\Pasien;
 use App\Services\Arsip\ArsipRekamMedisService;
-use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
 
@@ -42,7 +41,7 @@ class ArsipRekamMedisController extends Controller
     /**
      * Menampilkan daftar riwayat rawat inap finalized milik satu pasien.
      *
-     * Riwayat yang sudah destroyed sebaiknya tidak ditampilkan sebagai arsip aktif.
+     * Riwayat destroyed tidak ditampilkan sebagai arsip aktif jika service memang memfilter destroyed.
      */
     public function riwayat(Request $request, Pasien $pasien): View
     {
@@ -59,12 +58,13 @@ class ArsipRekamMedisController extends Controller
     }
 
     /**
-     * Menampilkan detail arsip rekam medis finalized.
+     * Menampilkan detail arsip rekam medis.
      *
-     * Jika arsip sudah destroyed, detail isi klinis tidak boleh ditampilkan lagi
-     * karena data klinis sudah dikosongkan dan CID sudah dilepas dari Pinata.
+     * Jika status masih finalized, isi arsip diverifikasi ke smart contract dan IPFS.
+     * Jika status sudah destroyed, halaman tetap dibuka untuk menampilkan audit pemusnahan,
+     * bukan menampilkan isi klinis.
      */
-    public function show(Request $request, int $idPendaftaran): View|RedirectResponse
+    public function show(Request $request, int $idPendaftaran): View
     {
         /** @var \App\Models\User $user */
         $user = $request->user();
@@ -74,12 +74,6 @@ class ArsipRekamMedisController extends Controller
         }
 
         $pendaftaran = $this->arsipService->getDetailPendaftaranFinal($idPendaftaran);
-
-        if ($pendaftaran->rekamMedisBlockchain?->status_blockchain === 'destroyed') {
-            return redirect()
-                ->route('otoritas.arsip.index')
-                ->with('error', 'Arsip rekam medis sudah dimusnahkan dan tidak dapat ditampilkan sebagai arsip aktif.');
-        }
 
         return view('otoritas.arsip.show', compact('pendaftaran'));
     }
