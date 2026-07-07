@@ -22,8 +22,49 @@ class CpptService
 
     public function getActivePatients(int $perPage = 10, ?string $search = null): LengthAwarePaginator
     {
-        $query = Pendaftaran::with(['pasien', 'kasur.ruangan', 'dpjp'])
-            ->where('status_perawatan', 'Dirawat')
+        $query = Pendaftaran::with([
+                'pasien',
+                'kasur.ruangan',
+                'dpjp',
+                'resumeMedis',
+                'rekamMedisBlockchain',
+            ])
+            ->whereIn('status_perawatan', ['Dirawat', 'Pulang'])
+            ->where(function ($query) {
+                $query
+                    /*
+                    |--------------------------------------------------------------------------
+                    | Pasien yang masih dirawat
+                    |--------------------------------------------------------------------------
+                    | Tetap tampil agar Perawat dapat membuat CPPT selama Resume Medis
+                    | belum dibuat dan status blockchain belum dikunci.
+                    */
+                    ->where('status_perawatan', 'Dirawat')
+
+                    /*
+                    |--------------------------------------------------------------------------
+                    | Pasien yang sudah pulang tetapi memiliki CPPT
+                    |--------------------------------------------------------------------------
+                    | Tetap tampil sebagai riwayat CPPT, terutama setelah Resume dibuat,
+                    | divalidasi Karu, atau menunggu finalisasi KRM.
+                    */
+                    ->orWhere(function ($q) {
+                        $q->where('status_perawatan', 'Pulang')
+                            ->whereHas('cppts');
+                    });
+            })
+            ->where(function ($query) {
+                $query
+                    ->whereDoesntHave('rekamMedisBlockchain')
+                    ->orWhereHas('rekamMedisBlockchain', function ($q) {
+                        $q->whereIn('status_blockchain', [
+                            'active',
+                            'pending_krm',
+                            'finalized',
+                        ]);
+                    });
+            })
+            ->orderByRaw("FIELD(status_perawatan, 'Dirawat', 'Pulang')")
             ->orderBy('tanggal_masuk', 'desc');
 
         if ($search) {
