@@ -24,17 +24,43 @@ class ResumeMedisService
     ) {}
 
     /**
-     * Mengambil daftar pasien yang dapat dibuatkan Resume Medis oleh DPJP.
+     * Mengambil daftar pasien DPJP untuk pengelolaan Resume Medis.
+     *
+     * Data yang ditampilkan:
+     * - Pasien Dirawat yang belum memiliki Resume Medis
+     * - Pasien Pulang yang sudah memiliki Resume Medis
      */
     public function getPatientsForResume(
         int $idDpjp,
         int $perPage = 10,
         ?string $search = null
     ): LengthAwarePaginator {
-        $query = Pendaftaran::with(['pasien', 'kasur.ruangan', 'cppts'])
+        $query = Pendaftaran::with([
+                'pasien',
+                'kasur.ruangan',
+                'rekamMedisBlockchain',
+
+                'cppts.koreksi',
+
+                'resumeMedis',
+                'resumeMedis.koreksi',
+                'resumeMedis.resumeAsal',
+                'resumeMedisRiwayat',
+            ])
             ->where('id_dpjp', $idDpjp)
-            ->where('status_perawatan', 'Dirawat')
-            ->doesntHave('resumeMedis')
+            ->whereIn('status_perawatan', ['Dirawat', 'Pulang'])
+            ->where(function ($query) {
+                $query
+                    ->where(function ($q) {
+                        $q->where('status_perawatan', 'Dirawat')
+                            ->whereDoesntHave('resumeMedis');
+                    })
+                    ->orWhere(function ($q) {
+                        $q->where('status_perawatan', 'Pulang')
+                            ->whereHas('resumeMedis');
+                    });
+            })
+            ->orderByRaw("FIELD(status_perawatan, 'Dirawat', 'Pulang')")
             ->orderBy('tanggal_masuk', 'desc');
 
         if ($search) {
@@ -49,7 +75,6 @@ class ResumeMedisService
 
         return $query->paginate($perPage);
     }
-
     /**
      * Menyiapkan data untuk halaman create Resume Medis.
      */
