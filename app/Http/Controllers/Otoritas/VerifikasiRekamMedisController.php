@@ -8,6 +8,7 @@ use App\Http\Requests\Verifikasi\StoreVerifikasiRequest;
 use App\Models\Pendaftaran;
 use App\Services\Verifikasi\VerifikasiRekamMedisService;
 use Illuminate\Http\JsonResponse;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
 
@@ -26,18 +27,44 @@ class VerifikasiRekamMedisController extends Controller
         return view('otoritas.verifikasi_resume.index', compact('pendaftarans', 'search'));
     }
 
-    public function show(Pendaftaran $pendaftaran): View
+    public function show(Pendaftaran $pendaftaran): View|RedirectResponse
     {
         $pendaftaran->load([
             'pasien',
             'dpjp',
             'kasur.ruangan',
+
+            // Riwayat CPPT, termasuk CPPT lama dan koreksi.
             'cppts.pembuat',
             'cppts.verifikator',
+            'cppts.cpptAsal',
+            'cppts.koreksi',
+
+            // CPPT aktif untuk kebutuhan tampilan dokumen berjalan.
+            'cpptsAktif.pembuat',
+            'cpptsAktif.verifikator',
+
+            // Resume aktif.
             'resumeMedis.diagnosis',
             'resumeMedis.tindakan',
+            'resumeMedis.resumeAsal',
+            'resumeMedis.koreksi',
+
+            // Riwayat Resume, termasuk resume awal dan koreksi.
+            'resumeMedisRiwayat.diagnosis',
+            'resumeMedisRiwayat.tindakan',
+            'resumeMedisRiwayat.resumeAsal',
+            'resumeMedisRiwayat.koreksi',
+
             'rekamMedisBlockchain',
+            'pemusnahanArsip',
         ]);
+
+        if ($pendaftaran->rekamMedisBlockchain?->status_blockchain === 'destroyed') {
+            return redirect()
+                ->route('otoritas.verifikasi-resume.index')
+                ->with('error', 'Arsip rekam medis sudah dimusnahkan dan tidak dapat ditampilkan pada halaman verifikasi aktif.');
+        }
 
         return view('otoritas.verifikasi_resume.show', compact('pendaftaran'));
     }
@@ -64,6 +91,15 @@ class VerifikasiRekamMedisController extends Controller
                     'success' => false,
                     'message' => 'User tidak terautentikasi.',
                 ], 401);
+            }
+
+            $pendaftaran->load('rekamMedisBlockchain');
+
+            if ($pendaftaran->rekamMedisBlockchain?->status_blockchain === 'destroyed') {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'Dokumen sudah dimusnahkan dan tidak dapat divalidasi kembali.',
+                ], 422);
             }
 
             $tahap = $request->validated('tahap');

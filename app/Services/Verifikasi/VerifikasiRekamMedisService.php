@@ -2,16 +2,19 @@
 
 namespace App\Services\Verifikasi;
 
+use App\DTOs\Verifikasi\VerifikasiRekamMedisDTO;
 use App\Models\Pendaftaran;
 use App\Models\RekamMedisBlockchain;
-use App\DTOs\Verifikasi\VerifikasiRekamMedisDTO;
 use Carbon\Carbon;
 use Illuminate\Pagination\LengthAwarePaginator;
+use RuntimeException;
 
 class VerifikasiRekamMedisService
 {
     /**
      * Mengambil daftar pasien untuk halaman verifikasi Karu / KRM.
+     *
+     * Data dengan status destroyed tidak ditampilkan sebagai dokumen aktif.
      */
     public function getPaginatedList(int $perPage = 10, ?string $search = null): LengthAwarePaginator
     {
@@ -23,6 +26,9 @@ class VerifikasiRekamMedisService
             ])
             ->where('status_perawatan', 'Pulang')
             ->has('resumeMedis')
+            ->whereDoesntHave('rekamMedisBlockchain', function ($q) {
+                $q->where('status_blockchain', 'destroyed');
+            })
             ->orderBy('tanggal_keluar', 'desc');
 
         if ($search) {
@@ -39,11 +45,6 @@ class VerifikasiRekamMedisService
 
     /**
      * Merakit payload CPPT untuk dikirim ke IPFS.
-     *
-     * Catatan:
-     * - Fungsi ini hanya membuat payload JSON.
-     * - Proses upload ke Pinata/IPFS dilakukan oleh service/controller IPFS yang sudah Anda pakai.
-     * - CID hasil upload nanti disimpan ke cppts.cid_ipfs.
      */
     public function generateCpptIpfs(
         Pendaftaran $pendaftaran,
@@ -99,11 +100,6 @@ class VerifikasiRekamMedisService
 
     /**
      * Merakit payload Resume Medis untuk dikirim ke IPFS.
-     *
-     * Catatan:
-     * - Resume Medis memiliki CID sendiri.
-     * - CID hasil upload disimpan ke resume_mediss.cid_ipfs.
-     * - Resume tidak digabung lagi dengan semua CPPT menjadi satu JSON besar.
      */
     public function generateResumeIpfs(
         Pendaftaran $pendaftaran,
@@ -166,11 +162,13 @@ class VerifikasiRekamMedisService
     /**
      * Menyimpan hasil transaksi validasi Karu / KRM ke database MySQL.
      *
-     * Catatan:
-     * - Tidak menyimpan CID IPFS lagi.
-     * - Karu hanya mengubah status menjadi pending_krm.
-     * - KRM mengubah status menjadi finalized.
-     * - Sumber kebenaran tetap smart contract.
+     * Karu:
+     * - mengubah status menjadi pending_krm.
+     *
+     * KRM:
+     * - mengubah status menjadi finalized.
+     *
+     * Dokumen destroyed tidak boleh divalidasi ulang.
      */
     public function storeBlockchainData(VerifikasiRekamMedisDTO $dto): RekamMedisBlockchain
     {
@@ -178,13 +176,17 @@ class VerifikasiRekamMedisService
             'id_pendaftaran' => $dto->id_pendaftaran,
         ]);
 
+        if ($rmb->status_blockchain === 'destroyed') {
+            throw new RuntimeException('Dokumen sudah dimusnahkan dan tidak dapat divalidasi kembali.');
+        }
+
         if ($dto->tahap === 'karu') {
             if (! empty($rmb->tx_hash_karu)) {
-                throw new \RuntimeException('Validasi Karu sudah pernah dilakukan.');
+                throw new RuntimeException('Validasi Karu sudah pernah dilakukan.');
             }
 
             if (! empty($rmb->tx_hash_krm) || $rmb->status_blockchain === 'finalized') {
-                throw new \RuntimeException('Dokumen sudah difinalisasi oleh Kepala Rekam Medis.');
+                throw new RuntimeException('Dokumen sudah difinalisasi oleh Kepala Rekam Medis.');
             }
 
             $rmb->status_blockchain = 'pending_krm';
@@ -195,11 +197,11 @@ class VerifikasiRekamMedisService
 
         if ($dto->tahap === 'krm') {
             if (empty($rmb->tx_hash_karu)) {
-                throw new \RuntimeException('Dokumen belum divalidasi oleh Kepala Ruangan.');
+                throw new RuntimeException('Dokumen belum divalidasi oleh Kepala Ruangan.');
             }
 
             if (! empty($rmb->tx_hash_krm) || $rmb->status_blockchain === 'finalized') {
-                throw new \RuntimeException('Finalisasi KRM sudah pernah dilakukan.');
+                throw new RuntimeException('Finalisasi KRM sudah pernah dilakukan.');
             }
 
             $rmb->status_blockchain = 'finalized';
