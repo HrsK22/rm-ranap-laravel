@@ -19,7 +19,7 @@
                     <!-- Kolom Kiri -->
                     <div class="space-y-6">
                         <x-forms.textarea name="indikasi_dirawat" label="Indikasi Dirawat" rows="3" />
-                        <x-forms.input name="diagnosa_masuk" label="Diagnosa Masuk" />
+                        <x-forms.textarea name="diagnosa_masuk" label="Diagnosa Masuk" rows="3" />
                         <x-forms.textarea name="ringkasan_riwayat_penyakit" label="Ringkasan Riwayat Penyakit" rows="4" />
                         <x-forms.textarea name="pemeriksaan_fisik" label="Pemeriksaan Fisik" rows="4" />
                     </div>
@@ -27,8 +27,8 @@
                     <!-- Kolom Kanan -->
                     <div class="space-y-6">
                         <x-forms.textarea name="lab_usg_ekg_ctg" label="Hasil Lab / USG / EKG" rows="3" />
-                        <x-forms.input name="alergi" label="Riwayat Alergi" />
-                        <x-forms.input name="diet" label="Diet / Nutrisi" />
+                        <x-forms.textarea name="alergi" label="Riwayat Alergi" rows="3" />
+                        <x-forms.textarea name="diet" label="Diet / Nutrisi" rows="3" />
                         <x-forms.textarea name="terapi_selama_dirawat" label="Terapi Selama Dirawat" rows="4" />
                     </div>
                 </div>

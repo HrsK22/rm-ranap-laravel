@@ -116,13 +116,12 @@
                             <label for="diagnosa_masuk" class="block text-sm font-medium text-gray-700 mb-1">
                                 Diagnosa Masuk
                             </label>
-                            <input
-                                type="text"
+                            <textarea
                                 id="diagnosa_masuk"
                                 name="diagnosa_masuk"
-                                value="{{ old('diagnosa_masuk', $resume->diagnosa_masuk) }}"
-                                class="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:ring-blue-500 focus:border-blue-500"
-                            >
+                                rows="3"
+                                class="w-full rounded-lg border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500"
+                            >{{ old('diagnosa_masuk', $resume->diagnosa_masuk) }}</textarea>
                         </div>
 
                         <div>
@@ -167,26 +166,24 @@
                             <label for="alergi" class="block text-sm font-medium text-gray-700 mb-1">
                                 Riwayat Alergi
                             </label>
-                            <input
-                                type="text"
+                            <textarea
                                 id="alergi"
                                 name="alergi"
-                                value="{{ old('alergi', $resume->alergi) }}"
-                                class="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:ring-blue-500 focus:border-blue-500"
-                            >
+                                rows="3"
+                                class="w-full rounded-lg border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500"
+                            >{{ old('alergi', $resume->alergi) }}</textarea>
                         </div>
 
                         <div>
                             <label for="diet" class="block text-sm font-medium text-gray-700 mb-1">
                                 Diet / Nutrisi
                             </label>
-                            <input
-                                type="text"
+                            <textarea
                                 id="diet"
                                 name="diet"
-                                value="{{ old('diet', $resume->diet) }}"
-                                class="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:ring-blue-500 focus:border-blue-500"
-                            >
+                                rows="3"
+                                class="w-full rounded-lg border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500"
+                            >{{ old('diet', $resume->diet) }}</textarea>
                         </div>
 
                         <div>

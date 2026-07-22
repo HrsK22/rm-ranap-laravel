@@ -15,12 +15,12 @@ class PrepareKoreksiResumeIpfsRequest extends FormRequest
     {
         return [
             'indikasi_dirawat' => ['nullable', 'string'],
-            'diagnosa_masuk' => ['nullable', 'string', 'max:255'],
+            'diagnosa_masuk' => ['nullable', 'string', 'max:5000'],
             'ringkasan_riwayat_penyakit' => ['nullable', 'string'],
             'pemeriksaan_fisik' => ['nullable', 'string'],
             'lab_usg_ekg_ctg' => ['nullable', 'string'],
-            'alergi' => ['nullable', 'string', 'max:255'],
-            'diet' => ['nullable', 'string', 'max:255'],
+            'alergi' => ['nullable', 'string', 'max:5000'],
+            'diet' => ['nullable', 'string', 'max:5000'],
             'instruksi_edukasi' => ['nullable', 'string'],
             'terapi_selama_dirawat' => ['nullable', 'string'],
 

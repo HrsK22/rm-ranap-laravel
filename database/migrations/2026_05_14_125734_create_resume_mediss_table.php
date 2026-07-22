@@ -17,12 +17,12 @@ return new class extends Migration
             $table->unsignedBigInteger('id_pendaftaran');
 
             $table->text('indikasi_dirawat')->nullable();
-            $table->string('diagnosa_masuk', 255)->nullable();
+            $table->text('diagnosa_masuk')->nullable();
             $table->text('ringkasan_riwayat_penyakit')->nullable();
             $table->text('pemeriksaan_fisik')->nullable();
             $table->text('lab_usg_ekg_ctg')->nullable();
-            $table->string('alergi', 255)->nullable();
-            $table->string('diet', 255)->nullable();
+            $table->text('alergi')->nullable();
+            $table->text('diet')->nullable();
             $table->text('instruksi_edukasi')->nullable();
             $table->text('terapi_selama_dirawat')->nullable();
 
