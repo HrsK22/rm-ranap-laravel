@@ -3,10 +3,6 @@
     @php
         $rmb = $pendaftaran->rekamMedisBlockchain;
         $resume = $pendaftaran->resumeMedis;
-        $pemusnahan = $pendaftaran->pemusnahanArsip;
-
-        $role = Auth::user()->getRawRole();
-        $isKRM = $role === 'Kepala Rekam Medis';
 
         $statusDatabase = $rmb?->status_blockchain;
 
@@ -18,15 +14,6 @@
                 && !empty($rmb->tx_hash_karu)
                 && !empty($rmb->tx_hash_krm)
             );
-
-        $isDestroyedDatabase =
-            $statusDatabase === 'destroyed'
-            || $pemusnahan !== null;
-
-        $bolehMusnahkan =
-            $isKRM
-            && $isFinalizedDatabase
-            && !$isDestroyedDatabase;
 
         $cpptItems = $pendaftaran->cppts->map(function ($cppt) {
             $isAktif = $cppt->relationLoaded('koreksi')
@@ -73,7 +60,7 @@
     @if($errors->any())
         <div class="mb-4 bg-red-50 border border-red-200 text-red-600 px-4 py-3 rounded-lg flex items-center">
             <svg class="w-5 h-5 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path>
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9z"></path>
             </svg>
             {{ $errors->first() }}
         </div>
@@ -101,11 +88,7 @@
                         Status Database: {{ strtoupper($rmb->status_blockchain ?? '-') }}
                     </span>
 
-                    @if($isDestroyedDatabase)
-                        <span class="inline-flex items-center px-2 py-1 rounded-full text-xs font-semibold bg-red-50 text-red-700 border border-red-200">
-                            Arsip Dimusnahkan
-                        </span>
-                    @elseif($isFinalizedDatabase)
+                    @if($isFinalizedDatabase)
                         <span class="inline-flex items-center px-2 py-1 rounded-full text-xs font-semibold bg-green-50 text-green-700 border border-green-200">
                             Arsip Final
                         </span>
@@ -122,63 +105,6 @@
             </x-ui.button>
         </div>
     </x-ui.card>
-
-    @if($isDestroyedDatabase && $pemusnahan)
-        <x-ui.card title="Status Pemusnahan Arsip">
-            <div class="p-4 bg-red-50 border border-red-200 text-red-800 rounded-lg mb-5">
-                <p class="font-semibold">Arsip rekam medis ini telah dimusnahkan.</p>
-                <p class="text-sm mt-1">
-                    Isi klinis pada penyimpanan sistem telah dikosongkan dan dokumen IPFS telah dilepaskan sesuai proses pemusnahan arsip.
-                </p>
-            </div>
-
-            <div class="grid grid-cols-1 md:grid-cols-2 gap-4 text-sm">
-                <div class="bg-gray-50 p-3 rounded border border-gray-200">
-                    <p class="text-gray-500 text-xs uppercase tracking-wider font-semibold mb-1">Waktu Pemusnahan</p>
-                    <p class="text-gray-800">
-                        {{ optional($pemusnahan->waktu_pemusnahan)->format('d M Y, H:i') ?? '-' }}
-                    </p>
-                </div>
-
-                <div class="bg-gray-50 p-3 rounded border border-gray-200">
-                    <p class="text-gray-500 text-xs uppercase tracking-wider font-semibold mb-1">Wallet KRM</p>
-                    <p class="text-gray-800 font-mono text-xs break-all">
-                        {{ $pemusnahan->wallet_krm ?? '-' }}
-                    </p>
-                </div>
-
-                <div class="bg-gray-50 p-3 rounded border border-gray-200 md:col-span-2">
-                    <p class="text-gray-500 text-xs uppercase tracking-wider font-semibold mb-1">Tx Hash Pemusnahan</p>
-                    <p class="text-gray-800 font-mono text-xs break-all">
-                        {{ $pemusnahan->tx_hash_pemusnahan ?? '-' }}
-                    </p>
-                </div>
-
-                <div class="bg-gray-50 p-3 rounded border border-gray-200 md:col-span-2">
-                    <p class="text-gray-500 text-xs uppercase tracking-wider font-semibold mb-1">Alasan Pemusnahan</p>
-                    <p class="text-gray-800">
-                        {{ $pemusnahan->alasan ?? '-' }}
-                    </p>
-                </div>
-
-                <div class="bg-gray-50 p-3 rounded border border-gray-200">
-                    <p class="text-gray-500 text-xs uppercase tracking-wider font-semibold mb-1">Status Unpin Pinata</p>
-                    @if($pemusnahan->is_unpinned_from_pinata)
-                        <p class="text-green-700 font-semibold">Berhasil dilepaskan dari Pinata</p>
-                    @else
-                        <p class="text-yellow-700 font-semibold">Belum seluruhnya terkonfirmasi</p>
-                    @endif
-                </div>
-
-                <div class="bg-gray-50 p-3 rounded border border-gray-200">
-                    <p class="text-gray-500 text-xs uppercase tracking-wider font-semibold mb-1">Waktu Unpin</p>
-                    <p class="text-gray-800">
-                        {{ optional($pemusnahan->unpinned_at)->format('d M Y, H:i') ?? '-' }}
-                    </p>
-                </div>
-            </div>
-        </x-ui.card>
-    @endif
 
     <div id="statusForensik" class="mb-6 p-6 rounded-xl border border-gray-200 bg-white shadow-sm flex flex-col items-center justify-center text-center">
         <svg class="animate-spin h-10 w-10 text-indigo-600 mb-4" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
@@ -347,134 +273,7 @@
                 <div class="space-y-4" id="cpptContainer"></div>
             </div>
         </x-ui.card>
-
-        <x-ui.card title="Pemusnahan Arsip Rekam Medis">
-            @if($isDestroyedDatabase)
-                <div class="p-4 bg-red-50 border border-red-200 text-red-800 rounded-lg text-sm">
-                    Arsip ini sudah dimusnahkan. Aksi pemusnahan tidak dapat dijalankan ulang.
-                </div>
-            @elseif(!$isKRM)
-                <div class="p-4 bg-gray-50 border border-gray-200 text-gray-700 rounded-lg text-sm">
-                    Pemusnahan arsip hanya dapat dilakukan oleh Kepala Rekam Medis setelah dokumen berada pada status final.
-                </div>
-            @elseif(!$isFinalizedDatabase)
-                <div class="p-4 bg-yellow-50 border border-yellow-200 text-yellow-800 rounded-lg text-sm">
-                    Pemusnahan belum tersedia karena arsip belum berada pada status FINALIZED.
-                </div>
-            @else
-                <div class="p-4 bg-red-50 border border-red-200 text-red-800 rounded-lg text-sm mb-4">
-                    <p class="font-semibold">Perhatian</p>
-                    <p class="mt-1">
-                        Pemusnahan arsip akan mencatat status DESTROYED pada smart contract, mengosongkan isi klinis pada database, dan melepas dokumen IPFS dari Pinata.
-                    </p>
-                </div>
-
-                <div class="flex justify-end">
-                    <x-ui.button type="button" variant="danger" onclick="openModal('modalPemusnahanArsip')">
-                        Musnahkan Arsip
-                    </x-ui.button>
-                </div>
-            @endif
-        </x-ui.card>
     </div>
-
-    <x-ui.modal id="modalPemusnahanArsip" title="Konfirmasi Pemusnahan Arsip">
-        <div class="space-y-4">
-            <div class="p-4 bg-red-50 border border-red-200 text-red-800 rounded-lg text-sm">
-                <p class="font-semibold">Aksi ini bersifat final.</p>
-                <p class="mt-1">
-                    Setelah pemusnahan berhasil, isi klinis rekam medis akan dikosongkan dari sistem, dokumen IPFS akan dilepaskan, dan status blockchain menjadi DESTROYED.
-                </p>
-            </div>
-
-            <div>
-                <label for="alasanPemusnahan" class="block text-sm font-medium text-gray-700 mb-1">
-                    Alasan Pemusnahan
-                </label>
-                <textarea
-                    id="alasanPemusnahan"
-                    rows="4"
-                    class="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:ring-red-500 focus:border-red-500"
-                    placeholder="Tuliskan alasan pemusnahan arsip..."
-                ></textarea>
-                <p class="text-xs text-gray-500 mt-1">
-                    Minimal 10 karakter.
-                </p>
-            </div>
-        </div>
-
-        <x-slot name="footer">
-            <x-ui.button type="button" variant="secondary" onclick="closeModal('modalPemusnahanArsip')">
-                Batal
-            </x-ui.button>
-
-            <x-ui.button type="button" variant="danger" id="btnKonfirmasiPemusnahan" onclick="eksekusiPemusnahanArsip()">
-                Ya, Musnahkan
-            </x-ui.button>
-        </x-slot>
-    </x-ui.modal>
-
-    <div id="modalLoadingAction" class="fixed inset-0 z-50 hidden items-center justify-center bg-gray-900 bg-opacity-70 backdrop-blur-sm">
-        <div class="bg-white p-8 rounded-xl shadow-2xl text-center flex flex-col items-center max-w-sm w-full mx-4">
-            <svg class="animate-spin h-12 w-12 text-red-600 mb-5" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
-                <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
-                <path class="opacity-75" fill="currentColor"
-                      d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
-            </svg>
-
-            <h3 class="text-lg font-bold text-gray-900 mb-2" id="loadingActionTitle">
-                Memproses Pemusnahan Arsip
-            </h3>
-
-            <p class="text-sm text-gray-500 leading-relaxed" id="loadingActionDesc">
-                Mohon tunggu sebentar...
-            </p>
-        </div>
-    </div>
-
-    <x-ui.modal id="modalWalletMismatch" title="Akses Ditolak: Identitas Tidak Cocok">
-        <div class="space-y-4">
-            <p class="text-sm text-gray-600">
-                Dompet MetaMask yang sedang aktif tidak sesuai dengan wallet address yang terdaftar pada akun Anda.
-            </p>
-
-            <div class="bg-gray-50 border border-gray-200 rounded-lg p-4 space-y-3 font-mono text-xs">
-                <div>
-                    <p class="text-gray-500 font-sans font-medium mb-1">MetaMask yang Aktif:</p>
-                    <p id="mismatchActiveWallet" class="text-red-600 break-all bg-red-50 px-2 py-1 rounded border border-red-100"></p>
-                </div>
-
-                <div>
-                    <p class="text-gray-500 font-sans font-medium mb-1">Dompet yang Terdaftar:</p>
-                    <p class="text-green-600 break-all bg-green-50 px-2 py-1 rounded border border-green-100">
-                        {{ Auth::user()->wallet_address ?: 'Belum Ada Data' }}
-                    </p>
-                </div>
-            </div>
-        </div>
-
-        <x-slot name="footer">
-            <x-ui.button type="button" variant="secondary" onclick="closeModal('modalWalletMismatch')">
-                Mengerti
-            </x-ui.button>
-        </x-slot>
-    </x-ui.modal>
-
-    <x-ui.modal id="modalGeneralError" title="Terjadi Kesalahan">
-        <div class="flex items-center space-x-3 text-red-600 bg-red-50 p-4 rounded-lg border border-red-100">
-            <svg class="w-6 h-6 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-                      d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path>
-            </svg>
-            <p id="generalErrorMessage" class="text-sm font-medium"></p>
-        </div>
-
-        <x-slot name="footer">
-            <x-ui.button type="button" variant="secondary" onclick="closeModal('modalGeneralError')">
-                Tutup
-            </x-ui.button>
-        </x-slot>
-    </x-ui.modal>
 
     @push('scripts')
         <script src="https://cdnjs.cloudflare.com/ajax/libs/ethers/6.7.0/ethers.umd.min.js"></script>
@@ -483,18 +282,11 @@
 
             const CONTRACT_ADDRESS = "{{ env('SMART_CONTRACT_ADDRESS') }}";
             const NO_REGISTRASI = "{{ $pendaftaran->no_registrasi }}";
-            const CSRF_TOKEN = document.querySelector('meta[name="csrf-token"]').getAttribute('content');
 
             const RESUME_CID_DB = @json(optional($resume)->cid_ipfs);
             const CPPT_ITEMS_DB = @json($cpptItems);
 
-            const PEMUSNAHAN_STORE_URL = "{{ route('otoritas.arsip.pemusnahan.store', $pendaftaran->id_pendaftaran) }}";
-
-            const REGISTERED_WALLET = "{{ Auth::user()->wallet_address ? strtolower(Auth::user()->wallet_address) : '' }}";
-            const IS_KRM = @json($isKRM);
-            const PEMUSNAHAN_SUDAH_ADA = @json($pemusnahan !== null);
-
-            const STATUS_MAP = ['ACTIVE', 'PENDING_KRM', 'FINALIZED', 'DESTROYED'];
+            const STATUS_MAP = ['ACTIVE', 'PENDING_KRM', 'FINALIZED'];
 
             document.addEventListener('DOMContentLoaded', async () => {
                 const statusDiv = document.getElementById('statusForensik');
@@ -515,23 +307,6 @@
                     const statusRaw = await contract.getStatus(NO_REGISTRASI);
                     const statusNumber = Number(statusRaw);
                     const statusText = STATUS_MAP[statusNumber] || 'UNKNOWN';
-
-                    if (statusNumber === 3) {
-                        statusDiv.className = "mb-6 p-4 rounded-xl border border-red-200 bg-red-50 flex items-center shadow-sm";
-                        statusDiv.innerHTML = `
-                            <svg class="w-8 h-8 text-red-500 mr-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-                                      d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6M4 7h16"></path>
-                            </svg>
-                            <div class="text-left">
-                                <h3 class="text-sm font-bold text-red-800">Arsip Berstatus DESTROYED di Smart Contract</h3>
-                                <p class="text-xs text-red-700 mt-0.5">
-                                    Dokumen klinis tidak ditampilkan karena arsip telah dimusnahkan.
-                                </p>
-                            </div>
-                        `;
-                        return;
-                    }
 
                     if (!RESUME_CID_DB) {
                         throw new Error('CID Resume Medis di database tidak ditemukan.');
@@ -612,48 +387,6 @@
                 }
             });
 
-            function openModal(id) {
-                const modal = document.getElementById(id);
-
-                if (!modal) {
-                    return;
-                }
-
-                modal.classList.remove('hidden');
-                modal.classList.add('flex');
-                document.body.style.overflow = 'hidden';
-            }
-
-            function closeModal(id) {
-                const modal = document.getElementById(id);
-
-                if (!modal) {
-                    return;
-                }
-
-                modal.classList.replace('flex', 'hidden');
-                document.body.style.overflow = '';
-            }
-
-            function showLoadingAction(title, desc) {
-                document.getElementById('loadingActionTitle').innerText = title;
-                document.getElementById('loadingActionDesc').innerText = desc;
-                document.getElementById('modalLoadingAction').classList.remove('hidden');
-                document.getElementById('modalLoadingAction').classList.add('flex');
-                document.body.style.overflow = 'hidden';
-            }
-
-            function hideLoadingAction() {
-                document.getElementById('modalLoadingAction').classList.replace('flex', 'hidden');
-                document.body.style.overflow = '';
-            }
-
-            function showErrorModal(message) {
-                hideLoadingAction();
-                document.getElementById('generalErrorMessage').innerText = message;
-                openModal('modalGeneralError');
-            }
-
             function showStatusProgress(title, desc) {
                 const statusDiv = document.getElementById('statusForensik');
 
@@ -679,33 +412,6 @@
                 );
             }
 
-            async function getSignedContract() {
-                if (!window.ethereum) {
-                    showErrorModal('MetaMask tidak terdeteksi di browser Anda.');
-                    return null;
-                }
-
-                showLoadingAction('Menghubungkan MetaMask', 'Memverifikasi identitas wallet Kepala Rekam Medis...');
-
-                const provider = new ethers.BrowserProvider(window.ethereum);
-                const signer = await provider.getSigner();
-                const walletAddress = await signer.getAddress();
-
-                const isWalletValid = await validateWalletIdentity(walletAddress);
-
-                if (!isWalletValid) {
-                    return null;
-                }
-
-                const abi = await fetchContractABI();
-                const contract = new ethers.Contract(CONTRACT_ADDRESS, abi, signer);
-
-                return {
-                    contract,
-                    walletAddress,
-                };
-            }
-
             async function fetchContractABI() {
                 const response = await fetch('/contracts/RekamMedis.json');
 
@@ -716,22 +422,6 @@
                 const contractData = await response.json();
 
                 return contractData.abi;
-            }
-
-            async function validateWalletIdentity(signerAddress) {
-                if (!REGISTERED_WALLET) {
-                    showErrorModal('Akun Anda belum memiliki Wallet Address yang terdaftar. Hubungi Admin.');
-                    return false;
-                }
-
-                if (signerAddress.toLowerCase() !== REGISTERED_WALLET) {
-                    hideLoadingAction();
-                    document.getElementById('mismatchActiveWallet').innerText = signerAddress;
-                    openModal('modalWalletMismatch');
-                    return false;
-                }
-
-                return true;
             }
 
             function normalizeCid(cid) {
@@ -819,15 +509,8 @@
                 return await response.json();
             }
 
-
-
-
             function renderResume(data) {
-                console.log('RESUME IPFS JSON:', data);
-
                 const res = findResumeObjectDeep(data);
-
-                console.log('RESUME OBJECT FOUND:', res);
 
                 setText('resIndikasi', res.indikasi_dirawat);
                 setText('resDiagnosaMasuk', res.diagnosa_masuk);
@@ -895,11 +578,6 @@
                     return null;
                 }
 
-                /*
-                |--------------------------------------------------------------------------
-                | Prioritaskan key yang paling mungkin menyimpan data klinis Resume
-                |--------------------------------------------------------------------------
-                */
                 const priorityKeys = [
                     'resume_medis',
                     'resume',
@@ -927,11 +605,6 @@
                     }
                 }
 
-                /*
-                |--------------------------------------------------------------------------
-                | Fallback: cari ke semua object lain
-                |--------------------------------------------------------------------------
-                */
                 for (const key of Object.keys(value)) {
                     if (priorityKeys.includes(key)) {
                         continue;
@@ -1057,9 +730,6 @@
                 });
             }
 
-
-
-
             function renderCppts(payloads) {
                 const cpptDiv = document.getElementById('cpptContainer');
                 cpptDiv.innerHTML = '';
@@ -1113,112 +783,6 @@
                         </div>
                     `;
                 });
-            }
-
-            async function eksekusiPemusnahanArsip() {
-                const alasanInput = document.getElementById('alasanPemusnahan');
-                const btn = document.getElementById('btnKonfirmasiPemusnahan');
-
-                const alasan = alasanInput ? alasanInput.value.trim() : '';
-
-                if (!IS_KRM) {
-                    showErrorModal('Pemusnahan arsip hanya dapat dilakukan oleh Kepala Rekam Medis.');
-                    return;
-                }
-
-                if (PEMUSNAHAN_SUDAH_ADA) {
-                    showErrorModal('Arsip ini sudah pernah dimusnahkan.');
-                    return;
-                }
-
-                if (alasan.length < 10) {
-                    showErrorModal('Alasan pemusnahan wajib diisi minimal 10 karakter.');
-                    return;
-                }
-
-                if (btn) {
-                    btn.disabled = true;
-                }
-
-                closeModal('modalPemusnahanArsip');
-
-                try {
-                    const blockchain = await getSignedContract();
-
-                    if (!blockchain) {
-                        if (btn) {
-                            btn.disabled = false;
-                        }
-                        return;
-                    }
-
-                    showLoadingAction('Konfirmasi Pemusnahan Arsip', 'Mohon setujui transaksi musnahkanArsip() di MetaMask...');
-
-                    const tx = await blockchain.contract.musnahkanArsip(
-                        NO_REGISTRASI,
-                        alasan
-                    );
-
-                    showLoadingAction('Menunggu Konfirmasi Jaringan', 'Transaksi pemusnahan arsip sedang diproses oleh blockchain...');
-
-                    const receipt = await tx.wait();
-
-                    showLoadingAction('Sinkronisasi Database', 'Menyimpan bukti pemusnahan dan mengosongkan isi klinis rekam medis...');
-
-                    await simpanPemusnahanKeBackend({
-                        alasan: alasan,
-                        tx_hash_pemusnahan: receipt.hash || tx.hash,
-                        wallet_krm: blockchain.walletAddress,
-                    });
-
-                    window.location.reload();
-                } catch (error) {
-                    if (btn) {
-                        btn.disabled = false;
-                    }
-
-                    handleBlockchainError(error);
-                }
-            }
-
-            async function simpanPemusnahanKeBackend(payload) {
-                const response = await fetch(PEMUSNAHAN_STORE_URL, {
-                    method: 'POST',
-                    headers: {
-                        'X-CSRF-TOKEN': CSRF_TOKEN,
-                        'Content-Type': 'application/json',
-                        'Accept': 'application/json',
-                    },
-                    body: JSON.stringify(payload),
-                });
-
-                const data = await response.json();
-
-                if (!response.ok || !data.success) {
-                    throw new Error(data.message || 'Transaksi blockchain berhasil, tetapi pemusnahan gagal disimpan ke database.');
-                }
-
-                return data.data;
-            }
-
-            function handleBlockchainError(error) {
-                console.error('Blockchain Error:', error);
-
-                let errorMsg = 'Terjadi kesalahan yang tidak terduga.';
-
-                if (error.reason) {
-                    errorMsg = error.reason;
-                } else if (error.info && error.info.error && error.info.error.message) {
-                    errorMsg = error.info.error.message;
-                } else if (error.message) {
-                    errorMsg = error.message;
-                }
-
-                if (error.code === 'ACTION_REJECTED' || error.code === 4001) {
-                    errorMsg = 'Transaksi dibatalkan oleh Anda melalui MetaMask.';
-                }
-
-                showErrorModal(errorMsg);
             }
 
             function setText(id, value) {

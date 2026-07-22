@@ -19,7 +19,6 @@ use App\Http\Controllers\Perawat\CpptController as PerawatCpptController;
 use App\Http\Controllers\Dokter\DashboardController as DokterDashboardController;
 use App\Http\Controllers\Perawat\DashboardController as PerawatDashboardController;
 use App\Http\Controllers\Otoritas\DashboardController as OtoritasDashboardController;
-use App\Http\Controllers\Otoritas\PemusnahanArsipController;
 use Illuminate\Support\Facades\Route;
 
 
@@ -178,14 +177,10 @@ Route::middleware('auth')->group(function () {
         Route::post('verifikasi-resume/{pendaftaran}/store', [VerifikasiRekamMedisController::class, 'storeBlockchain'])
             ->name('verifikasi-resume.store');
 
-        // Route Pemusnahan Arsip Rekam Medis
-        Route::post('verifikasi-resume/{pendaftaran}/pemusnahan', [PemusnahanArsipController::class, 'store'])
-            ->name('pemusnahan-arsip.store');
 
         // Rute Arsip Rekam Medis
         Route::get('arsip', [App\Http\Controllers\Otoritas\ArsipRekamMedisController::class, 'index'])->name('arsip.index');
         Route::get('arsip/pasien/{pasien}', [App\Http\Controllers\Otoritas\ArsipRekamMedisController::class, 'riwayat'])->name('arsip.riwayat');
         Route::get('arsip/dokumen/{pendaftaran}', [App\Http\Controllers\Otoritas\ArsipRekamMedisController::class, 'show'])->name('arsip.show');
-        Route::post('arsip/dokumen/{pendaftaran}/pemusnahan', [PemusnahanArsipController::class, 'store'])->name('arsip.pemusnahan.store');
     });
 });

@@ -45,8 +45,7 @@
             $statusChain = match ($statusBlockchain) {
                 'pending_krm' => 'PENDING_KRM',
                 'finalized' => 'FINALIZED',
-                'destroyed' => 'DESTROYED',
-                default => 'NONE',
+                default => 'ACTIVE',
             };
         } else {
             /*
@@ -61,23 +60,16 @@
             } elseif ($rmb && $rmb->tx_hash_karu && $rmb->tx_hash_krm) {
                 $statusChain = 'FINALIZED';
             } else {
-                $statusChain = 'NONE';
+                $statusChain = 'ACTIVE';
             }
         }
-
-        $statusLabel = match ($statusChain) {
-            'PENDING_KRM' => 'PENDING_KRM',
-            'FINALIZED' => 'FINALIZED',
-            'DESTROYED' => 'DESTROYED',
-            default => 'ACTIVE',
-        };
 
         $role = Auth::user()->getRawRole();
         $isKaru = $role === 'Kepala Ruangan';
         $isKRM = $role === 'Kepala Rekam Medis';
 
-        $karuSudahValidasi = in_array($statusChain, ['PENDING_KRM', 'FINALIZED', 'DESTROYED'], true);
-        $krmSudahFinalisasi = in_array($statusChain, ['FINALIZED', 'DESTROYED'], true);
+        $karuSudahValidasi = in_array($statusChain, ['PENDING_KRM', 'FINALIZED'], true);
+        $krmSudahFinalisasi = $statusChain === 'FINALIZED';
     @endphp
 
     <x-ui.card>
@@ -103,7 +95,7 @@
                         Perawatan: {{ $pendaftaran->status_perawatan }}
                     </span>
 
-                    @if($statusChain === 'NONE')
+                    @if($statusChain === 'ACTIVE')
                         <span class="inline-flex items-center px-2 py-1 rounded-full text-xs font-semibold bg-gray-50 text-gray-700 border border-gray-200">
                             Blockchain: ACTIVE
                         </span>
@@ -114,10 +106,6 @@
                     @elseif($statusChain === 'FINALIZED')
                         <span class="inline-flex items-center px-2 py-1 rounded-full text-xs font-semibold bg-green-50 text-green-700 border border-green-200">
                             Blockchain: FINALIZED
-                        </span>
-                    @else
-                        <span class="inline-flex items-center px-2 py-1 rounded-full text-xs font-semibold bg-red-50 text-red-700 border border-red-200">
-                            Blockchain: DESTROYED
                         </span>
                     @endif
 
@@ -539,7 +527,7 @@
                     Resume Medis belum tersedia sehingga validasi blockchain belum dapat dilakukan.
                 </p>
 
-            @elseif($statusChain === 'NONE')
+            @elseif($statusChain === 'ACTIVE')
                 @if($isKaru)
                     <x-ui.button type="button" variant="primary" id="btnKaru" onclick="eksekusiKaru()">
                         <svg class="w-5 h-5 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -576,15 +564,6 @@
                               d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"></path>
                     </svg>
                     Dokumen Rekam Medis telah terkunci aman di blockchain.
-                </p>
-
-            @elseif($statusChain === 'DESTROYED')
-                <p class="text-red-600 font-bold flex items-center">
-                    <svg class="w-6 h-6 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-                              d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6M4 7h16"></path>
-                    </svg>
-                    Dokumen rekam medis telah dimusnahkan.
                 </p>
             @endif
         </div>

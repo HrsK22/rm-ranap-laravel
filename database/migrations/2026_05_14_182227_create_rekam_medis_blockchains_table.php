@@ -21,12 +21,10 @@ return new class extends Migration
             // 0 = ACTIVE
             // 1 = PENDING_KRM
             // 2 = FINALIZED
-            // 3 = DESTROYED
             $table->enum('status_blockchain', [
                 'active',
                 'pending_krm',
                 'finalized',
-                'destroyed'
             ])->default('active');
 
             // Jejak Validasi Kepala Ruangan / Tahap 1

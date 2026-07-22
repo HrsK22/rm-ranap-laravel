@@ -33,7 +33,7 @@ class KoreksiResumeMedisService
             throw new RuntimeException('Resume Medis ini sudah tidak aktif karena sudah memiliki dokumen koreksi.');
         }
 
-        $this->pastikanBelumLockedAtauDimusnahkan($resume->id_pendaftaran);
+        $this->pastikanPendaftaranBelumFinal($resume->id_pendaftaran);
     }
 
     public function buatDokumenKoreksiIpfs(
@@ -195,15 +195,15 @@ class KoreksiResumeMedisService
         });
     }
 
-    private function pastikanBelumLockedAtauDimusnahkan(int $idPendaftaran): void
+    private function pastikanPendaftaranBelumFinal(int $idPendaftaran): void
     {
         $statusBlockchain = DB::table('rekam_medis_blockchains')
             ->where('id_pendaftaran', $idPendaftaran)
             ->whereNull('deleted_at')
             ->value('status_blockchain');
 
-        if (in_array($statusBlockchain, ['finalized', 'destroyed'], true)) {
-            throw new RuntimeException('Resume Medis tidak dapat dikoreksi karena dokumen sudah final atau sudah dimusnahkan.');
+        if ($statusBlockchain === 'finalized') {
+            throw new RuntimeException('Resume Medis tidak dapat dikoreksi karena dokumen sudah difinalisasi.');
         }
     }
 

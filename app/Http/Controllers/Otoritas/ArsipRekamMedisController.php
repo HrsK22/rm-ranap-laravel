@@ -16,8 +16,6 @@ class ArsipRekamMedisController extends Controller
 
     /**
      * Menampilkan halaman daftar pasien yang memiliki arsip rekam medis finalized.
-     *
-     * Arsip dengan status destroyed tidak ditampilkan sebagai arsip aktif.
      */
     public function index(Request $request): View
     {
@@ -40,8 +38,6 @@ class ArsipRekamMedisController extends Controller
 
     /**
      * Menampilkan daftar riwayat rawat inap finalized milik satu pasien.
-     *
-     * Riwayat destroyed tidak ditampilkan sebagai arsip aktif jika service memang memfilter destroyed.
      */
     public function riwayat(Request $request, Pasien $pasien): View
     {
@@ -58,11 +54,10 @@ class ArsipRekamMedisController extends Controller
     }
 
     /**
-     * Menampilkan detail arsip rekam medis.
+     * Menampilkan detail arsip rekam medis final.
      *
-     * Jika status masih finalized, isi arsip diverifikasi ke smart contract dan IPFS.
-     * Jika status sudah destroyed, halaman tetap dibuka untuk menampilkan audit pemusnahan,
-     * bukan menampilkan isi klinis.
+     * Isi arsip diverifikasi melalui smart contract dan ditampilkan dari IPFS
+     * berdasarkan CID yang telah tercatat pada blockchain.
      */
     public function show(Request $request, int $idPendaftaran): View
     {

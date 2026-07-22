@@ -89,9 +89,4 @@ class Pendaftaran extends Model
     {
         return $this->hasOne(RekamMedisBlockchain::class, 'id_pendaftaran', 'id_pendaftaran');
     }
-
-    public function pemusnahanArsip(): HasOne
-    {
-        return $this->hasOne(PemusnahanArsip::class, 'id_pendaftaran', 'id_pendaftaran');
-    }
 }

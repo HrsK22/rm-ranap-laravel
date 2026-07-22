@@ -8,7 +8,6 @@ use App\Http\Requests\Verifikasi\StoreVerifikasiRequest;
 use App\Models\Pendaftaran;
 use App\Services\Verifikasi\VerifikasiRekamMedisService;
 use Illuminate\Http\JsonResponse;
-use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
 
@@ -27,7 +26,7 @@ class VerifikasiRekamMedisController extends Controller
         return view('otoritas.verifikasi_resume.index', compact('pendaftarans', 'search'));
     }
 
-    public function show(Pendaftaran $pendaftaran): View|RedirectResponse
+    public function show(Pendaftaran $pendaftaran): View
     {
         $pendaftaran->load([
             'pasien',
@@ -57,14 +56,7 @@ class VerifikasiRekamMedisController extends Controller
             'resumeMedisRiwayat.koreksi',
 
             'rekamMedisBlockchain',
-            'pemusnahanArsip',
         ]);
-
-        if ($pendaftaran->rekamMedisBlockchain?->status_blockchain === 'destroyed') {
-            return redirect()
-                ->route('otoritas.verifikasi-resume.index')
-                ->with('error', 'Arsip rekam medis sudah dimusnahkan dan tidak dapat ditampilkan pada halaman verifikasi aktif.');
-        }
 
         return view('otoritas.verifikasi_resume.show', compact('pendaftaran'));
     }
@@ -94,13 +86,6 @@ class VerifikasiRekamMedisController extends Controller
             }
 
             $pendaftaran->load('rekamMedisBlockchain');
-
-            if ($pendaftaran->rekamMedisBlockchain?->status_blockchain === 'destroyed') {
-                return response()->json([
-                    'success' => false,
-                    'message' => 'Dokumen sudah dimusnahkan dan tidak dapat divalidasi kembali.',
-                ], 422);
-            }
 
             $tahap = $request->validated('tahap');
             $wallet = $request->validated('wallet');

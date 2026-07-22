@@ -142,8 +142,8 @@ class KoreksiCpptService
             ->whereNull('deleted_at')
             ->value('status_blockchain');
 
-        if (in_array($statusBlockchain, ['finalized', 'destroyed'], true)) {
-            throw new RuntimeException('Dokumen sudah final atau sudah dimusnahkan, koreksi tidak dapat dilakukan.');
+        if ($statusBlockchain === 'finalized') {
+            throw new RuntimeException('Dokumen sudah difinalisasi, koreksi tidak dapat dilakukan.');
         }
     }
 

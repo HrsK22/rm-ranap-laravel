@@ -6,7 +6,7 @@
 
         $bolehTambahCppt =
             !$sudahAdaResume &&
-            !in_array($statusBlockchain, ['pending_krm', 'finalized', 'destroyed'], true);
+            !in_array($statusBlockchain, ['pending_krm', 'finalized'], true);
     @endphp
 
     @if(session('success'))
@@ -67,10 +67,9 @@
         </div>
     @endif
 
-    @if(in_array($statusBlockchain, ['finalized', 'destroyed'], true))
+    @if($statusBlockchain === 'finalized')
         <div class="mb-4 p-4 bg-red-50 text-red-700 rounded-lg border border-red-200 text-sm">
-            CPPT tidak dapat ditambah atau dikoreksi karena rekam medis sudah
-            {{ $statusBlockchain === 'destroyed' ? 'dimusnahkan' : 'difinalisasi' }}.
+            CPPT tidak dapat ditambah atau dikoreksi karena rekam medis sudah difinalisasi.
         </div>
     @endif
 
@@ -110,7 +109,7 @@
 
                             $bolehKoreksiCppt =
                                 $isCpptAktif &&
-                                !in_array($statusBlockchain, ['finalized', 'destroyed'], true) &&
+                                $statusBlockchain !== 'finalized' &&
                                 !empty($cppt->cid_ipfs) &&
                                 !empty($cppt->tx_hash) &&
                                 $cppt->blockchain_cppt_index !== null;

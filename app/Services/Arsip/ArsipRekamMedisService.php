@@ -9,9 +9,8 @@ use Illuminate\Pagination\LengthAwarePaginator;
 class ArsipRekamMedisService
 {
     /**
-     * Mengambil daftar pasien yang memiliki setidaknya 1 dokumen rekam medis FINALIZED.
-     *
-     * Arsip dengan status destroyed tidak ikut tampil karena query hanya mengambil finalized.
+     * Mengambil daftar pasien yang memiliki setidaknya satu dokumen rekam medis
+     * dengan status FINALIZED.
      */
     public function getPaginatedPasienWithArsip(int $perPage = 10, ?string $search = null): LengthAwarePaginator
     {
@@ -34,8 +33,6 @@ class ArsipRekamMedisService
     /**
      * Mengambil riwayat rawat inap milik satu pasien
      * yang status blockchain-nya sudah FINALIZED.
-     *
-     * Status destroyed tidak ditampilkan sebagai arsip aktif.
      */
     public function getRiwayatFinalByPasien(int $idPasien)
     {
@@ -56,8 +53,6 @@ class ArsipRekamMedisService
     /**
      * Mengambil detail spesifik dari satu pendaftaran FINALIZED
      * untuk halaman arsip rekam medis.
-     *
-     * Data destroyed tidak akan ditemukan karena query hanya mengambil status finalized.
      */
     public function getDetailPendaftaranFinal(int $idPendaftaran): Pendaftaran
     {
@@ -66,7 +61,6 @@ class ArsipRekamMedisService
                 'dpjp',
                 'kasur.ruangan',
                 'rekamMedisBlockchain',
-                'pemusnahanArsip',
 
                 // Semua riwayat CPPT, termasuk CPPT asli dan CPPT koreksi.
                 'cppts' => function ($query) {
@@ -99,10 +93,7 @@ class ArsipRekamMedisService
                 'resumeMedisRiwayat.koreksi',
             ])
             ->whereHas('rekamMedisBlockchain', function ($q) {
-                $q->whereIn('status_blockchain', [
-                    'finalized',
-                    'destroyed',
-                ]);
+                $q->where('status_blockchain', 'finalized');
             })
             ->findOrFail($idPendaftaran);
     }

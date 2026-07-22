@@ -69,7 +69,7 @@
                     |--------------------------------------------------------------------------
                     | Resume awal hanya boleh dibuat jika:
                     | - belum ada Resume
-                    | - status blockchain belum pending/final/destroyed
+                    | - status blockchain belum pending/final
                     | - ada CPPT aktif
                     | - semua CPPT aktif sudah sinkron blockchain
                     | - semua CPPT aktif sudah diverifikasi DPJP
@@ -77,7 +77,6 @@
                     $dokumenTerkunciUntukBuatResume = in_array($statusBlockchain, [
                         'pending_krm',
                         'finalized',
-                        'destroyed',
                     ], true);
 
                     $bolehBuatResume =
@@ -105,14 +104,11 @@
                     |--------------------------------------------------------------------------
                     | Aturan koreksi Resume
                     |--------------------------------------------------------------------------
-                    | Koreksi boleh dilakukan selama belum finalized/destroyed.
+                    | Koreksi boleh dilakukan selama belum finalized.
                     | Jika status pending_krm, backend akan mereset validasi Karu menjadi active
                     | setelah koreksi disimpan.
                     */
-                    $resumeTerkunciUntukKoreksi = in_array($statusBlockchain, [
-                        'finalized',
-                        'destroyed',
-                    ], true);
+                    $resumeTerkunciUntukKoreksi = $statusBlockchain === 'finalized';
 
                     $bolehKoreksiResume =
                         $sudahAdaResume

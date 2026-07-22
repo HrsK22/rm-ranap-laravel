@@ -6,7 +6,6 @@
         $bolehVerifikasiCppt = !in_array($statusBlockchain, [
             'pending_krm',
             'finalized',
-            'destroyed',
         ], true);
     @endphp
 

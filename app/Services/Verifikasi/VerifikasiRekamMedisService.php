@@ -13,8 +13,6 @@ class VerifikasiRekamMedisService
 {
     /**
      * Mengambil daftar pasien untuk halaman verifikasi Karu / KRM.
-     *
-     * Data dengan status destroyed tidak ditampilkan sebagai dokumen aktif.
      */
     public function getPaginatedList(int $perPage = 10, ?string $search = null): LengthAwarePaginator
     {
@@ -26,9 +24,6 @@ class VerifikasiRekamMedisService
             ])
             ->where('status_perawatan', 'Pulang')
             ->has('resumeMedis')
-            ->whereDoesntHave('rekamMedisBlockchain', function ($q) {
-                $q->where('status_blockchain', 'destroyed');
-            })
             ->orderBy('tanggal_keluar', 'desc');
 
         if ($search) {
@@ -167,18 +162,12 @@ class VerifikasiRekamMedisService
      *
      * KRM:
      * - mengubah status menjadi finalized.
-     *
-     * Dokumen destroyed tidak boleh divalidasi ulang.
      */
     public function storeBlockchainData(VerifikasiRekamMedisDTO $dto): RekamMedisBlockchain
     {
         $rmb = RekamMedisBlockchain::firstOrNew([
             'id_pendaftaran' => $dto->id_pendaftaran,
         ]);
-
-        if ($rmb->status_blockchain === 'destroyed') {
-            throw new RuntimeException('Dokumen sudah dimusnahkan dan tidak dapat divalidasi kembali.');
-        }
 
         if ($dto->tahap === 'karu') {
             if (! empty($rmb->tx_hash_karu)) {
