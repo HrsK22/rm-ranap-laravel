@@ -250,6 +250,12 @@
                 showErrorModal(errorMsg);
             }
 
+            function pastikanTransaksiBlockchainBerhasil(receipt) {
+                if (!receipt || Number(receipt.status) !== 1) {
+                    throw new Error('Transaksi blockchain gagal. Data CPPT tidak disimpan ke database.');
+                }
+            }
+
             function extractCpptIndexFromReceipt(receipt, contract) {
                 for (const log of receipt.logs) {
                     try {
@@ -285,6 +291,10 @@
                     throw new Error(data.message || 'Gagal upload CPPT ke IPFS.');
                 }
 
+                if (!data.data || !data.data.cid_ipfs) {
+                    throw new Error('CID IPFS CPPT tidak ditemukan. Data tidak disimpan.');
+                }
+
                 return data.data;
             }
 
@@ -308,7 +318,7 @@
                 const data = await response.json();
 
                 if (!response.ok || !data.success) {
-                    throw new Error(data.message || 'Transaksi blockchain berhasil, tetapi gagal menyimpan CPPT ke database.');
+                    throw new Error(data.message || 'Gagal menyimpan CPPT ke database.');
                 }
 
                 return data.data;
@@ -360,6 +370,8 @@
 
                     const receipt = await tx.wait();
 
+                    pastikanTransaksiBlockchainBerhasil(receipt);
+
                     let cpptIndex = extractCpptIndexFromReceipt(receipt, contract);
 
                     if (cpptIndex === null) {
@@ -367,7 +379,11 @@
                         cpptIndex = Number(countAfter) - 1;
                     }
 
-                    showLoading('Langkah 3/3: Simpan CPPT ke Database', 'Menyimpan CPPT setelah transaksi blockchain berhasil...');
+                    if (cpptIndex < 0 || Number.isNaN(cpptIndex)) {
+                        throw new Error('Index CPPT dari blockchain tidak valid. Data tidak disimpan ke database.');
+                    }
+
+                    showLoading('Langkah 3/3: Simpan CPPT ke Database', 'Menyimpan CPPT setelah transaksi blockchain dikonfirmasi...');
 
                     await simpanCpptFinalKeBackend({
                         cid_ipfs: preparedData.cid_ipfs,

@@ -436,6 +436,12 @@
                 showErrorModal(errorMsg);
             }
 
+            function pastikanTransaksiBlockchainBerhasil(receipt) {
+                if (!receipt || Number(receipt.status) !== 1) {
+                    throw new Error('Transaksi blockchain gagal. Verifikasi CPPT tidak disimpan ke database.');
+                }
+            }
+
             async function simpanVerifikasiKeBackend(url, payload) {
                 const response = await fetch(url, {
                     method: 'POST',
@@ -450,7 +456,7 @@
                 const data = await response.json();
 
                 if (!response.ok || !data.success) {
-                    throw new Error(data.message || 'Transaksi blockchain berhasil, tetapi gagal menyimpan verifikasi ke database.');
+                    throw new Error(data.message || 'Gagal menyimpan verifikasi CPPT ke database.');
                 }
 
                 return data;
@@ -463,6 +469,13 @@
 
                 if (!verifyUrl || cpptIndex === '') {
                     showErrorModal('Data CPPT tidak lengkap untuk diverifikasi.');
+                    return;
+                }
+
+                const cpptIndexNumber = Number(cpptIndex);
+
+                if (Number.isNaN(cpptIndexNumber) || cpptIndexNumber < 0) {
+                    showErrorModal('Index blockchain CPPT tidak valid.');
                     return;
                 }
 
@@ -499,12 +512,14 @@
 
                     const tx = await contract.verifyCPPTByDPJP(
                         NO_REGISTRASI,
-                        Number(cpptIndex)
+                        cpptIndexNumber
                     );
 
                     showLoading('Menunggu Konfirmasi Jaringan', 'Transaksi verifikasi CPPT sedang diproses oleh blockchain...');
 
                     const receipt = await tx.wait();
+
+                    pastikanTransaksiBlockchainBerhasil(receipt);
 
                     showLoading('Sinkronisasi Database', 'Menyimpan transaction hash verifikasi DPJP ke database...');
 
@@ -521,5 +536,4 @@
             }
         </script>
     @endpush
-
 </x-layouts.app>

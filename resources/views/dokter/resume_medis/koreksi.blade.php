@@ -599,6 +599,12 @@
                 showErrorModal(errorMsg);
             }
 
+            function pastikanTransaksiBlockchainBerhasil(receipt) {
+                if (!receipt || Number(receipt.status) !== 1) {
+                    throw new Error('Transaksi blockchain gagal. Koreksi Resume Medis tidak disimpan ke database.');
+                }
+            }
+
             async function prepareKoreksiResumeIpfs(walletAddress) {
                 const formData = new FormData(formKoreksiResumeMedis);
                 formData.append('wallet_address_dpjp', walletAddress);
@@ -616,6 +622,10 @@
 
                 if (!response.ok || !data.success) {
                     throw new Error(data.message || 'Gagal upload koreksi Resume Medis ke IPFS.');
+                }
+
+                if (!data.data || !data.data.cid_ipfs) {
+                    throw new Error('CID IPFS koreksi Resume Medis tidak ditemukan. Data tidak disimpan.');
                 }
 
                 return data.data;
@@ -640,7 +650,7 @@
                 const data = await response.json();
 
                 if (!response.ok || !data.success) {
-                    throw new Error(data.message || 'Transaksi blockchain berhasil, tetapi gagal menyimpan koreksi Resume Medis ke database.');
+                    throw new Error(data.message || 'Gagal menyimpan koreksi Resume Medis ke database.');
                 }
 
                 return data.data;
@@ -677,22 +687,42 @@
 
                     const contract = new ethers.Contract(CONTRACT_ADDRESS, abi, signer);
 
-                    showLoading('Langkah 1/3: Upload Koreksi Resume ke IPFS', 'Sistem sedang membuat CID IPFS baru untuk dokumen koreksi.');
+                    showLoading(
+                        'Langkah 1/3: Upload Koreksi Resume ke IPFS',
+                        'Sistem sedang membuat CID IPFS baru untuk dokumen koreksi.'
+                    );
 
                     const preparedData = await prepareKoreksiResumeIpfs(walletAddress);
 
-                    showLoading('Langkah 2/3: Konfirmasi Blockchain', 'Mohon setujui transaksi koreksiResume() di MetaMask...');
+                    const noRegistrasi = preparedData.no_registrasi || NO_REGISTRASI;
+
+                    if (!noRegistrasi) {
+                        throw new Error('Nomor registrasi tidak ditemukan. Transaksi blockchain tidak dapat diproses.');
+                    }
+
+                    showLoading(
+                        'Langkah 2/3: Konfirmasi Blockchain',
+                        'Mohon setujui transaksi koreksiResume() di MetaMask...'
+                    );
 
                     const tx = await contract.koreksiResume(
-                        preparedData.no_registrasi || NO_REGISTRASI,
+                        noRegistrasi,
                         preparedData.cid_ipfs
                     );
 
-                    showLoading('Menunggu Konfirmasi Jaringan', 'Transaksi koreksi Resume Medis sedang diproses oleh blockchain...');
+                    showLoading(
+                        'Menunggu Konfirmasi Jaringan',
+                        'Transaksi koreksi Resume Medis sedang diproses oleh blockchain...'
+                    );
 
                     const receipt = await tx.wait();
 
-                    showLoading('Langkah 3/3: Simpan Koreksi ke Database', 'Menyimpan koreksi Resume Medis setelah transaksi blockchain berhasil...');
+                    pastikanTransaksiBlockchainBerhasil(receipt);
+
+                    showLoading(
+                        'Langkah 3/3: Simpan Koreksi ke Database',
+                        'Menyimpan koreksi Resume Medis setelah transaksi blockchain dikonfirmasi...'
+                    );
 
                     await simpanKoreksiResumeFinalKeBackend({
                         cid_ipfs: preparedData.cid_ipfs,
@@ -780,7 +810,7 @@
                     <button type="button" onclick="removeFromList('${type}', '${escapeHtml(id)}')" class="text-red-500 hover:text-red-700 focus:outline-none p-1 bg-red-50 hover:bg-red-100 rounded transition-colors" title="Hapus">
                         <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-                                  d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"></path>
+                                d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"></path>
                         </svg>
                     </button>
                 `;

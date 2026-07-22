@@ -333,6 +333,12 @@
             showErrorModal(errorMsg);
         }
 
+        function pastikanTransaksiBlockchainBerhasil(receipt) {
+            if (!receipt || Number(receipt.status) !== 1) {
+                throw new Error('Transaksi blockchain gagal. Resume Medis tidak disimpan ke database.');
+            }
+        }
+
         async function prepareResumeIpfs(walletAddress) {
             const formData = new FormData(formResumeMedis);
             formData.append('wallet_address_dpjp', walletAddress);
@@ -350,6 +356,10 @@
 
             if (!response.ok || !data.success) {
                 throw new Error(data.message || 'Gagal upload Resume Medis ke IPFS.');
+            }
+
+            if (!data.data || !data.data.cid_ipfs) {
+                throw new Error('CID IPFS Resume Medis tidak ditemukan. Data tidak disimpan.');
             }
 
             return data.data;
@@ -374,7 +384,7 @@
             const data = await response.json();
 
             if (!response.ok || !data.success) {
-                throw new Error(data.message || 'Transaksi blockchain berhasil, tetapi gagal menyimpan Resume Medis ke database.');
+                throw new Error(data.message || 'Gagal menyimpan Resume Medis ke database.');
             }
 
             return data.data;
@@ -415,10 +425,16 @@
 
                 const preparedData = await prepareResumeIpfs(walletAddress);
 
+                const noRegistrasi = preparedData.no_registrasi || NO_REGISTRASI;
+
+                if (!noRegistrasi) {
+                    throw new Error('Nomor registrasi tidak ditemukan. Transaksi blockchain tidak dapat diproses.');
+                }
+
                 showLoading('Langkah 2/3: Konfirmasi Blockchain', 'Mohon setujui transaksi submitResume() di MetaMask...');
 
                 const tx = await contract.submitResume(
-                    preparedData.no_registrasi || NO_REGISTRASI,
+                    noRegistrasi,
                     preparedData.cid_ipfs
                 );
 
@@ -426,7 +442,9 @@
 
                 const receipt = await tx.wait();
 
-                showLoading('Langkah 3/3: Simpan Resume ke Database', 'Menyimpan Resume Medis setelah transaksi blockchain berhasil...');
+                pastikanTransaksiBlockchainBerhasil(receipt);
+
+                showLoading('Langkah 3/3: Simpan Resume ke Database', 'Menyimpan Resume Medis setelah transaksi blockchain dikonfirmasi...');
 
                 await simpanResumeFinalKeBackend({
                     cid_ipfs: preparedData.cid_ipfs,

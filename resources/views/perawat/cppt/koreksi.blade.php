@@ -206,7 +206,7 @@
         <script>
             const CONTRACT_ADDRESS = "{{ env('SMART_CONTRACT_ADDRESS') }}";
             const NO_REGISTRASI = "{{ $pendaftaran->no_registrasi }}";
-            const CPPT_INDEX_ASAL = Number("{{ $cppt->blockchain_cppt_index }}");
+            const CPPT_INDEX_ASAL_RAW = @json($cppt->blockchain_cppt_index);
             const CSRF_TOKEN = document.querySelector('meta[name="csrf-token"]').getAttribute('content');
 
             const REGISTERED_WALLET = "{{ Auth::user()->wallet_address ? strtolower(Auth::user()->wallet_address) : '' }}";
@@ -301,6 +301,12 @@
                 showErrorModal(errorMsg);
             }
 
+            function pastikanTransaksiBlockchainBerhasil(receipt) {
+                if (!receipt || Number(receipt.status) !== 1) {
+                    throw new Error('Transaksi blockchain gagal. Data koreksi CPPT tidak disimpan ke database.');
+                }
+            }
+
             function extractCpptKoreksiIndexFromReceipt(receipt, contract) {
                 for (const log of receipt.logs) {
                     try {
@@ -346,6 +352,10 @@
                     throw new Error(data.message || 'Gagal upload dokumen koreksi CPPT ke IPFS.');
                 }
 
+                if (!data.data) {
+                    throw new Error('Response IPFS koreksi CPPT tidak valid.');
+                }
+
                 return data.data;
             }
 
@@ -369,7 +379,7 @@
                 const data = await response.json();
 
                 if (!response.ok || !data.success) {
-                    throw new Error(data.message || 'Transaksi blockchain berhasil, tetapi gagal menyimpan koreksi CPPT ke database.');
+                    throw new Error(data.message || 'Gagal menyimpan koreksi CPPT ke database.');
                 }
 
                 return data.data;
@@ -383,7 +393,14 @@
                     return;
                 }
 
-                if (Number.isNaN(CPPT_INDEX_ASAL)) {
+                if (CPPT_INDEX_ASAL_RAW === null || CPPT_INDEX_ASAL_RAW === '') {
+                    showErrorModal('Index blockchain CPPT asal tidak tersedia.');
+                    return;
+                }
+
+                const cpptIndexAsalDefault = Number(CPPT_INDEX_ASAL_RAW);
+
+                if (Number.isNaN(cpptIndexAsalDefault)) {
                     showErrorModal('Index blockchain CPPT asal tidak valid.');
                     return;
                 }
@@ -422,7 +439,11 @@
                     const cidIpfsBaru = preparedData.cid_ipfs_baru || preparedData.cid_ipfs;
                     const cpptIndexAsal = preparedData.cppt_index_asal !== undefined
                         ? Number(preparedData.cppt_index_asal)
-                        : CPPT_INDEX_ASAL;
+                        : cpptIndexAsalDefault;
+
+                    if (!noRegistrasi) {
+                        throw new Error('Nomor registrasi tidak ditemukan. Transaksi blockchain tidak dapat diproses.');
+                    }
 
                     if (!cidIpfsBaru) {
                         throw new Error('CID IPFS koreksi tidak ditemukan dari response backend.');
@@ -450,6 +471,8 @@
 
                     const receipt = await tx.wait();
 
+                    pastikanTransaksiBlockchainBerhasil(receipt);
+
                     let cpptIndexBaru = extractCpptKoreksiIndexFromReceipt(receipt, contract);
 
                     if (cpptIndexBaru === null) {
@@ -457,9 +480,13 @@
                         cpptIndexBaru = Number(countAfter) - 1;
                     }
 
+                    if (cpptIndexBaru < 0 || Number.isNaN(cpptIndexBaru)) {
+                        throw new Error('Index CPPT koreksi dari blockchain tidak valid. Data tidak disimpan ke database.');
+                    }
+
                     showLoading(
                         'Langkah 3/3: Simpan Koreksi CPPT ke Database',
-                        'Menyimpan dokumen koreksi setelah transaksi blockchain berhasil.'
+                        'Menyimpan dokumen koreksi setelah transaksi blockchain dikonfirmasi.'
                     );
 
                     await simpanKoreksiCpptFinalKeBackend({

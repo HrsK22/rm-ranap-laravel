@@ -654,14 +654,14 @@
     @push('scripts')
         <script src="https://cdnjs.cloudflare.com/ajax/libs/ethers/6.7.0/ethers.umd.min.js"></script>
         <script>
-            const CONTRACT_ADDRESS = "{{ env('SMART_CONTRACT_ADDRESS') }}";
-            const NO_REGISTRASI = "{{ $pendaftaran->no_registrasi }}";
+            const CONTRACT_ADDRESS = @json(env('SMART_CONTRACT_ADDRESS'));
+            const NO_REGISTRASI = @json($pendaftaran->no_registrasi);
             const CSRF_TOKEN = document.querySelector('meta[name="csrf-token"]').getAttribute('content');
 
-            const STORE_VERIFIKASI_URL = "{{ route('otoritas.verifikasi-resume.store', $pendaftaran->id_pendaftaran) }}";
+            const STORE_VERIFIKASI_URL = @json(route('otoritas.verifikasi-resume.store', $pendaftaran->id_pendaftaran));
 
-            const REGISTERED_WALLET = "{{ Auth::user()->wallet_address ? strtolower(Auth::user()->wallet_address) : '' }}";
-            const USER_ROLE = "{{ $role }}";
+            const REGISTERED_WALLET = @json(Auth::user()->wallet_address ? strtolower(Auth::user()->wallet_address) : '');
+            const USER_ROLE = @json($role);
 
             function showLoading(title, desc) {
                 document.getElementById('loadingTitle').innerText = title;
@@ -758,9 +758,20 @@
                 showErrorModal(errorMsg);
             }
 
+            function pastikanTransaksiBlockchainBerhasil(receipt, pesanGagal) {
+                if (!receipt || Number(receipt.status) !== 1) {
+                    throw new Error(pesanGagal);
+                }
+            }
+
             async function getBlockchainContract() {
                 if (!window.ethereum) {
                     showErrorModal('MetaMask tidak terdeteksi di browser Anda.');
+                    return null;
+                }
+
+                if (!CONTRACT_ADDRESS) {
+                    showErrorModal('Alamat smart contract belum dikonfigurasi.');
                     return null;
                 }
 
@@ -803,10 +814,10 @@
                     }),
                 });
 
-                const dataDb = await responseDb.json();
+                const dataDb = await responseDb.json().catch(() => ({}));
 
                 if (!responseDb.ok || !dataDb.success) {
-                    throw new Error(dataDb.message || dataDb.error || 'Transaksi blockchain berhasil, tetapi gagal menyimpan riwayat ke database lokal.');
+                    throw new Error(dataDb.message || dataDb.error || 'Gagal menyimpan riwayat validasi ke database lokal.');
                 }
 
                 return dataDb;
@@ -826,6 +837,7 @@
                         if (btnKaru) {
                             btnKaru.disabled = false;
                         }
+
                         return;
                     }
 
@@ -836,6 +848,11 @@
                     showLoading('Menunggu Konfirmasi Jaringan', 'Transaksi validasi Karu sedang diproses oleh blockchain...');
 
                     const receipt = await tx.wait();
+
+                    pastikanTransaksiBlockchainBerhasil(
+                        receipt,
+                        'Transaksi blockchain gagal. Validasi Karu tidak disimpan ke database.'
+                    );
 
                     showLoading('Sinkronisasi Database', 'Menyimpan transaction hash validasi Karu ke database...');
 
@@ -869,6 +886,7 @@
                         if (btnKRM) {
                             btnKRM.disabled = false;
                         }
+
                         return;
                     }
 
@@ -879,6 +897,11 @@
                     showLoading('Menunggu Konfirmasi Jaringan', 'Transaksi finalisasi KRM sedang diproses oleh blockchain...');
 
                     const receipt = await tx.wait();
+
+                    pastikanTransaksiBlockchainBerhasil(
+                        receipt,
+                        'Transaksi blockchain gagal. Finalisasi KRM tidak disimpan ke database.'
+                    );
 
                     showLoading('Sinkronisasi Database', 'Menyimpan transaction hash finalisasi KRM ke database...');
 
