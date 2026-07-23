@@ -1,28 +1,54 @@
-@props(['id', 'title'])
+@props([
+    'id',
+    'title'
+])
 
-<div id="{{ $id }}" class="fixed inset-0 z-60 hidden items-center justify-center bg-gray-900/50 backdrop-blur-sm transition-opacity">
-    <div class="bg-white rounded-lg shadow-xl w-full max-w-md mx-4 overflow-hidden transform transition-all">
-        
-        <!-- Header Modal -->
-        <div class="px-6 py-4 border-b border-gray-100 flex justify-between items-center">
-            <h3 class="text-lg font-medium text-gray-900">{{ $title }}</h3>
-            <!-- Tombol Close Modal (Otomatis menutup berdasarkan ID) -->
-            <button type="button" onclick="document.getElementById('{{ $id }}').classList.replace('flex', 'hidden'); document.body.style.overflow = '';" class="text-gray-400 hover:text-gray-500 focus:outline-none">
-                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path></svg>
+<div
+    id="{{ $id }}"
+    class="fixed inset-0 z-60 hidden items-center justify-center bg-gray-950/50 px-4 backdrop-blur-sm transition-opacity"
+    role="dialog"
+    aria-modal="true"
+    aria-labelledby="{{ $id }}_title"
+>
+    <div
+        class="w-full max-w-md overflow-hidden rounded-2xl border border-outline-variant/20 bg-surface-container-lowest shadow-clinical-modal"
+    >
+        {{-- Header modal --}}
+        <div class="flex items-center justify-between border-b border-outline-variant/20 px-5 py-4 sm:px-6">
+            <h3
+                id="{{ $id }}_title"
+                class="text-lg font-semibold text-on-surface"
+            >
+                {{ $title }}
+            </h3>
+
+            <button
+                type="button"
+                onclick="document.getElementById('{{ $id }}').classList.replace('flex', 'hidden'); document.body.style.overflow = '';"
+                class="inline-flex h-9 w-9 items-center justify-center rounded-lg text-outline transition-colors hover:bg-surface-container-low hover:text-on-surface focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/30"
+                aria-label="Tutup modal"
+            >
+                <span
+                    class="material-symbols-outlined text-[22px]"
+                    aria-hidden="true"
+                >
+                    close
+                </span>
             </button>
         </div>
-        
-        <!-- Body Modal -->
-        <div class="px-6 py-4 space-y-4">
+
+        {{-- Isi modal --}}
+        <div class="space-y-4 px-5 py-5 sm:px-6">
             {{ $slot }}
         </div>
 
-        <!-- Footer Modal (Opsional, untuk tombol Batal/Simpan) -->
+        {{-- Footer modal --}}
         @if(isset($footer))
-        <div class="px-6 py-4 bg-gray-50 border-t border-gray-100 flex justify-end space-x-3">
-            {{ $footer }}
-        </div>
+            <div
+                class="flex flex-col-reverse gap-3 border-t border-outline-variant/20 bg-surface-container-low px-5 py-4 sm:flex-row sm:justify-end sm:px-6"
+            >
+                {{ $footer }}
+            </div>
         @endif
-        
     </div>
 </div>

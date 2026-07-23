@@ -9,9 +9,25 @@ use Illuminate\Support\Facades\Hash;
 
 class PenggunaService
 {
-    public function getAllPaginated(int $perPage = 10): LengthAwarePaginator
-    {
-        return User::orderBy('nama_lengkap', 'asc')->paginate($perPage);
+    public function getAllPaginated(
+        int $perPage = 10,
+        ?string $search = null,
+        ?string $role = null
+    ): LengthAwarePaginator {
+        return User::query()
+            ->when($search, function ($query, $search) {
+                $query->where(function ($query) use ($search) {
+                    $query->where('nama_lengkap', 'like', "%{$search}%")
+                        ->orWhere('nip', 'like', "%{$search}%")
+                        ->orWhere('email', 'like', "%{$search}%");
+                });
+            })
+            ->when($role, function ($query, $role) {
+                $query->where('role', $role);
+            })
+            ->orderBy('nama_lengkap', 'asc')
+            ->paginate($perPage)
+            ->withQueryString();
     }
 
     public function create(PenggunaDTO $dto): User

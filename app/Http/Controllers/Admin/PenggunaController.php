@@ -11,6 +11,7 @@ use App\Services\Pengguna\PenggunaService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\View\View;
+use Illuminate\Http\Request;
 
 class PenggunaController extends Controller
 {
@@ -18,10 +19,37 @@ class PenggunaController extends Controller
         private readonly PenggunaService $penggunaService
     ) {}
 
-    public function index(): View
+    public function index(Request $request): View
     {
-        $penggunas = $this->penggunaService->getAllPaginated(10);
-        return view('admin.pengguna.index', compact('penggunas'));
+        $roles = [
+            'Admin',
+            'Admisi',
+            'Perawat',
+            'DPJP',
+            'Kepala Ruangan',
+            'Kepala Rekam Medis',
+        ];
+
+        $search = trim((string) $request->query('search', ''));
+        $role = trim((string) $request->query('role', ''));
+
+        // Abaikan nilai filter role yang tidak tersedia dalam sistem.
+        if (!in_array($role, $roles, true)) {
+            $role = '';
+        }
+
+        $penggunas = $this->penggunaService->getAllPaginated(
+            perPage: 10,
+            search: $search !== '' ? $search : null,
+            role: $role !== '' ? $role : null
+        );
+
+        return view('admin.pengguna.index', compact(
+            'penggunas',
+            'search',
+            'role',
+            'roles'
+        ));
     }
 
     public function create(): View
