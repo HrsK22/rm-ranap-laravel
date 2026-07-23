@@ -10,6 +10,7 @@ use App\DTOs\Diagnosis\DiagnosisDTO;
 use App\Services\Diagnosis\DiagnosisService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\View\View;
+use Illuminate\Http\Request;
 
 class DiagnosisController extends Controller
 {
@@ -17,10 +18,19 @@ class DiagnosisController extends Controller
         private readonly DiagnosisService $diagnosisService
     ) {}
 
-    public function index(): View
+    public function index(Request $request): View
     {
-        $diagnosis_data = $this->diagnosisService->getAllPaginated(10);
-        return view('admin.diagnosis.index', compact('diagnosis_data'));
+        $search = trim((string) $request->query('search', ''));
+
+        $diagnosis_data = $this->diagnosisService->getAllPaginated(
+            perPage: 10,
+            search: $search !== '' ? $search : null
+        );
+
+        return view('admin.diagnosis.index', compact(
+            'diagnosis_data',
+            'search'
+        ));
     }
 
     public function create(): View

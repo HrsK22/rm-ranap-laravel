@@ -8,10 +8,20 @@ use Illuminate\Pagination\LengthAwarePaginator;
 
 class DiagnosisService
 {
-    public function getAllPaginated(int $perPage = 10): LengthAwarePaginator
-    {
-        // Mengurutkan berdasarkan kode ICD secara alfabetis (A-Z)
-        return Diagnosis::orderBy('kode', 'asc')->paginate($perPage);
+    public function getAllPaginated(
+        int $perPage = 10,
+        ?string $search = null
+    ): LengthAwarePaginator {
+        return Diagnosis::query()
+            ->when($search, function ($query, $search) {
+                $query->where(function ($query) use ($search) {
+                    $query->where('kode', 'like', "%{$search}%")
+                        ->orWhere('nama_diagnosis', 'like', "%{$search}%");
+                });
+            })
+            ->orderBy('kode', 'asc')
+            ->paginate($perPage)
+            ->withQueryString();
     }
 
     public function create(DiagnosisDTO $dto): Diagnosis
