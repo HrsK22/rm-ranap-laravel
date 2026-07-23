@@ -1,93 +1,200 @@
 <x-layouts.app title="Tambah Data Pasien">
 
     <div class="w-full">
-        <x-ui.card title="Form Pendaftaran Pasien Baru" description="Masukkan data demografi dan identitas pasien secara lengkap.">
-            
-            <form action="{{ route('admisi.pasien.store') }}" method="POST" class="space-y-6">
+        <x-ui.card
+            title="Form Pendaftaran Pasien Baru"
+            description="Masukkan data demografi dan identitas pasien secara lengkap."
+        >
+            <form
+                action="{{ route('admisi.pasien.store') }}"
+                method="POST"
+                class="space-y-10"
+            >
                 @csrf
-                
-                <h4 class="text-sm font-semibold text-gray-700 border-b pb-2">Identitas Utama</h4>
-                <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
-                    <x-forms.input 
-                        name="no_rm_display" 
-                        label="Nomor Rekam Medis (No. RM)" 
-                        value="[Dibuat Otomatis oleh Sistem]" 
-                        :disabled="true" 
-                    />
 
-                    <x-forms.input 
-                        name="nik" 
-                        label="Nomor Induk Kependudukan (NIK)" 
-                        placeholder="16 Digit NIK KTP" 
-                        :required="true" 
-                    />
-                </div>
+                {{-- Identitas Utama --}}
+                <section aria-labelledby="identitas-utama-title">
+                    <div class="mb-6 flex items-center gap-3">
+                        <span
+                            class="h-1 w-12 shrink-0 rounded-full bg-primary"
+                            aria-hidden="true"
+                        ></span>
 
-                <h4 class="text-sm font-semibold text-gray-700 border-b pb-2 pt-2">Data Personal</h4>
-                <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
-                    <x-forms.input 
-                        name="nama_lengkap" 
-                        label="Nama Lengkap Pasien" 
-                        placeholder="Sesuai KTP" 
-                        :required="true" 
-                    />
+                        <h3
+                            id="identitas-utama-title"
+                            class="shrink-0 text-sm font-bold uppercase tracking-wider text-on-surface"
+                        >
+                            Identitas Utama
+                        </h3>
 
-                    <x-forms.input 
-                        type="date"
-                        name="tanggal_lahir" 
-                        label="Tanggal Lahir" 
-                    />
-                    
-                    <x-forms.select 
-                        name="jenis_kelamin" 
-                        label="Jenis Kelamin" 
-                    >
-                        <option value="">-- Pilih Jenis Kelamin --</option>
-                        <option value="L" {{ old('jenis_kelamin') == 'L' ? 'selected' : '' }}>Laki-Laki</option>
-                        <option value="P" {{ old('jenis_kelamin') == 'P' ? 'selected' : '' }}>Perempuan</option>
-                    </x-forms.select>
+                        <div
+                            class="h-px flex-1 bg-outline-variant/20"
+                            aria-hidden="true"
+                        ></div>
+                    </div>
 
-                    <x-forms.select 
-                        name="agama" 
-                        label="Agama" 
-                    >
-                        <option value="">-- Pilih Agama --</option>
-                        @foreach(['Islam', 'Katholik', 'Kristen', 'Hindu', 'Budha', 'Lainnya'] as $agm)
-                            <option value="{{ $agm }}" {{ old('agama') == $agm ? 'selected' : '' }}>{{ $agm }}</option>
-                        @endforeach
-                    </x-forms.select>
-                </div>
+                    <div class="grid grid-cols-1 gap-6 md:grid-cols-2">
+                        <x-forms.input
+                            name="no_rm_display"
+                            label="Nomor Rekam Medis (No. RM)"
+                            value="[Dibuat Otomatis oleh Sistem]"
+                            :disabled="true"
+                        />
 
-                <h4 class="text-sm font-semibold text-gray-700 border-b pb-2 pt-2">Informasi Kontak</h4>
-                <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
-                    <div class="col-span-1 md:col-span-2">
-                        <x-forms.textarea 
-                            name="alamat" 
-                            label="Alamat Domisili" 
-                            placeholder="Jalan, RT/RW, Kelurahan..." 
+                        <x-forms.input
+                            name="nik"
+                            label="Nomor Induk Kependudukan (NIK)"
+                            placeholder="16 digit NIK KTP"
                         />
                     </div>
-                    
-                    <div class="col-span-1">
-                        <x-forms.input 
-                            name="no_telepon" 
-                            label="Nomor WhatsApp / Telepon Aktif" 
-                            placeholder="Contoh: 0812xxxxxx" 
-                        />
-                    </div>
-                </div>
+                </section>
 
-                <div class="flex items-center justify-end space-x-3 pt-4 border-t border-gray-100">
-                    <x-ui.button as="a" href="{{ route('admisi.pasien.index') }}" variant="secondary">
+                {{-- Data Personal --}}
+                <section aria-labelledby="data-personal-title">
+                    <div class="mb-6 flex items-center gap-3">
+                        <span
+                            class="h-1 w-12 shrink-0 rounded-full bg-primary"
+                            aria-hidden="true"
+                        ></span>
+
+                        <h3
+                            id="data-personal-title"
+                            class="shrink-0 text-sm font-bold uppercase tracking-wider text-on-surface"
+                        >
+                            Data Personal
+                        </h3>
+
+                        <div
+                            class="h-px flex-1 bg-outline-variant/20"
+                            aria-hidden="true"
+                        ></div>
+                    </div>
+
+                    <div class="grid grid-cols-1 gap-6 md:grid-cols-2">
+                        <x-forms.input
+                            name="nama_lengkap"
+                            label="Nama Lengkap Pasien"
+                            placeholder="Sesuai KTP"
+                        />
+
+                        <x-forms.input
+                            type="date"
+                            name="tanggal_lahir"
+                            label="Tanggal Lahir"
+                        />
+
+                        <x-forms.select
+                            name="jenis_kelamin"
+                            label="Jenis Kelamin"
+                        >
+                            <option value="">
+                                -- Pilih Jenis Kelamin --
+                            </option>
+
+                            <option
+                                value="L"
+                                {{ old('jenis_kelamin') == 'L' ? 'selected' : '' }}
+                            >
+                                Laki-Laki
+                            </option>
+
+                            <option
+                                value="P"
+                                {{ old('jenis_kelamin') == 'P' ? 'selected' : '' }}
+                            >
+                                Perempuan
+                            </option>
+                        </x-forms.select>
+
+                        <x-forms.select
+                            name="agama"
+                            label="Agama"
+                        >
+                            <option value="">
+                                -- Pilih Agama --
+                            </option>
+
+                            @foreach([
+                                'Islam',
+                                'Katholik',
+                                'Kristen',
+                                'Hindu',
+                                'Budha',
+                                'Lainnya'
+                            ] as $agm)
+                                <option
+                                    value="{{ $agm }}"
+                                    {{ old('agama') == $agm ? 'selected' : '' }}
+                                >
+                                    {{ $agm }}
+                                </option>
+                            @endforeach
+                        </x-forms.select>
+                    </div>
+                </section>
+
+                {{-- Informasi Kontak --}}
+                <section aria-labelledby="informasi-kontak-title">
+                    <div class="mb-6 flex items-center gap-3">
+                        <span
+                            class="h-1 w-12 shrink-0 rounded-full bg-primary"
+                            aria-hidden="true"
+                        ></span>
+
+                        <h3
+                            id="informasi-kontak-title"
+                            class="shrink-0 text-sm font-bold uppercase tracking-wider text-on-surface"
+                        >
+                            Informasi Kontak
+                        </h3>
+
+                        <div
+                            class="h-px flex-1 bg-outline-variant/20"
+                            aria-hidden="true"
+                        ></div>
+                    </div>
+
+                    <div class="grid grid-cols-1 gap-6 md:grid-cols-2">
+                        <div class="md:col-span-2">
+                            <x-forms.textarea
+                                name="alamat"
+                                label="Alamat Domisili"
+                                placeholder="Jalan, RT/RW, kelurahan, kecamatan, dan kota"
+                            />
+                        </div>
+
+                        <div class="md:col-span-2">
+                            <x-forms.input
+                                name="no_telepon"
+                                label="Nomor WhatsApp / Telepon Aktif"
+                                placeholder="Contoh: 081234567890"
+                            />
+                        </div>
+                    </div>
+                </section>
+
+                {{-- Aksi form --}}
+                <div
+                    class="flex flex-col-reverse gap-3 border-t border-outline-variant/20 pt-6 sm:flex-row sm:items-center sm:justify-end"
+                >
+                    <x-ui.button
+                        as="a"
+                        href="{{ route('admisi.pasien.index') }}"
+                        variant="secondary"
+                        class="w-full sm:w-auto"
+                    >
                         Batal
                     </x-ui.button>
-                    
-                    <x-ui.button variant="primary" type="submit">
+
+                    <x-ui.button
+                        variant="primary"
+                        type="submit"
+                        class="w-full sm:w-auto"
+                    >
                         Simpan Data Pasien
                     </x-ui.button>
                 </div>
             </form>
-
         </x-ui.card>
     </div>
 
