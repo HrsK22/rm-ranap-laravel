@@ -2,45 +2,117 @@
 <html lang="id">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <meta
+        name="viewport"
+        content="width=device-width, initial-scale=1.0"
+    >
+
     <title>{{ $title ?? 'Login' }} - RS X</title>
-    <!-- Memuat Tailwind CSS & JS via Vite bawaan Laravel -->
-    @vite(['resources/css/app.css', 'resources/js/app.js'])
+
+    @vite([
+        'resources/css/app.css',
+        'resources/js/app.js'
+    ])
 </head>
-<body class="bg-gray-100 text-gray-800 font-sans antialiased flex h-screen overflow-hidden">
 
-    <!-- Sisi Kiri: Hero Image / Branding Instansi -->
-    <div class="hidden md:flex md:w-1/2 lg:w-2/3 relative bg-blue-900 items-center justify-center">
-        <!-- Gambar Latar Belakang -->
-        <img src="https://images.unsplash.com/photo-1486406146926-c627a92ad1ab?ixlib=rb-1.2.1&auto=format&fit=crop&w=2000&q=80" alt="Gedung Instansi" class="absolute inset-0 w-full h-full object-cover">
-        
-        <!-- Overlay Gelap -->
-        <div class="absolute inset-0 bg-blue-900 bg-opacity-75 mix-blend-multiply"></div>
-        <div class="absolute inset-0 bg-linear-to-t from-blue-900 via-transparent to-transparent opacity-80"></div>
+<body class="min-h-app overflow-x-hidden bg-surface font-sans text-on-surface antialiased">
+    <main class="flex min-h-app">
 
-        <!-- Teks Informasi Instansi -->
-        <div class="relative z-10 p-12 w-full max-w-3xl">
-            <div class="w-16 h-16 bg-white/10 rounded-2xl flex items-center justify-center mb-8 backdrop-blur-sm border border-white/20">
-                <svg class="w-8 h-8 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4"></path>
-                </svg>
+        {{-- Panel kiri: identitas sistem --}}
+        <section
+            class="relative hidden min-h-app overflow-hidden lg:flex lg:w-3/5 lg:shrink-0"
+            aria-label="Informasi sistem"m"
+        >
+            {{-- Gambar latar belakang --}}
+            <img
+                src="https://images.unsplash.com/photo-1486406146926-c627a92ad1ab?ixlib=rb-1.2.1&auto=format&fit=crop&w=2000&q=80"
+                alt="Gedung instansi"
+                class="absolute inset-0 h-full w-full object-cover object-center"
+            >
+
+            {{-- Overlay teal --}}
+            <div
+                class="auth-hero-gradient absolute inset-0"
+                aria-hidden="true"
+            ></div>
+
+            {{-- Konten panel --}}
+            <div
+                class="relative z-10 flex w-full flex-col justify-center px-10 py-12 text-on-primary-container xl:px-14 2xl:px-16"
+            >
+                <div
+                    class="mb-6 flex h-16 w-16 items-center justify-center rounded-xl border border-white/20 bg-white/10 backdrop-blur-md"
+                    aria-hidden="true"
+                >
+                    <span class="material-symbols-outlined text-[32px] text-white">
+                        domain
+                    </span>
+                </div>
+
+                <h1
+                    class="max-w-xl text-4xl font-bold leading-[1.2] tracking-[-0.02em] text-white xl:text-5xl"
+                >
+                    Sistem Manajemen Informasi Terpadu
+                </h1>
+
+                <p
+                    class="mt-4 max-w-xl text-base leading-relaxed text-white/90 xl:text-lg"
+                >
+                    Solusi digital terpusat untuk memantau, mengelola, dan
+                    mengamankan seluruh data aktivitas instansi Anda secara
+                    efisien, transparan, dan terpercaya.
+                </p>
+
+                {{-- Elemen dekoratif --}}
+                <div
+                    class="mt-8 flex items-center gap-2"
+                    aria-hidden="true"
+                >
+                    <span class="h-1 w-12 rounded-full bg-white/80"></span>
+                    <span class="h-1 w-4 rounded-full bg-white/40"></span>
+                    <span class="h-1 w-4 rounded-full bg-white/40"></span>
+                </div>
             </div>
-            
-            <h2 class="text-4xl lg:text-5xl font-bold text-white mb-6 leading-tight">
-                Sistem Manajemen <br>Informasi Terpadu
-            </h2>
-            <p class="text-lg text-blue-100 leading-relaxed max-w-xl">
-                Solusi digital terpusat untuk memantau, mengelola, dan mengamankan seluruh data aktivitas instansi Anda secara efisien, transparan, dan terpercaya.
-            </p>
-        </div>
-    </div>
+        </section>
 
-    <!-- Sisi Kanan: Area Slot Dinamis (Bisa diisi Form Login, Register, dll) -->
-    <div class="w-full md:w-1/2 lg:w-1/3 flex items-center justify-center bg-white shadow-[-10px_0_30px_rgba(0,0,0,0.05)] z-10 overflow-y-auto">
-        <div class="w-full max-w-md p-8 sm:p-10">
-            {{ $slot }}
-        </div>
-    </div>
+        {{-- Panel kanan: konten autentikasi --}}
+        <section
+            class="flex min-h-app w-full flex-col bg-surface-container-lowest lg:w-2/5"
+        >
+            {{-- Branding mobile dan tablet --}}
+            <header
+                class="flex items-center justify-center gap-2 px-4 pt-6 sm:px-8 sm:pt-8 lg:hidden"
+            >
+                <span
+                    class="material-symbols-outlined text-[28px] text-primary"
+                    aria-hidden="true"
+                >
+                    clinical_notes
+                </span>
 
+                <span class="text-xl font-bold text-primary sm:text-2xl">
+                    RSX Medical
+                </span>
+            </header>
+
+            {{-- Area slot --}}
+            <div
+                class="flex flex-1 items-center justify-center px-4 py-8 sm:px-8 sm:py-10 lg:px-12 xl:px-16"
+            >
+                <div class="w-full max-w-md">
+                    {{ $slot }}
+                </div>
+            </div>
+
+            {{-- Footer --}}
+            <footer class="px-4 pb-6 text-center sm:px-8 sm:pb-8">
+                <p class="text-xs font-semibold tracking-wide text-outline">
+                    © 2026 Haris Kurniawan | 220511085
+                </p>
+            </footer>
+        </section>
+
+    </main>
 </body>
 </html>

@@ -1,41 +1,57 @@
-<!-- Memanggil layout Auth yang sudah Anda buat -->
 <x-layouts.auth title="Login Sistem">
-    
+
     <div class="mb-8 text-center sm:text-left">
-        <h1 class="text-2xl font-bold text-gray-900 mb-2">Selamat Datang Kembali</h1>
-        <p class="text-gray-500 text-sm">Silakan masukkan alamat email dan kata sandi Anda untuk mengakses sistem RS X.</p>
+        <h1 class="mb-2 text-2xl font-semibold leading-snug text-on-surface sm:text-3xl">
+            Selamat Datang Kembali
+        </h1>
+
+        <p class="text-sm leading-relaxed text-on-surface-variant sm:text-base">
+            Silakan masukkan alamat email dan kata sandi Anda untuk
+            mengakses sistem RS X.
+        </p>
     </div>
 
-    <!-- Form Login menggunakan rute yang akan kita buat -->
-    <form method="POST" action="{{ route('login.process') }}" class="space-y-5">
+    <form
+        method="POST"
+        action="{{ route('login.process') }}"
+        class="space-y-6"
+    >
         @csrf
-        
-        <!-- Memanggil komponen Input untuk Email -->
-        <x-forms.input 
-            name="email" 
-            type="email" 
-            label="Alamat Email" 
-            placeholder="nama@rsx.com" 
-            icon="email" 
-            :required="true" 
-        />
-            
-        <!-- Memanggil komponen Input untuk Password -->
-        <x-forms.input 
-            name="password" 
-            type="password" 
-            label="Kata Sandi" 
-            placeholder="••••••••" 
-            icon="lock" 
-            :required="true" 
+
+        <x-forms.input
+            name="email"
+            type="email"
+            label="Alamat Email"
+            placeholder="nama@rsx.com"
+            icon="email"
+            :required="true"
         />
 
-        <!-- Memanggil komponen Button untuk Submit -->
-        <div class="pt-2">
-            <x-ui.button variant="primary" type="submit" class="w-full">
-                Masuk ke Sistem
+        <x-forms.input
+            name="password"
+            type="password"
+            label="Kata Sandi"
+            placeholder="••••••••"
+            icon="lock"
+            :required="true"
+        />
+
+        <div class="pt-1">
+            <x-ui.button
+                variant="primary"
+                type="submit"
+                class="w-full"
+            >
+                <span>Masuk ke Sistem</span>
+
+                <span
+                    class="material-symbols-outlined text-[18px]"
+                    aria-hidden="true"
+                >
+                    login
+                </span>
             </x-ui.button>
         </div>
     </form>
-    
+
 </x-layouts.auth>
