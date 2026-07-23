@@ -38,14 +38,12 @@
                             name="nip"
                             label="NIP Pegawai"
                             placeholder="Contoh: PRW-002, DOK-005"
-                            :required="true"
                         />
 
                         <x-forms.input
                             name="nama_lengkap"
                             label="Nama Lengkap & Gelar"
                             placeholder="Contoh: dr. Budi Santoso, Sp.PD"
-                            :required="true"
                         />
                     </div>
                 </section>
@@ -77,7 +75,6 @@
                             type="email"
                             label="Alamat Email"
                             placeholder="email@rsx.com"
-                            :required="true"
                             icon="email"
                         />
 
@@ -86,7 +83,6 @@
                             type="password"
                             label="Kata Sandi Awal"
                             placeholder="Minimal 8 karakter"
-                            :required="true"
                             icon="lock"
                         />
                     </div>
@@ -117,7 +113,6 @@
                         <x-forms.select
                             name="role"
                             label="Role Akses Sistem"
-                            :required="true"
                         >
                             <option value="">
                                 -- Pilih Hak Akses --

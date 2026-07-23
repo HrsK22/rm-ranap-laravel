@@ -39,14 +39,12 @@
                             name="nip"
                             label="NIP Pegawai"
                             :value="$pengguna->nip"
-                            :required="true"
                         />
 
                         <x-forms.input
                             name="nama_lengkap"
                             label="Nama Lengkap & Gelar"
                             :value="$pengguna->nama_lengkap"
-                            :required="true"
                         />
                     </div>
                 </section>
@@ -78,7 +76,6 @@
                             type="email"
                             label="Alamat Email"
                             :value="$pengguna->email"
-                            :required="true"
                             icon="email"
                         />
 
@@ -117,7 +114,6 @@
                         <x-forms.select
                             name="role"
                             label="Role Akses Sistem"
-                            :required="true"
                         >
                             @foreach($roles as $role)
                                 <option

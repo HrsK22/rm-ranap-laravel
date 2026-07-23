@@ -38,7 +38,6 @@
                             name="nama_kelas"
                             label="Nama Kelas"
                             placeholder="Contoh: Kelas 1, Kelas VIP, Kelas VVIP"
-                            :required="true"
                         />
                     </div>
                 </section>

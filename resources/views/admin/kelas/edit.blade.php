@@ -40,7 +40,6 @@
                             label="Nama Kelas"
                             :value="$kelas->nama_kelas"
                             placeholder="Contoh: Kelas 1, Kelas VIP, Kelas VVIP"
-                            :required="true"
                         />
                     </div>
                 </section>
