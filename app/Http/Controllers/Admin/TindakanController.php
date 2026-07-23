@@ -10,6 +10,7 @@ use App\DTOs\Tindakan\TindakanDTO;
 use App\Services\Tindakan\TindakanService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\View\View;
+use Illuminate\Http\Request;
 
 class TindakanController extends Controller
 {
@@ -17,10 +18,19 @@ class TindakanController extends Controller
         private readonly TindakanService $tindakanService
     ) {}
 
-    public function index(): View
+    public function index(Request $request): View
     {
-        $tindakans = $this->tindakanService->getAllPaginated(10);
-        return view('admin.tindakan.index', compact('tindakans'));
+        $search = trim((string) $request->query('search', ''));
+
+        $tindakans = $this->tindakanService->getAllPaginated(
+            perPage: 10,
+            search: $search !== '' ? $search : null
+        );
+
+        return view('admin.tindakan.index', compact(
+            'tindakans',
+            'search'
+        ));
     }
 
     public function create(): View

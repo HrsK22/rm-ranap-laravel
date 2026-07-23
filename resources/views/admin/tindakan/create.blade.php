@@ -1,38 +1,75 @@
 <x-layouts.app title="Tambah Tindakan Medis">
 
     <div class="w-full">
-        <x-ui.card title="Form Tambah Tindakan" description="Masukkan kode standar ICD-9-CM dan nama tindakan medis.">
-            
-            <form action="{{ route('admin.tindakan.store') }}" method="POST" class="space-y-6">
+        <x-ui.card
+            title="Form Tambah Tindakan"
+            description="Masukkan kode standar ICD-9-CM dan nama tindakan medis."
+        >
+            <form
+                action="{{ route('admin.tindakan.store') }}"
+                method="POST"
+                class="space-y-10"
+            >
                 @csrf
-                
-                <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
-                    <x-forms.input 
-                        name="kode" 
-                        label="Kode ICD-9-CM" 
-                        placeholder="Contoh: 89.52, 87.44" 
-                        :required="true" 
-                    />
 
-                    <x-forms.input 
-                        name="nama_tindakan" 
-                        label="Nama Tindakan Medis" 
-                        placeholder="Contoh: Electrocardiogram (ECG)" 
-                        :required="true" 
-                    />
-                </div>
+                {{-- Informasi Tindakan --}}
+                <section aria-labelledby="informasi-tindakan-title">
+                    <div class="mb-6 flex items-center gap-3">
+                        <span
+                            class="h-1 w-12 shrink-0 rounded-full bg-primary"
+                            aria-hidden="true"
+                        ></span>
 
-                <div class="flex items-center justify-end space-x-3 pt-4 border-t border-gray-100">
-                    <x-ui.button as="a" href="{{ route('admin.tindakan.index') }}" variant="secondary">
+                        <h3
+                            id="informasi-tindakan-title"
+                            class="shrink-0 text-sm font-bold uppercase tracking-wider text-on-surface"
+                        >
+                            Informasi Tindakan
+                        </h3>
+
+                        <div
+                            class="h-px flex-1 bg-outline-variant/20"
+                            aria-hidden="true"
+                        ></div>
+                    </div>
+
+                    <div class="grid grid-cols-1 gap-6 md:grid-cols-2">
+                        <x-forms.input
+                            name="kode"
+                            label="Kode ICD-9-CM"
+                            placeholder="Contoh: 89.52, 87.44"
+                        />
+
+                        <x-forms.input
+                            name="nama_tindakan"
+                            label="Nama Tindakan Medis"
+                            placeholder="Contoh: Electrocardiogram (ECG)"
+                        />
+                    </div>
+                </section>
+
+                {{-- Aksi form --}}
+                <div
+                    class="flex flex-col-reverse gap-3 border-t border-outline-variant/20 pt-6 sm:flex-row sm:items-center sm:justify-end"
+                >
+                    <x-ui.button
+                        as="a"
+                        href="{{ route('admin.tindakan.index') }}"
+                        variant="secondary"
+                        class="w-full sm:w-auto"
+                    >
                         Batal
                     </x-ui.button>
-                    
-                    <x-ui.button variant="primary" type="submit">
+
+                    <x-ui.button
+                        variant="primary"
+                        type="submit"
+                        class="w-full sm:w-auto"
+                    >
                         Simpan Data
                     </x-ui.button>
                 </div>
             </form>
-
         </x-ui.card>
     </div>
 

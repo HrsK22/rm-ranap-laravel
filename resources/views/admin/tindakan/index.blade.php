@@ -1,45 +1,193 @@
 <x-layouts.app title="Master Kode ICD-9-CM">
-    
+
+    {{-- Notifikasi berhasil --}}
     @if(session('success'))
-        <div class="mb-4 bg-green-50 border border-green-200 text-green-600 px-4 py-3 rounded-lg flex items-center">
-            <svg class="w-5 h-5 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"></path></svg>
-            {{ session('success') }}
+        <div
+            class="mb-6 flex items-start gap-3 rounded-lg border border-green-200 bg-green-50 px-4 py-3 text-green-700"
+            role="alert"
+        >
+            <svg
+                class="mt-0.5 h-5 w-5 shrink-0"
+                fill="none"
+                stroke="currentColor"
+                viewBox="0 0 24 24"
+                aria-hidden="true"
+            >
+                <path
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                    stroke-width="2"
+                    d="M5 13l4 4L19 7"
+                />
+            </svg>
+
+            <p class="text-sm font-medium leading-relaxed">
+                {{ session('success') }}
+            </p>
         </div>
     @endif
 
+    {{-- Notifikasi gagal --}}
     @if($errors->any())
-        <div class="mb-4 bg-red-50 border border-red-200 text-red-600 px-4 py-3 rounded-lg flex items-center">
-            <svg class="w-5 h-5 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg>
-            {{ $errors->first() }}
+        <div
+            class="mb-6 flex items-start gap-3 rounded-lg border border-error/20 bg-error-container px-4 py-3 text-error"
+            role="alert"
+        >
+            <svg
+                class="mt-0.5 h-5 w-5 shrink-0"
+                fill="none"
+                stroke="currentColor"
+                viewBox="0 0 24 24"
+                aria-hidden="true"
+            >
+                <path
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                    stroke-width="2"
+                    d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"
+                />
+            </svg>
+
+            <p class="text-sm font-medium leading-relaxed">
+                {{ $errors->first() }}
+            </p>
         </div>
     @endif
 
-    <x-ui.card title="Katalog Tindakan Medis" description="Kelola master data tindakan medis berdasarkan standar ICD-9-CM.">
-        
-        <x-slot:headerActions>
-            <x-ui.button variant="primary" as="a" href="{{ route('admin.tindakan.create') }}">
-                <svg class="w-4 h-4 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"></path></svg>
-                Tambah Tindakan
-            </x-ui.button>
-        </x-slot:headerActions>
+    {{-- Judul halaman --}}
+    <section class="mb-6">
+        <h2 class="text-2xl font-semibold leading-tight text-on-surface sm:text-[28px]">
+            Katalog Tindakan Medis
+        </h2>
 
-        <x-ui.table :headers="['No', 'Kode ICD-9', 'Nama Tindakan Medis', ['label' => 'Aksi', 'classes' => 'text-right']]">
+        <p class="mt-1 text-sm leading-relaxed text-on-surface-variant sm:text-base">
+            Kelola master data tindakan medis berdasarkan standar ICD-9-CM.
+        </p>
+    </section>
+
+    {{-- Pencarian dan tombol tambah --}}
+    <section
+        class="mb-6 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between"
+    >
+        <form
+            method="GET"
+            action="{{ route('admin.tindakan.index') }}"
+            class="w-full sm:max-w-md"
+        >
+            <x-ui.search-bar
+                name="search"
+                :value="$search"
+                placeholder="Cari kode atau nama tindakan..."
+            />
+        </form>
+
+        <x-ui.button
+            variant="primary"
+            as="a"
+            href="{{ route('admin.tindakan.create') }}"
+            class="w-full shrink-0 sm:w-auto"
+        >
+            <svg
+                class="h-5 w-5"
+                fill="none"
+                stroke="currentColor"
+                viewBox="0 0 24 24"
+                aria-hidden="true"
+            >
+                <path
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                    stroke-width="2"
+                    d="M12 4v16m8-8H4"
+                />
+            </svg>
+
+            <span>Tambah Tindakan</span>
+        </x-ui.button>
+    </section>
+
+    {{-- Tabel tindakan --}}
+    <x-ui.card :noPadding="true">
+        <x-ui.table
+            :headers="[
+                ['label' => 'No', 'classes' => 'w-20 text-center'],
+                'Kode ICD-9',
+                'Nama Tindakan Medis',
+                ['label' => 'Aksi', 'classes' => 'text-center']
+            ]"
+        >
             @forelse($tindakans as $index => $t)
-                <tr class="border-b border-gray-100 hover:bg-gray-50 transition-colors">
-                    <td class="py-3 px-6 whitespace-nowrap">{{ $tindakans->firstItem() + $index }}</td>
-                    <td class="py-3 px-6 font-semibold text-blue-600">{{ $t->kode }}</td>
-                    <td class="py-3 px-6 text-gray-800">{{ $t->nama_tindakan }}</td>
-                    <td class="py-3 px-6 flex justify-end gap-2">
-                        <x-ui.action-button href="{{ route('admin.tindakan.edit', $t->id_tindakan) }}" color="yellow" title="Edit Data">
-                            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z"></path></svg>
-                        </x-ui.action-button>
-                        
-                        <x-ui.delete-button action="{{ route('admin.tindakan.destroy', $t->id_tindakan) }}" />
+                <tr
+                    class="transition-colors odd:bg-surface-container-lowest even:bg-surface hover:bg-primary/5"
+                >
+                    {{-- Nomor urut --}}
+                    <td class="whitespace-nowrap px-6 py-5 text-center text-sm text-on-surface-variant">
+                        {{ $tindakans->firstItem() + $index }}
+                    </td>
+
+                    {{-- Kode ICD-9 --}}
+                    <td class="whitespace-nowrap px-6 py-5 font-semibold text-primary">
+                        {{ $t->kode }}
+                    </td>
+
+                    {{-- Nama tindakan --}}
+                    <td class="px-6 py-5 text-sm text-on-surface">
+                        {{ $t->nama_tindakan }}
+                    </td>
+
+                    {{-- Aksi --}}
+                    <td class="px-6 py-5">
+                        <div class="flex items-center justify-center gap-2">
+                            <x-ui.action-button
+                                href="{{ route('admin.tindakan.edit', $t->id_tindakan) }}"
+                                color="yellow"
+                                title="Edit Data"
+                            >
+                                <svg
+                                    class="h-4 w-4"
+                                    fill="none"
+                                    stroke="currentColor"
+                                    viewBox="0 0 24 24"
+                                    aria-hidden="true"
+                                >
+                                    <path
+                                        stroke-linecap="round"
+                                        stroke-linejoin="round"
+                                        stroke-width="2"
+                                        d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z"
+                                    />
+                                </svg>
+                            </x-ui.action-button>
+
+                            <x-ui.delete-button
+                                action="{{ route('admin.tindakan.destroy', $t->id_tindakan) }}"
+                            />
+                        </div>
                     </td>
                 </tr>
             @empty
                 <tr>
-                    <td colspan="4" class="py-6 px-6 text-center text-gray-500">Belum ada data tindakan medis yang terdaftar.</td>
+                    <td
+                        colspan="4"
+                        class="px-6 py-12 text-center"
+                    >
+                        <p class="text-sm font-medium text-on-surface">
+                            @if(filled($search))
+                                Tindakan tidak ditemukan
+                            @else
+                                Belum ada data tindakan
+                            @endif
+                        </p>
+
+                        <p class="mt-1 text-sm text-on-surface-variant">
+                            @if(filled($search))
+                                Tidak ada tindakan yang sesuai dengan pencarian
+                                “{{ $search }}”.
+                            @else
+                                Data tindakan yang ditambahkan akan ditampilkan di sini.
+                            @endif
+                        </p>
+                    </td>
                 </tr>
             @endforelse
         </x-ui.table>
@@ -47,9 +195,9 @@
         <x-slot:footer>
             {{ $tindakans->links('components.ui.pagination') }}
         </x-slot:footer>
-
     </x-ui.card>
 
+    {{-- Modal konfirmasi hapus --}}
     <x-ui.modal-delete />
 
 </x-layouts.app>
