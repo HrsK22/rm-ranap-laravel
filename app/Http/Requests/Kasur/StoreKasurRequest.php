@@ -16,7 +16,6 @@ class StoreKasurRequest extends FormRequest
         return [
             'nomor_kasur' => ['required', 'string', 'max:255'],
             'id_ruangan' => ['required', 'exists:ruangans,id_ruangan'],
-            'status' => ['required', 'in:Tersedia,Terisi'], 
         ];
     }
 

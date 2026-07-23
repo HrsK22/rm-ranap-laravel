@@ -11,6 +11,7 @@ use App\DTOs\Kasur\KasurDTO;
 use App\Services\Kasur\KasurService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\View\View;
+use Illuminate\Http\Request;
 
 class KasurController extends Controller
 {
@@ -18,10 +19,59 @@ class KasurController extends Controller
         private readonly KasurService $kasurService
     ) {}
 
-    public function index(): View
+    public function index(Request $request): View
     {
-        $kasurs = $this->kasurService->getAllPaginated(10);
-        return view('admin.kasur.index', compact('kasurs'));
+        $search = trim((string) $request->query('search', ''));
+        $kelasId = $request->integer('kelas');
+        $ruanganId = $request->integer('ruangan');
+        $status = trim((string) $request->query('status', ''));
+
+        $kelasOptions = $this->kasurService->getKelasOptions();
+        $ruanganOptions = $this->kasurService->getRuanganOptions();
+
+        // Abaikan kelas yang tidak tersedia.
+        if (
+            $kelasId > 0
+            && !$kelasOptions->contains('id_kelas', $kelasId)
+        ) {
+            $kelasId = 0;
+        }
+
+        // Abaikan ruangan yang tidak tersedia.
+        if (
+            $ruanganId > 0
+            && !$ruanganOptions->contains('id_ruangan', $ruanganId)
+        ) {
+            $ruanganId = 0;
+        }
+
+        $statusOptions = [
+            'Tersedia',
+            'Terisi',
+        ];
+
+        if (!in_array($status, $statusOptions, true)) {
+            $status = '';
+        }
+
+        $kasurs = $this->kasurService->getAllPaginated(
+            perPage: 10,
+            search: $search !== '' ? $search : null,
+            kelasId: $kelasId > 0 ? $kelasId : null,
+            ruanganId: $ruanganId > 0 ? $ruanganId : null,
+            status: $status !== '' ? $status : null
+        );
+
+        return view('admin.kasur.index', compact(
+            'kasurs',
+            'search',
+            'kelasId',
+            'ruanganId',
+            'status',
+            'kelasOptions',
+            'ruanganOptions',
+            'statusOptions'
+        ));
     }
 
     public function create(): View
