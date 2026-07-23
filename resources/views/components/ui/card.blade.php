@@ -1,39 +1,52 @@
-@props(['title' => '', 'description' => '', 'noPadding' => false])
+@props([
+    'title' => '',
+    'description' => '',
+    'noPadding' => false
+])
 
-<div class="bg-white rounded-lg shadow-sm border border-gray-100 mb-8 overflow-hidden">
-    
-    <!-- Area Header Card -->
+<div
+    {{ $attributes->merge([
+        'class' => 'mb-8 overflow-hidden rounded-xl border border-outline-variant/20 bg-surface-container-lowest shadow-clinical-card'
+    ]) }}
+>
+    {{-- Header card --}}
     @if($title || isset($headerActions))
-        <div class="px-6 py-4 border-b border-gray-100 flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
-            
-            <!-- Judul dan Deskripsi -->
+        <div
+            class="flex flex-col gap-4 border-b border-outline-variant/20 px-4 py-5 sm:px-6 md:flex-row md:items-center md:justify-between"
+        >
+            {{-- Judul dan deskripsi --}}
             @if($title)
-                <div>
-                    <h2 class="text-lg font-semibold text-gray-800">{{ $title }}</h2>
+                <div class="min-w-0">
+                    <h2 class="text-lg font-semibold leading-snug text-on-surface sm:text-xl">
+                        {{ $title }}
+                    </h2>
+
                     @if($description)
-                        <p class="text-sm text-gray-500 mt-1">{{ $description }}</p>
+                        <p class="mt-1 text-sm leading-relaxed text-on-surface-variant">
+                            {{ $description }}
+                        </p>
                     @endif
                 </div>
             @endif
-            
-            <!-- Area Aksi (Tombol, Form Search, dll) -->
+
+            {{-- Aksi pada header --}}
             @if(isset($headerActions))
-                <div class="flex flex-col sm:flex-row items-center space-y-3 sm:space-y-0 sm:space-x-3 w-full md:w-auto">
+                <div
+                    class="flex w-full flex-col gap-3 sm:flex-row sm:items-center md:w-auto md:shrink-0"
+                >
                     {{ $headerActions }}
                 </div>
             @endif
-
         </div>
     @endif
 
-    <!-- Area Konten Utama -->
-    <div class="{{ $noPadding ? '' : 'p-6' }}">
+    {{-- Konten utama --}}
+    <div class="{{ $noPadding ? '' : 'p-4 sm:p-6' }}">
         {{ $slot }}
     </div>
 
-    <!-- Area Footer (Opsional, jika ada) -->
+    {{-- Footer --}}
     @if(isset($footer))
         {{ $footer }}
     @endif
-
 </div>
