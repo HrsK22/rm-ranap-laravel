@@ -3,6 +3,8 @@
 namespace App\Services\Ruangan;
 
 use App\Models\Ruangan;
+use App\Models\Kelas;
+use Illuminate\Database\Eloquent\Collection;
 use App\DTOs\Ruangan\RuanganDTO;
 use Illuminate\Pagination\LengthAwarePaginator;
 
@@ -11,10 +13,32 @@ class RuanganService
     /**
      * Mengambil semua data ruangan dengan relasi kelas, ber-pagination.
      */
-    public function getAllPaginated(int $perPage = 10): LengthAwarePaginator
+    public function getAllPaginated(
+        int $perPage = 10,
+        ?string $search = null,
+        ?int $kelasId = null
+    ): LengthAwarePaginator {
+        return Ruangan::query()
+            ->with('kelas')
+            ->when($search, function ($query, $search) {
+                $query->where('nama_ruangan', 'like', "%{$search}%");
+            })
+            ->when($kelasId, function ($query, $kelasId) {
+                $query->where('id_kelas', $kelasId);
+            })
+            ->latest('id_ruangan')
+            ->paginate($perPage)
+            ->withQueryString();
+    }
+
+    public function getKelasOptions(): Collection
     {
-        // Eager loading relasi 'kelas' agar tidak terjadi N+1 Query Problem
-        return Ruangan::with('kelas')->latest('id_ruangan')->paginate($perPage);
+        return Kelas::query()
+            ->orderBy('nama_kelas')
+            ->get([
+                'id_kelas',
+                'nama_kelas',
+            ]);
     }
 
     public function create(RuanganDTO $dto): Ruangan

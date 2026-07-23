@@ -11,6 +11,7 @@ use App\DTOs\Ruangan\RuanganDTO;
 use App\Services\Ruangan\RuanganService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\View\View;
+use Illuminate\Http\Request;
 
 class RuanganController extends Controller
 {
@@ -18,10 +19,33 @@ class RuanganController extends Controller
         private readonly RuanganService $ruanganService
     ) {}
 
-    public function index(): View
+    public function index(Request $request): View
     {
-        $ruangans = $this->ruanganService->getAllPaginated(10);
-        return view('admin.ruangan.index', compact('ruangans'));
+        $search = trim((string) $request->query('search', ''));
+        $kelasId = $request->integer('kelas');
+
+        $kelasOptions = $this->ruanganService->getKelasOptions();
+
+        // Abaikan nilai filter yang tidak terdapat pada data kelas.
+        if (
+            $kelasId > 0
+            && !$kelasOptions->contains('id_kelas', $kelasId)
+        ) {
+            $kelasId = 0;
+        }
+
+        $ruangans = $this->ruanganService->getAllPaginated(
+            perPage: 10,
+            search: $search !== '' ? $search : null,
+            kelasId: $kelasId > 0 ? $kelasId : null
+        );
+
+        return view('admin.ruangan.index', compact(
+            'ruangans',
+            'search',
+            'kelasId',
+            'kelasOptions'
+        ));
     }
 
     public function create(): View
