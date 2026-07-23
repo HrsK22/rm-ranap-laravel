@@ -2,45 +2,60 @@
 <html lang="id">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <meta name="csrf-token" content="{{ csrf_token() }}">
+
+    <meta
+        name="viewport"
+        content="width=device-width, initial-scale=1.0"
+    >
+
+    <meta
+        name="csrf-token"
+        content="{{ csrf_token() }}"
+    >
+
     <title>{{ $title ?? 'Dashboard' }} - RS X</title>
-    
-    <!-- Memuat Tailwind CSS & JS via Vite bawaan Laravel -->
-    @vite(['resources/css/app.css', 'resources/js/app.js'])
-    
-    <!-- Memuat Chart.js -->
+
+    {{-- Tailwind CSS dan JavaScript melalui Vite --}}
+    @vite([
+        'resources/css/app.css',
+        'resources/js/app.js'
+    ])
+
+    {{-- Chart.js --}}
     <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
 
     <style>
-        body.sidebar-open { overflow: hidden; }
+        body.sidebar-open {
+            overflow: hidden;
+        }
     </style>
 </head>
-<body class="bg-gray-100 text-gray-800 font-sans antialiased">
 
+<body class="bg-surface font-sans text-on-surface antialiased">
     <div class="flex h-screen overflow-hidden">
-        
-        <!-- Memanggil Komponen Sidebar -->
+
+        {{-- Sidebar --}}
         <x-partials.sidebar />
 
-        <!-- Area Konten Utama -->
-        <div class="flex-1 flex flex-col w-full h-full">
-            
-            <!-- Memanggil Komponen Header dengan mengirim prop title -->
+        {{-- Area utama --}}
+        <div class="flex h-full min-w-0 flex-1 flex-col">
+
+            {{-- Header --}}
             <x-partials.header :title="$title ?? 'Dashboard'" />
 
-            <!-- Main Content Area -->
-            <main class="flex-1 overflow-x-hidden overflow-y-auto bg-gray-50 p-6">
-                <!-- Disinilah konten dari halaman spesifik akan dirender -->
+            {{-- Konten halaman --}}
+            <main
+                class="flex-1 overflow-x-hidden overflow-y-auto bg-surface px-4 py-6 sm:px-6 lg:px-8 lg:py-8"
+            >
                 {{ $slot }}
             </main>
 
-            <!-- Memanggil Komponen Footer -->
+            {{-- Footer --}}
             <x-partials.footer />
         </div>
     </div>
 
-    <!-- Script Master untuk Sidebar -->
+    {{-- JavaScript utama untuk sidebar --}}
     <script>
         const sidebar = document.getElementById('sidebar');
         const toggleSidebarBtn = document.getElementById('toggleSidebarBtn');
@@ -70,8 +85,7 @@
         sidebarOverlay?.addEventListener('click', closeSidebarMobile);
     </script>
 
-    <!-- Stack khusus untuk script tambahan per halaman (seperti Chart.js) -->
+    {{-- Script tambahan dari halaman tertentu --}}
     @stack('scripts')
-
 </body>
 </html>
