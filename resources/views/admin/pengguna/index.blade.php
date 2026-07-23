@@ -263,40 +263,21 @@
                 </legend>
 
                 <div class="space-y-2">
-                    {{-- Semua role --}}
-                    <label
-                        class="flex cursor-pointer items-center gap-3 rounded-lg border border-outline-variant/30 px-4 py-3 transition-colors hover:bg-surface-container-low"
-                    >
-                        <input
-                            type="radio"
-                            name="role"
-                            value=""
-                            @checked(blank($role))
-                            class="h-4 w-4 border-outline-variant text-primary focus:ring-primary/30"
-                        >
+                    <x-forms.radio-option
+                        id="role-semua"
+                        name="role"
+                        value=""
+                        label="Semua Hak Akses"
+                        :checked="blank($role)"
+                    />
 
-                        <span class="text-sm text-on-surface">
-                            Semua Hak Akses
-                        </span>
-                    </label>
-
-                    {{-- Daftar role --}}
                     @foreach($roles as $roleOption)
-                        <label
-                            class="flex cursor-pointer items-center gap-3 rounded-lg border border-outline-variant/30 px-4 py-3 transition-colors hover:bg-surface-container-low"
-                        >
-                            <input
-                                type="radio"
-                                name="role"
-                                value="{{ $roleOption }}"
-                                @checked($role === $roleOption)
-                                class="h-4 w-4 border-outline-variant text-primary focus:ring-primary/30"
-                            >
-
-                            <span class="text-sm text-on-surface">
-                                {{ $roleOption }}
-                            </span>
-                        </label>
+                        <x-forms.radio-option
+                            name="role"
+                            :value="$roleOption"
+                            :label="$roleOption"
+                            :checked="$role === $roleOption"
+                        />
                     @endforeach
                 </div>
             </fieldset>
