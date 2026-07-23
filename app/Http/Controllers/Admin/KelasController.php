@@ -10,6 +10,7 @@ use App\DTOs\Kelas\KelasDTO;
 use App\Services\Kelas\KelasService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\View\View;
+use Illuminate\Http\Request;
 
 class KelasController extends Controller
 {
@@ -17,10 +18,19 @@ class KelasController extends Controller
         private readonly KelasService $kelasService
     ) {}
 
-    public function index(): View
+    public function index(Request $request): View
     {
-        $kelass = $this->kelasService->getAllPaginated(10);
-        return view('admin.kelas.index', compact('kelass'));
+        $search = trim((string) $request->query('search', ''));
+
+        $kelass = $this->kelasService->getAllPaginated(
+            perPage: 10,
+            search: $search !== '' ? $search : null
+        );
+
+        return view('admin.kelas.index', compact(
+            'kelass',
+            'search'
+        ));
     }
 
     public function create(): View

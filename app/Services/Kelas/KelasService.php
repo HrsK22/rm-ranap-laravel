@@ -11,9 +11,17 @@ class KelasService
     /**
      * Mengambil semua data kelas dengan pagination.
      */
-    public function getAllPaginated(int $perPage = 10): LengthAwarePaginator
-    {
-        return Kelas::latest('id_kelas')->paginate($perPage);
+    public function getAllPaginated(
+        int $perPage = 10,
+        ?string $search = null
+    ): LengthAwarePaginator {
+        return Kelas::query()
+            ->when($search, function ($query, $search) {
+                $query->where('nama_kelas', 'like', "%{$search}%");
+            })
+            ->latest('id_kelas')
+            ->paginate($perPage)
+            ->withQueryString();
     }
 
     /**
