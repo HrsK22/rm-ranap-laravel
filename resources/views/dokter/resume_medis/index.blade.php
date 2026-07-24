@@ -1,36 +1,68 @@
 <x-layouts.app title="Kelola Resume Medis">
-    
+
+    {{-- Notifikasi --}}
     @if(session('success'))
-        <div class="mb-4 p-4 bg-green-100 text-green-700 rounded-lg shadow-sm border border-green-200">
+        <div
+            role="alert"
+            class="mb-6 rounded-lg border border-primary/20 bg-primary/10 px-4 py-3 text-sm font-medium text-primary"
+        >
             {{ session('success') }}
         </div>
     @endif
-    
+
     @if(session('error'))
-        <div class="mb-4 p-4 bg-red-100 text-red-700 rounded-lg shadow-sm border border-red-200">
+        <div
+            role="alert"
+            class="mb-6 rounded-lg border border-error/20 bg-error-container/30 px-4 py-3 text-sm font-medium text-error"
+        >
             {{ session('error') }}
         </div>
     @endif
 
-    <x-ui.card
-        title="Kelola Resume Medis Pasien"
-        description="Buat Resume Medis akhir atau lakukan koreksi Resume Medis sebelum dokumen dikunci final."
-        noPadding
-    >
-        <x-slot:headerActions>
-            <form method="GET" action="{{ route('dokter.resume-medis.index') }}" class="w-full sm:w-auto m-0 p-0">
-                <x-ui.search-bar 
-                    name="search"
-                    value="{{ request('search') }}"
-                    placeholder="Cari No Reg / RM / Nama..." 
-                />
-            </form>
-        </x-slot:headerActions>
+    {{-- Judul halaman --}}
+    <div class="mb-6">
+        <h1 class="text-2xl font-bold tracking-tight text-on-surface">
+            Kelola Resume Medis
+        </h1>
 
-        <x-ui.table :headers="['No. Registrasi', 'Pasien', 'Ruangan / Bed', 'Tgl Masuk', ['label' => 'Aksi', 'classes' => 'text-right w-48']]">
-            @forelse($pendaftarans as $item)
+        <p class="mt-1 text-sm text-on-surface-variant">
+            Buat Resume Medis akhir atau lakukan koreksi sebelum dokumen
+            rekam medis dikunci secara final.
+        </p>
+    </div>
+
+    {{-- Pencarian --}}
+    <div class="mb-6 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+        <form
+            method="GET"
+            action="{{ route('dokter.resume-medis.index') }}"
+            class="w-full sm:max-w-md"
+        >
+            <x-ui.search-bar
+                name="search"
+                value="{{ $search }}"
+                placeholder="Cari No. Registrasi, No. RM, atau nama pasien..."
+            />
+        </form>
+    </div>
+
+    {{-- Daftar pasien --}}
+    <x-ui.card :noPadding="true">
+        <x-ui.table
+            :headers="[
+                ['label' => 'No.', 'classes' => 'w-16 text-center'],
+                'Registrasi dan Status',
+                'Pasien dan Resume',
+                'Ruangan / Bed',
+                'Periode Perawatan',
+                ['label' => 'Aksi', 'classes' => 'w-48 text-center'],
+            ]"
+        >
+            @forelse($pendaftarans as $index => $item)
                 @php
-                    $statusBlockchain = $item->rekamMedisBlockchain?->status_blockchain;
+                    $statusBlockchain = $item
+                        ->rekamMedisBlockchain
+                        ?->status_blockchain;
 
                     $resumeAktif = $item->resumeMedis;
                     $sudahAdaResume = $resumeAktif !== null;
@@ -49,19 +81,23 @@
 
                     $jumlahCpptAktif = $cpptsAktif->count();
 
-                    $cpptBelumSiapBlockchain = $cpptsAktif->filter(function ($cppt) {
-                        return empty($cppt->cid_ipfs)
-                            || empty($cppt->tx_hash)
-                            || $cppt->blockchain_cppt_index === null;
-                    })->count();
+                    $cpptBelumSiapBlockchain = $cpptsAktif
+                        ->filter(function ($cppt) {
+                            return empty($cppt->cid_ipfs)
+                                || empty($cppt->tx_hash)
+                                || $cppt->blockchain_cppt_index === null;
+                        })
+                        ->count();
 
-                    $cpptBelumDiverifikasi = $cpptsAktif->filter(function ($cppt) {
-                        return !$cppt->is_verified_dpjp
-                            || empty($cppt->verified_by)
-                            || empty($cppt->verified_at)
-                            || empty($cppt->wallet_address_dpjp)
-                            || empty($cppt->tx_hash_verif_dpjp);
-                    })->count();
+                    $cpptBelumDiverifikasi = $cpptsAktif
+                        ->filter(function ($cppt) {
+                            return !$cppt->is_verified_dpjp
+                                || empty($cppt->verified_by)
+                                || empty($cppt->verified_at)
+                                || empty($cppt->wallet_address_dpjp)
+                                || empty($cppt->tx_hash_verif_dpjp);
+                        })
+                        ->count();
 
                     /*
                     |--------------------------------------------------------------------------
@@ -74,10 +110,11 @@
                     | - semua CPPT aktif sudah sinkron blockchain
                     | - semua CPPT aktif sudah diverifikasi DPJP
                     */
-                    $dokumenTerkunciUntukBuatResume = in_array($statusBlockchain, [
-                        'pending_krm',
-                        'finalized',
-                    ], true);
+                    $dokumenTerkunciUntukBuatResume = in_array(
+                        $statusBlockchain,
+                        ['pending_krm', 'finalized'],
+                        true
+                    );
 
                     $bolehBuatResume =
                         !$sudahAdaResume
@@ -86,18 +123,30 @@
                         && $cpptBelumSiapBlockchain === 0
                         && $cpptBelumDiverifikasi === 0;
 
-                    $alasanTidakBisaBuat = 'Resume Medis belum dapat dibuat karena syarat pembuatan Resume belum terpenuhi.';
+                    $alasanTidakBisaBuat =
+                        'Resume Medis belum dapat dibuat karena syarat pembuatan Resume belum terpenuhi.';
 
                     if ($sudahAdaResume) {
-                        $alasanTidakBisaBuat = 'Resume Medis untuk pasien ini sudah dibuat. Gunakan menu Koreksi Resume apabila masih diperlukan perbaikan.';
+                        $alasanTidakBisaBuat =
+                            'Resume Medis untuk pasien ini sudah dibuat. Gunakan menu Koreksi Resume apabila masih diperlukan perbaikan.';
                     } elseif ($dokumenTerkunciUntukBuatResume) {
-                        $alasanTidakBisaBuat = 'Resume Medis tidak dapat dibuat karena dokumen rekam medis sudah berada pada status ' . strtoupper($statusBlockchain) . '.';
+                        $alasanTidakBisaBuat =
+                            'Resume Medis tidak dapat dibuat karena dokumen rekam medis sudah berada pada status '
+                            . strtoupper($statusBlockchain)
+                            . '.';
                     } elseif ($jumlahCpptAktif === 0) {
-                        $alasanTidakBisaBuat = 'Resume Medis belum dapat dibuat karena belum ada CPPT aktif pada pasien ini.';
+                        $alasanTidakBisaBuat =
+                            'Resume Medis belum dapat dibuat karena belum ada CPPT aktif pada pasien ini.';
                     } elseif ($cpptBelumSiapBlockchain > 0) {
-                        $alasanTidakBisaBuat = 'Resume Medis belum dapat dibuat karena masih terdapat ' . $cpptBelumSiapBlockchain . ' CPPT aktif yang belum tercatat lengkap pada IPFS/blockchain.';
+                        $alasanTidakBisaBuat =
+                            'Resume Medis belum dapat dibuat karena masih terdapat '
+                            . $cpptBelumSiapBlockchain
+                            . ' CPPT aktif yang belum tercatat lengkap pada IPFS/blockchain.';
                     } elseif ($cpptBelumDiverifikasi > 0) {
-                        $alasanTidakBisaBuat = 'Resume Medis belum dapat dibuat karena masih terdapat ' . $cpptBelumDiverifikasi . ' CPPT aktif yang belum diverifikasi oleh DPJP.';
+                        $alasanTidakBisaBuat =
+                            'Resume Medis belum dapat dibuat karena masih terdapat '
+                            . $cpptBelumDiverifikasi
+                            . ' CPPT aktif yang belum diverifikasi oleh DPJP.';
                     }
 
                     /*
@@ -108,7 +157,8 @@
                     | Jika status pending_krm, backend akan mereset validasi Karu menjadi active
                     | setelah koreksi disimpan.
                     */
-                    $resumeTerkunciUntukKoreksi = $statusBlockchain === 'finalized';
+                    $resumeTerkunciUntukKoreksi =
+                        $statusBlockchain === 'finalized';
 
                     $bolehKoreksiResume =
                         $sudahAdaResume
@@ -116,137 +166,212 @@
                         && !empty($resumeAktif->cid_ipfs)
                         && !empty($resumeAktif->tx_hash);
 
-                    $alasanTidakBisaKoreksi = 'Resume Medis belum dapat dikoreksi karena syarat koreksi belum terpenuhi.';
+                    $alasanTidakBisaKoreksi =
+                        'Resume Medis belum dapat dikoreksi karena syarat koreksi belum terpenuhi.';
 
                     if (!$sudahAdaResume) {
-                        $alasanTidakBisaKoreksi = 'Resume Medis belum tersedia. Buat Resume Medis terlebih dahulu sebelum melakukan koreksi.';
+                        $alasanTidakBisaKoreksi =
+                            'Resume Medis belum tersedia. Buat Resume Medis terlebih dahulu sebelum melakukan koreksi.';
                     } elseif ($resumeTerkunciUntukKoreksi) {
-                        $alasanTidakBisaKoreksi = 'Resume Medis tidak dapat dikoreksi karena dokumen sudah berada pada status ' . strtoupper($statusBlockchain) . '.';
-                    } elseif (empty($resumeAktif->cid_ipfs) || empty($resumeAktif->tx_hash)) {
-                        $alasanTidakBisaKoreksi = 'Resume Medis belum dapat dikoreksi karena data CID IPFS atau transaction hash belum lengkap.';
+                        $alasanTidakBisaKoreksi =
+                            'Resume Medis tidak dapat dikoreksi karena dokumen sudah berada pada status '
+                            . strtoupper($statusBlockchain)
+                            . '.';
+                    } elseif (
+                        empty($resumeAktif->cid_ipfs)
+                        || empty($resumeAktif->tx_hash)
+                    ) {
+                        $alasanTidakBisaKoreksi =
+                            'Resume Medis belum dapat dikoreksi karena data CID IPFS atau transaction hash belum lengkap.';
                     }
 
-                    $jumlahRiwayatResume = $item->relationLoaded('resumeMedisRiwayat')
-                        ? $item->resumeMedisRiwayat->count()
-                        : 0;
+                    $jumlahRiwayatResume = $item
+                        ->relationLoaded('resumeMedisRiwayat')
+                            ? $item->resumeMedisRiwayat->count()
+                            : 0;
                 @endphp
 
-                <tr class="border-b border-gray-100 hover:bg-gray-50 transition-colors">
-                    <td class="py-3 px-6 font-medium text-gray-900">
-                        {{ $item->no_registrasi }}
+                <tr
+                    class="align-top transition-colors odd:bg-surface-container-lowest even:bg-surface hover:bg-primary/5"
+                >
+                    {{-- Nomor urut --}}
+                    <td class="whitespace-nowrap px-6 py-5 text-center text-sm text-on-surface-variant">
+                        {{ $pendaftarans->firstItem() + $index }}
+                    </td>
 
-                        <div class="mt-2 space-y-1">
-                            <p class="text-xs text-gray-500">
-                                Perawatan:
-                                <span class="font-semibold">
+                    {{-- Nomor registrasi dan status --}}
+                    <td class="whitespace-normal px-6 py-5">
+                        <p class="font-semibold text-on-surface">
+                            {{ $item->no_registrasi }}
+                        </p>
+
+                        <div class="mt-3 flex flex-wrap gap-2">
+                            @if($item->status_perawatan === 'Dirawat')
+                                <span class="inline-flex rounded-full bg-primary/10 px-2.5 py-1 text-xs font-semibold text-primary">
+                                    Dirawat
+                                </span>
+                            @else
+                                <span class="inline-flex rounded-full bg-surface-container-high px-2.5 py-1 text-xs font-semibold text-on-surface-variant">
                                     {{ $item->status_perawatan }}
                                 </span>
+                            @endif
+
+                            @if($statusBlockchain === 'active')
+                                <span class="inline-flex rounded-full bg-primary/10 px-2.5 py-1 text-xs font-semibold uppercase text-primary">
+                                    Active
+                                </span>
+                            @elseif($statusBlockchain === 'pending_krm')
+                                <span class="inline-flex rounded-full bg-amber-50 px-2.5 py-1 text-xs font-semibold uppercase text-amber-700">
+                                    Pending KRM
+                                </span>
+                            @elseif($statusBlockchain === 'finalized')
+                                <span class="inline-flex rounded-full bg-error-container/30 px-2.5 py-1 text-xs font-semibold uppercase text-error">
+                                    Finalized
+                                </span>
+                            @else
+                                <span class="inline-flex rounded-full bg-surface-container-high px-2.5 py-1 text-xs font-semibold text-on-surface-variant">
+                                    Blockchain belum tersedia
+                                </span>
+                            @endif
+                        </div>
+                    </td>
+
+                    {{-- Pasien dan status Resume --}}
+                    <td class="whitespace-normal px-6 py-5">
+                        <div class="min-w-0">
+                            <p class="font-medium text-on-surface">
+                                {{ $item->pasien->nama_lengkap ?? '-' }}
                             </p>
 
-                            @if($statusBlockchain)
-                                <p class="text-xs text-gray-500">
-                                    Blockchain:
-                                    <span class="font-semibold uppercase">
-                                        {{ $statusBlockchain }}
+                            <p class="mt-1 text-xs text-on-surface-variant">
+                                RM: {{ $item->pasien->no_rm ?? '-' }}
+                            </p>
+
+                            <div class="mt-3 flex flex-wrap gap-2">
+                                @if($sudahAdaResume)
+                                    <span class="inline-flex rounded-full bg-primary/10 px-2.5 py-1 text-xs font-semibold text-primary">
+                                        Resume tersedia
                                     </span>
-                                </p>
-                            @else
-                                <p class="text-xs text-gray-400">
-                                    Blockchain: belum ada status
-                                </p>
-                            @endif
-                        </div>
-                    </td>
 
-                    <td class="py-3 px-6">
-                        <p class="font-medium text-gray-800">
-                            {{ $item->pasien->nama_lengkap ?? '-' }}
-                        </p>
-
-                        <p class="text-xs text-gray-500">
-                            RM: {{ $item->pasien->no_rm ?? '-' }}
-                        </p>
-
-                        <div class="mt-2">
-                            @if($sudahAdaResume)
-                                <span class="inline-flex items-center px-2 py-1 rounded-full text-xs font-semibold bg-green-50 text-green-700 border border-green-200">
-                                    Resume tersedia
-                                </span>
-
-                                @if($resumeAktif->is_koreksi)
-                                    <span class="inline-flex items-center px-2 py-1 rounded-full text-xs font-semibold bg-blue-50 text-blue-700 border border-blue-200 ml-1">
-                                        Resume koreksi
-                                    </span>
+                                    @if($resumeAktif->is_koreksi)
+                                        <span class="inline-flex rounded-full bg-primary/10 px-2.5 py-1 text-xs font-semibold text-primary">
+                                            Resume koreksi
+                                        </span>
+                                    @else
+                                        <span class="inline-flex rounded-full bg-surface-container-high px-2.5 py-1 text-xs font-semibold text-on-surface-variant">
+                                            Resume awal
+                                        </span>
+                                    @endif
                                 @else
-                                    <span class="inline-flex items-center px-2 py-1 rounded-full text-xs font-semibold bg-gray-50 text-gray-700 border border-gray-200 ml-1">
-                                        Resume awal
+                                    <span class="inline-flex rounded-full bg-amber-50 px-2.5 py-1 text-xs font-semibold text-amber-700">
+                                        Belum ada Resume
                                     </span>
                                 @endif
-                            @else
-                                <span class="inline-flex items-center px-2 py-1 rounded-full text-xs font-semibold bg-yellow-50 text-yellow-700 border border-yellow-200">
-                                    Belum ada Resume
-                                </span>
-                            @endif
+                            </div>
                         </div>
                     </td>
 
-                    <td class="py-3 px-6">
-                        <p class="font-medium text-gray-800">
+                    {{-- Ruangan dan bed --}}
+                    <td class="whitespace-normal px-6 py-5">
+                        <p class="font-medium text-on-surface">
                             {{ $item->kasur?->ruangan?->nama_ruangan ?? '-' }}
                         </p>
-                        <p class="text-xs text-gray-500">
+
+                        <p class="mt-1 text-xs text-on-surface-variant">
                             Bed: {{ $item->kasur?->nomor_kasur ?? '-' }}
                         </p>
                     </td>
 
-                    <td class="py-3 px-6">
-                        <p>
-                            {{ $item->tanggal_masuk?->format('d M Y, H:i') ?? '-' }}
-                        </p>
+                    {{-- Periode perawatan --}}
+                    <td class="whitespace-normal px-6 py-5">
+                        <div>
+                            <p class="text-xs font-semibold uppercase tracking-wide text-on-surface-variant">
+                                Masuk
+                            </p>
+
+                            <p class="mt-1 whitespace-nowrap text-sm font-medium text-on-surface">
+                                {{ $item->tanggal_masuk?->format('d M Y, H:i') ?? '-' }}
+                            </p>
+                        </div>
 
                         @if($item->tanggal_keluar)
-                            <p class="text-xs text-gray-500 mt-1">
-                                Keluar: {{ $item->tanggal_keluar->format('d M Y, H:i') }}
-                            </p>
+                            <div class="mt-3">
+                                <p class="text-xs font-semibold uppercase tracking-wide text-on-surface-variant">
+                                    Keluar
+                                </p>
+
+                                <p class="mt-1 whitespace-nowrap text-sm text-on-surface">
+                                    {{ $item->tanggal_keluar->format('d M Y, H:i') }}
+                                </p>
+                            </div>
                         @endif
 
                         @if($sudahAdaResume)
-                            <p class="text-xs text-gray-500 mt-1">
-                                Riwayat Resume: {{ $jumlahRiwayatResume }}
+                            <p class="mt-3 text-xs text-on-surface-variant">
+                                Riwayat Resume:
+                                <span class="font-semibold text-on-surface">
+                                    {{ $jumlahRiwayatResume }}
+                                </span>
                             </p>
                         @endif
                     </td>
 
-                    <td class="py-3 px-6">
-                        <div class="flex justify-end">
+                    {{-- Aksi --}}
+                    <td class="px-6 py-5">
+                        <div class="flex justify-center">
                             @if(!$sudahAdaResume)
                                 @if($bolehBuatResume)
                                     <x-ui.button
                                         variant="primary"
                                         as="a"
-                                        href="{{ route('dokter.resume-medis.create', $item->id_pendaftaran) }}"
-                                        class="py-1 px-3 text-xs w-full"
+                                        href="{{ route(
+                                            'dokter.resume-medis.create',
+                                            $item->id_pendaftaran
+                                        ) }}"
+                                        class="w-full px-3 py-2 text-xs"
                                     >
-                                        <svg class="w-3.5 h-3.5 mr-1" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-                                                  d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"></path>
+                                        <svg
+                                            class="mr-1.5 h-3.5 w-3.5"
+                                            fill="none"
+                                            stroke="currentColor"
+                                            viewBox="0 0 24 24"
+                                            aria-hidden="true"
+                                        >
+                                            <path
+                                                stroke-linecap="round"
+                                                stroke-linejoin="round"
+                                                stroke-width="2"
+                                                d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"
+                                            />
                                         </svg>
+
                                         Buat Resume
                                     </x-ui.button>
                                 @else
                                     <x-ui.button
                                         type="button"
                                         variant="primary"
-                                        class="btn-open-resume-info py-1 px-3 text-xs w-full"
+                                        class="btn-open-resume-info w-full px-3 py-2 text-xs"
                                         data-title="Resume Medis Belum Dapat Dibuat"
                                         data-message="{{ $alasanTidakBisaBuat }}"
                                         data-pasien="{{ $item->pasien->nama_lengkap ?? '-' }}"
                                         data-no-registrasi="{{ $item->no_registrasi }}"
                                     >
-                                        <svg class="w-3.5 h-3.5 mr-1" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-                                                  d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"></path>
+                                        <svg
+                                            class="mr-1.5 h-3.5 w-3.5"
+                                            fill="none"
+                                            stroke="currentColor"
+                                            viewBox="0 0 24 24"
+                                            aria-hidden="true"
+                                        >
+                                            <path
+                                                stroke-linecap="round"
+                                                stroke-linejoin="round"
+                                                stroke-width="2"
+                                                d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"
+                                            />
                                         </svg>
+
                                         Buat Resume
                                     </x-ui.button>
                                 @endif
@@ -255,29 +380,54 @@
                                     <x-ui.button
                                         variant="primary"
                                         as="a"
-                                        href="{{ route('dokter.resume-medis.koreksi', $resumeAktif->id_resume) }}"
-                                        class="py-1 px-3 text-xs w-full"
+                                        href="{{ route(
+                                            'dokter.resume-medis.koreksi',
+                                            $resumeAktif->id_resume
+                                        ) }}"
+                                        class="w-full px-3 py-2 text-xs"
                                     >
-                                        <svg class="w-3.5 h-3.5 mr-1" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-                                                  d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"></path>
+                                        <svg
+                                            class="mr-1.5 h-3.5 w-3.5"
+                                            fill="none"
+                                            stroke="currentColor"
+                                            viewBox="0 0 24 24"
+                                            aria-hidden="true"
+                                        >
+                                            <path
+                                                stroke-linecap="round"
+                                                stroke-linejoin="round"
+                                                stroke-width="2"
+                                                d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"
+                                            />
                                         </svg>
+
                                         Koreksi Resume
                                     </x-ui.button>
                                 @else
                                     <x-ui.button
                                         type="button"
                                         variant="primary"
-                                        class="btn-open-resume-info py-1 px-3 text-xs w-full"
+                                        class="btn-open-resume-info w-full px-3 py-2 text-xs"
                                         data-title="Resume Medis Tidak Dapat Dikoreksi"
                                         data-message="{{ $alasanTidakBisaKoreksi }}"
                                         data-pasien="{{ $item->pasien->nama_lengkap ?? '-' }}"
                                         data-no-registrasi="{{ $item->no_registrasi }}"
                                     >
-                                        <svg class="w-3.5 h-3.5 mr-1" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-                                                  d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"></path>
+                                        <svg
+                                            class="mr-1.5 h-3.5 w-3.5"
+                                            fill="none"
+                                            stroke="currentColor"
+                                            viewBox="0 0 24 24"
+                                            aria-hidden="true"
+                                        >
+                                            <path
+                                                stroke-linecap="round"
+                                                stroke-linejoin="round"
+                                                stroke-width="2"
+                                                d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"
+                                            />
                                         </svg>
+
                                         Koreksi Resume
                                     </x-ui.button>
                                 @endif
@@ -287,58 +437,143 @@
                 </tr>
             @empty
                 <tr>
-                    <td colspan="5" class="py-8 px-6 text-center text-gray-500">
-                        Belum ada data pasien yang dapat dikelola Resume Medisnya.
+                    <td colspan="6" class="px-6 py-12 text-center">
+                        @if(filled($search))
+                            <p class="text-sm font-medium text-on-surface">
+                                Pasien tidak ditemukan
+                            </p>
+
+                            <p class="mt-1 text-sm text-on-surface-variant">
+                                Tidak ada pasien yang sesuai dengan pencarian
+                                “{{ $search }}”.
+                            </p>
+                        @else
+                            <p class="text-sm font-medium text-on-surface">
+                                Belum ada Resume Medis yang dapat dikelola
+                            </p>
+
+                            <p class="mt-1 text-sm text-on-surface-variant">
+                                Pasien yang memenuhi proses pembuatan atau
+                                koreksi Resume Medis akan ditampilkan di sini.
+                            </p>
+                        @endif
                     </td>
                 </tr>
             @endforelse
         </x-ui.table>
 
-        <x-slot name="footer">
-            <div class="px-6 py-4 bg-gray-50 border-t border-gray-100">
+        {{-- Pagination --}}
+        @if($pendaftarans->hasPages())
+            <div class="border-t border-outline-variant/20 bg-surface-container-low px-6 py-4">
                 {{ $pendaftarans->links('components.ui.pagination') }}
             </div>
-        </x-slot>
+        @endif
     </x-ui.card>
 
-    <x-ui.modal id="modalResumeInfo" title="Informasi Resume Medis">
-        <div class="space-y-4">
-            <div class="bg-gray-50 border border-gray-200 rounded-lg p-3 text-sm">
-                <p class="text-gray-500">Pasien</p>
-                <p class="font-semibold text-gray-800" id="resumeInfoPatient">-</p>
+    {{-- Modal informasi Resume Medis --}}
+    <x-ui.modal
+        id="modalResumeInfo"
+        title="Informasi Resume Medis"
+    >
+        <div class="space-y-5">
+            <div class="rounded-xl border border-outline-variant/20 bg-surface-container-low p-4">
+                <div class="flex items-start gap-3">
+                    <div
+                        class="flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-primary/20 bg-primary/10 text-primary"
+                        aria-hidden="true"
+                    >
+                        <svg
+                            class="h-5 w-5"
+                            fill="none"
+                            stroke="currentColor"
+                            viewBox="0 0 24 24"
+                        >
+                            <path
+                                stroke-linecap="round"
+                                stroke-linejoin="round"
+                                stroke-width="2"
+                                d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z"
+                            />
+                        </svg>
+                    </div>
 
-                <p class="text-gray-500 mt-2">No. Registrasi</p>
-                <p class="font-mono text-gray-800" id="resumeInfoRegistration">-</p>
+                    <div class="min-w-0">
+                        <p class="text-xs font-semibold uppercase tracking-wide text-on-surface-variant">
+                            Pasien
+                        </p>
+
+                        <p
+                            id="resumeInfoPatient"
+                            class="mt-1 font-semibold text-on-surface"
+                        >
+                            -
+                        </p>
+
+                        <p class="mt-3 text-xs font-semibold uppercase tracking-wide text-on-surface-variant">
+                            Nomor Registrasi
+                        </p>
+
+                        <p
+                            id="resumeInfoRegistration"
+                            class="mt-1 font-mono text-sm text-on-surface"
+                        >
+                            -
+                        </p>
+                    </div>
+                </div>
             </div>
 
-            <div class="flex items-start space-x-3">
-                <div class="shrink-0 mt-0.5">
-                    <svg class="w-6 h-6 text-yellow-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-                              d="M12 9v2m0 4h.01M5.07 19h13.86c1.54 0 2.5-1.67 1.73-3L13.73 4c-.77-1.33-2.69-1.33-3.46 0L3.34 16c-.77 1.33.19 3 1.73 3z"></path>
+            <div class="flex items-start gap-3">
+                <div
+                    class="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-amber-100 text-amber-700"
+                    aria-hidden="true"
+                >
+                    <svg
+                        class="h-5 w-5"
+                        fill="none"
+                        stroke="currentColor"
+                        viewBox="0 0 24 24"
+                    >
+                        <path
+                            stroke-linecap="round"
+                            stroke-linejoin="round"
+                            stroke-width="2"
+                            d="M12 9v2m0 4h.01M5.07 19h13.86c1.54 0 2.5-1.67 1.73-3L13.73 4c-.77-1.33-2.69-1.33-3.46 0L3.34 16c-.77 1.33.19 3 1.73 3z"
+                        />
                     </svg>
                 </div>
 
                 <div>
-                    <h4 class="text-sm font-semibold text-gray-800 mb-1" id="resumeInfoTitle">
+                    <h4
+                        id="resumeInfoTitle"
+                        class="text-sm font-semibold text-on-surface"
+                    >
                         Informasi Resume Medis
                     </h4>
-                    <p class="text-sm text-gray-700 leading-relaxed" id="resumeInfoMessage">
+
+                    <p
+                        id="resumeInfoMessage"
+                        class="mt-1 text-sm leading-relaxed text-on-surface-variant"
+                    >
                         Proses Resume Medis belum dapat dilakukan.
                     </p>
                 </div>
             </div>
 
-            <div class="bg-blue-50 border border-blue-200 text-blue-700 rounded-lg p-3 text-sm leading-relaxed">
-                Sistem tetap membatasi proses berdasarkan status CPPT, status Resume Medis, dan status validasi blockchain.
+            <div class="rounded-xl border border-primary/20 bg-primary/10 p-4">
+                <p class="text-sm leading-relaxed text-primary">
+                    Sistem membatasi proses berdasarkan kesiapan CPPT, status
+                    Resume Medis, serta status validasi dan pencatatan
+                    blockchain.
+                </p>
             </div>
         </div>
 
         <x-slot name="footer">
             <button
                 type="button"
-                class="inline-flex items-center px-4 py-2 text-sm font-medium rounded-lg border border-gray-300 bg-white text-gray-700 hover:bg-gray-50"
                 id="btnCloseResumeInfoModal"
+                class="inline-flex items-center justify-center rounded-lg border border-outline-variant bg-surface-container-lowest px-4 py-2 text-sm font-medium text-on-surface-variant transition-colors hover:bg-surface-container-low focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/30"
             >
                 Mengerti
             </button>

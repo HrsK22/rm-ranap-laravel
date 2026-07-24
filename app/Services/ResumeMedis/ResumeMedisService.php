@@ -73,7 +73,9 @@ class ResumeMedisService
             });
         }
 
-        return $query->paginate($perPage);
+        return $query
+            ->paginate($perPage)
+            ->withQueryString();
     }
     /**
      * Menyiapkan data untuk halaman create Resume Medis.

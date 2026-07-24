@@ -57,35 +57,14 @@
 
                     {{-- Pasien --}}
                     <td class="px-6 py-5">
-                        <div class="flex items-center gap-3">
-                            <div
-                                class="flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-primary/20 bg-primary/10 text-primary"
-                                aria-hidden="true"
-                            >
-                                <svg
-                                    class="h-5 w-5"
-                                    fill="none"
-                                    stroke="currentColor"
-                                    viewBox="0 0 24 24"
-                                >
-                                    <path
-                                        stroke-linecap="round"
-                                        stroke-linejoin="round"
-                                        stroke-width="2"
-                                        d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z"
-                                    />
-                                </svg>
-                            </div>
+                        <div class="min-w-0">
+                            <p class="font-medium text-on-surface">
+                                {{ $item->pasien->nama_lengkap ?? '-' }}
+                            </p>
 
-                            <div class="min-w-0">
-                                <p class="font-medium text-on-surface">
-                                    {{ $item->pasien->nama_lengkap ?? '-' }}
-                                </p>
-
-                                <p class="mt-1 text-xs text-on-surface-variant">
-                                    RM: {{ $item->pasien->no_rm ?? '-' }}
-                                </p>
-                            </div>
+                            <p class="mt-1 text-xs text-on-surface-variant">
+                                RM: {{ $item->pasien->no_rm ?? '-' }}
+                            </p>
                         </div>
                     </td>
 
