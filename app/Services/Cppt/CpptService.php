@@ -72,24 +72,44 @@ class CpptService
             ->withQueryString();
     }
 
-    public function getPatientsForDpjp(int $idDpjp, int $perPage = 10, ?string $search = null): LengthAwarePaginator
-    {
-        $query = Pendaftaran::with(['pasien', 'kasur.ruangan'])
+    public function getPatientsForDpjp(
+        int $idDpjp,
+        int $perPage = 10,
+        ?string $search = null
+    ): LengthAwarePaginator {
+        $query = Pendaftaran::with([
+                'pasien',
+                'kasur.ruangan',
+            ])
             ->where('id_dpjp', $idDpjp)
             ->where('status_perawatan', 'Dirawat')
             ->orderBy('tanggal_masuk', 'desc');
 
         if ($search) {
             $query->where(function ($q) use ($search) {
-                $q->where('no_registrasi', 'like', "%{$search}%")
-                    ->orWhereHas('pasien', function ($pq) use ($search) {
-                        $pq->where('nama_lengkap', 'like', "%{$search}%")
-                            ->orWhere('no_rm', 'like', "%{$search}%");
-                    });
+                $q->where(
+                    'no_registrasi',
+                    'like',
+                    "%{$search}%"
+                )
+                ->orWhereHas('pasien', function ($pq) use ($search) {
+                    $pq->where(
+                        'nama_lengkap',
+                        'like',
+                        "%{$search}%"
+                    )
+                    ->orWhere(
+                        'no_rm',
+                        'like',
+                        "%{$search}%"
+                    );
+                });
             });
         }
 
-        return $query->paginate($perPage);
+        return $query
+            ->paginate($perPage)
+            ->withQueryString();
     }
 
     public function getHistoryByPendaftaran(

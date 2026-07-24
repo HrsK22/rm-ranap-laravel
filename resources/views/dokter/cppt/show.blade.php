@@ -1,7 +1,9 @@
 <x-layouts.app title="Verifikasi Data CPPT">
 
     @php
-        $statusBlockchain = $pendaftaran->rekamMedisBlockchain?->status_blockchain;
+        $statusBlockchain = $pendaftaran
+            ->rekamMedisBlockchain
+            ?->status_blockchain;
 
         $bolehVerifikasiCppt = !in_array($statusBlockchain, [
             'pending_krm',
@@ -9,330 +11,647 @@
         ], true);
     @endphp
 
+    {{-- Notifikasi --}}
     @if(session('success'))
-        <div class="mb-4 p-4 bg-green-100 text-green-700 rounded-lg shadow-sm border border-green-200">
+        <div
+            role="alert"
+            class="mb-6 rounded-lg border border-primary/20 bg-primary/10 px-4 py-3 text-sm font-medium text-primary"
+        >
             {{ session('success') }}
         </div>
     @endif
 
     @if(session('error'))
-        <div class="mb-4 p-4 bg-red-100 text-red-700 rounded-lg shadow-sm border border-red-200">
+        <div
+            role="alert"
+            class="mb-6 rounded-lg border border-error/20 bg-error-container/30 px-4 py-3 text-sm font-medium text-error"
+        >
             {{ session('error') }}
         </div>
     @endif
 
+    {{-- Judul halaman --}}
+    <div class="mb-6 flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
+        <div>
+            <h1 class="text-2xl font-bold tracking-tight text-on-surface">
+                Verifikasi CPPT
+            </h1>
+
+            <p class="mt-1 text-sm text-on-surface-variant">
+                Periksa isi catatan SOAP dan lakukan verifikasi CPPT menggunakan
+                wallet DPJP yang terdaftar.
+            </p>
+        </div>
+
+        <x-ui.button
+            variant="secondary"
+            as="a"
+            href="{{ route('dokter.cppt.index') }}"
+        >
+            <svg
+                class="mr-2 h-4 w-4"
+                fill="none"
+                stroke="currentColor"
+                viewBox="0 0 24 24"
+                aria-hidden="true"
+            >
+                <path
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                    stroke-width="2"
+                    d="M15 19l-7-7 7-7"
+                />
+            </svg>
+
+            Kembali
+        </x-ui.button>
+    </div>
+
+    {{-- Informasi pasien --}}
     <x-ui.card>
-        <div class="flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
-            <div>
-                <h2 class="text-xl font-bold text-gray-800">
-                    {{ $pendaftaran->pasien->nama_lengkap }}
-                    <span class="text-gray-500 font-normal text-base">
-                        (RM: {{ $pendaftaran->pasien->no_rm }})
-                    </span>
-                </h2>
+        <div class="flex flex-col gap-5">
+            <div class="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
+                <div class="flex items-start gap-3">
+                    <div
+                        class="flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-primary/20 bg-primary/10 text-primary"
+                        aria-hidden="true"
+                    >
+                        <svg
+                            class="h-6 w-6"
+                            fill="none"
+                            stroke="currentColor"
+                            viewBox="0 0 24 24"
+                        >
+                            <path
+                                stroke-linecap="round"
+                                stroke-linejoin="round"
+                                stroke-width="2"
+                                d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z"
+                            />
+                        </svg>
+                    </div>
 
-                <p class="text-sm text-gray-600 mt-1">
-                    No. Reg:
-                    <span class="font-medium">{{ $pendaftaran->no_registrasi }}</span> |
+                    <div class="min-w-0">
+                        <h2 class="text-xl font-bold text-on-surface">
+                            {{ $pendaftaran->pasien->nama_lengkap }}
+                        </h2>
 
-                    Ruangan:
-                    <span class="font-medium">
-                        {{ $pendaftaran->kasur?->ruangan?->nama_ruangan ?? '-' }}
-                        @if($pendaftaran->kasur)
-                            (Bed {{ $pendaftaran->kasur->nomor_kasur }})
-                        @endif
-                    </span>
-                </p>
+                        <p class="mt-1 text-sm text-on-surface-variant">
+                            No. RM:
+                            <span class="font-semibold text-on-surface">
+                                {{ $pendaftaran->pasien->no_rm }}
+                            </span>
+                        </p>
+                    </div>
+                </div>
 
-                @if($statusBlockchain)
-                    <p class="text-xs text-gray-500 mt-2">
-                        Status blockchain:
-                        <span class="font-semibold uppercase">{{ $statusBlockchain }}</span>
-                    </p>
-                @endif
+                <span
+                    class="inline-flex w-fit items-center rounded-full bg-primary/10 px-3 py-1 text-xs font-semibold text-primary"
+                >
+                    {{ $pendaftaran->status_perawatan }}
+                </span>
             </div>
 
-            <x-ui.button variant="secondary" as="a" href="{{ route('dokter.cppt.index') }}">
-                Kembali
-            </x-ui.button>
+            <div class="grid grid-cols-1 gap-5 border-t border-outline-variant/20 pt-5 sm:grid-cols-2 lg:grid-cols-3">
+                <div>
+                    <p class="text-xs font-semibold uppercase tracking-wide text-on-surface-variant">
+                        Nomor Registrasi
+                    </p>
+
+                    <p class="mt-1 text-sm font-medium text-on-surface">
+                        {{ $pendaftaran->no_registrasi }}
+                    </p>
+                </div>
+
+                <div>
+                    <p class="text-xs font-semibold uppercase tracking-wide text-on-surface-variant">
+                        Ruangan / Bed
+                    </p>
+
+                    <p class="mt-1 text-sm font-medium text-on-surface">
+                        {{ $pendaftaran->kasur?->ruangan?->nama_ruangan ?? '-' }}
+                    </p>
+
+                    <p class="mt-0.5 text-xs text-on-surface-variant">
+                        Bed {{ $pendaftaran->kasur?->nomor_kasur ?? '-' }}
+                    </p>
+                </div>
+
+                <div>
+                    <p class="text-xs font-semibold uppercase tracking-wide text-on-surface-variant">
+                        Status Blockchain
+                    </p>
+
+                    <p class="mt-1 text-sm font-semibold uppercase text-on-surface">
+                        {{ $statusBlockchain ?? 'Belum tersedia' }}
+                    </p>
+                </div>
+            </div>
         </div>
     </x-ui.card>
 
+    {{-- Informasi dokumen terkunci --}}
     @if(!$bolehVerifikasiCppt)
-        <div class="mb-4 p-4 bg-yellow-50 text-yellow-800 rounded-lg border border-yellow-200 text-sm">
-            Verifikasi CPPT tidak tersedia karena dokumen rekam medis sudah berada pada status
-            <span class="font-semibold uppercase">{{ $statusBlockchain }}</span>.
+        <div
+            class="mb-6 rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800"
+        >
+            Verifikasi CPPT tidak tersedia karena dokumen rekam medis sudah
+            berada pada status
+            <span class="font-semibold uppercase">
+                {{ $statusBlockchain }}
+            </span>.
         </div>
     @endif
 
-    <x-ui.card title="Riwayat Catatan Perkembangan Pasien Terintegrasi" noPadding>
-        <div class="overflow-x-auto">
-            <table class="w-full text-left whitespace-nowrap">
-                <thead>
-                    <tr class="bg-gray-50 text-gray-600 text-sm leading-normal border-b border-gray-200">
-                        <th class="py-3 px-6 font-semibold w-48">Tgl/Jam & Profesi</th>
-                        <th class="py-3 px-6 font-semibold">SOAP & Instruksi</th>
-                        <th class="py-3 px-6 font-semibold text-right w-44">Status Verifikasi</th>
-                    </tr>
-                </thead>
+    {{-- Riwayat CPPT --}}
+    <x-ui.card
+        title="Riwayat Catatan Perkembangan Pasien Terintegrasi"
+        description="Periksa SOAP, instruksi medis, bukti integritas, dan status verifikasi setiap CPPT."
+        :noPadding="true"
+    >
+        <x-ui.table
+            :headers="[
+                [
+                    'label' => 'Tanggal dan Petugas',
+                    'classes' => 'w-56'
+                ],
+                'SOAP dan Instruksi',
+                [
+                    'label' => 'Status Verifikasi',
+                    'classes' => 'w-56 text-center'
+                ],
+            ]"
+        >
+            @forelse($cppts as $cppt)
+                @php
+                    $isCpptAktif = $cppt->relationLoaded('koreksi')
+                        ? $cppt->koreksi === null
+                        : $cppt->isAktif();
 
-                <tbody class="text-sm text-gray-600 divide-y divide-gray-100">
-                    @forelse($cppts as $cppt)
-                        @php
-                            $isCpptAktif = $cppt->relationLoaded('koreksi')
-                                ? $cppt->koreksi === null
-                                : $cppt->isAktif();
+                    $siapBlockchain =
+                        !empty($cppt->cid_ipfs) &&
+                        !empty($cppt->tx_hash) &&
+                        $cppt->blockchain_cppt_index !== null;
 
-                            $siapBlockchain =
-                                !empty($cppt->cid_ipfs) &&
-                                !empty($cppt->tx_hash) &&
-                                $cppt->blockchain_cppt_index !== null;
+                    $bisaDiverifikasi =
+                        $bolehVerifikasiCppt &&
+                        $isCpptAktif &&
+                        !$cppt->is_verified_dpjp &&
+                        $siapBlockchain;
+                @endphp
 
-                            $bisaDiverifikasi =
-                                $bolehVerifikasiCppt &&
-                                $isCpptAktif &&
-                                !$cppt->is_verified_dpjp &&
-                                $siapBlockchain;
-                        @endphp
+                <tr
+                    class="align-top transition-colors odd:bg-surface-container-lowest even:bg-surface hover:bg-primary/5"
+                >
+                    {{-- Tanggal dan pembuat --}}
+                    <td class="whitespace-normal px-6 py-5">
+                        <p class="font-semibold text-on-surface">
+                            {{ $cppt->waktu_catatan->format('d M Y') }}
+                        </p>
 
-                        <tr class="hover:bg-gray-50 transition-colors align-top">
-                            <td class="py-4 px-6">
-                                <p class="font-bold text-gray-800">
-                                    {{ $cppt->waktu_catatan->format('d M Y') }}
+                        <p class="mt-1 text-sm font-medium text-primary">
+                            {{ $cppt->waktu_catatan->format('H:i') }} WIB
+                        </p>
+
+                        <div class="mt-4">
+                            <p class="text-xs font-semibold uppercase tracking-wide text-on-surface-variant">
+                                {{ $cppt->pembuat->role ?? '-' }}
+                            </p>
+
+                            <p class="mt-1 text-sm font-medium text-on-surface">
+                                {{ $cppt->pembuat->nama_lengkap ?? '-' }}
+                            </p>
+                        </div>
+
+                        <div class="mt-4 flex flex-wrap gap-2">
+                            @if($cppt->is_koreksi)
+                                <span
+                                    class="inline-flex items-center rounded-full bg-primary/10 px-2.5 py-1 text-xs font-semibold text-primary"
+                                >
+                                    CPPT Koreksi
+                                </span>
+                            @else
+                                <span
+                                    class="inline-flex items-center rounded-full bg-surface-container-high px-2.5 py-1 text-xs font-semibold text-on-surface-variant"
+                                >
+                                    CPPT Asli
+                                </span>
+                            @endif
+
+                            @if($isCpptAktif)
+                                <span
+                                    class="inline-flex items-center rounded-full bg-primary/10 px-2.5 py-1 text-xs font-semibold text-primary"
+                                >
+                                    Aktif
+                                </span>
+                            @else
+                                <span
+                                    class="inline-flex items-center rounded-full bg-amber-50 px-2.5 py-1 text-xs font-semibold text-amber-700"
+                                >
+                                    Sudah Dikoreksi
+                                </span>
+                            @endif
+                        </div>
+
+                        @if($cppt->is_koreksi && $cppt->cpptAsal)
+                            <p class="mt-2 text-xs text-on-surface-variant">
+                                Koreksi dari CPPT
+                                #{{ $cppt->cpptAsal->id_cppt }}
+                            </p>
+                        @endif
+                    </td>
+
+                    {{-- SOAP, instruksi, dan bukti integritas --}}
+                    <td class="min-w-130 whitespace-normal px-6 py-4">
+                        <div class="grid grid-cols-1 gap-3 lg:grid-cols-2">
+                            {{-- Subjektif --}}
+                            <div class="rounded-lg border border-outline-variant/20 bg-surface-container-lowest px-3 py-2.5">
+                                <p class="text-xs font-bold uppercase tracking-wide text-primary">
+                                    Subjektif
                                 </p>
 
-                                <p class="text-blue-600 font-medium mb-2">
-                                    {{ $cppt->waktu_catatan->format('H:i') }} WIB
+                                <p class="mt-1 whitespace-pre-line text-sm leading-6 text-on-surface">{{ trim($cppt->subjektif ?: '-') }}</p>
+                            </div>
+
+                            {{-- Objektif --}}
+                            <div class="rounded-lg border border-outline-variant/20 bg-surface-container-lowest px-3 py-2.5">
+                                <p class="text-xs font-bold uppercase tracking-wide text-primary">
+                                    Objektif
                                 </p>
 
-                                <p class="text-xs text-gray-500 uppercase tracking-wider font-semibold">
-                                    {{ $cppt->pembuat->role ?? '-' }}
+                                <p class="mt-1 whitespace-pre-line text-sm leading-6 text-on-surface">{{ trim($cppt->objektif ?: '-') }}</p>
+                            </div>
+
+                            {{-- Asesmen --}}
+                            <div class="rounded-lg border border-outline-variant/20 bg-surface-container-lowest px-3 py-2.5">
+                                <p class="text-xs font-bold uppercase tracking-wide text-primary">
+                                    Asesmen
                                 </p>
 
-                                <p class="text-sm font-medium text-gray-700">
-                                    {{ $cppt->pembuat->nama_lengkap ?? '-' }}
+                                <p class="mt-1 whitespace-pre-line text-sm leading-6 text-on-surface">{{ trim($cppt->asesmen ?: '-') }}</p>
+                            </div>
+
+                            {{-- Plan --}}
+                            <div class="rounded-lg border border-outline-variant/20 bg-surface-container-lowest px-3 py-2.5">
+                                <p class="text-xs font-bold uppercase tracking-wide text-primary">
+                                    Plan
                                 </p>
 
-                                <div class="mt-3 space-y-1">
-                                    @if($cppt->is_koreksi)
-                                        <span class="inline-flex items-center px-2 py-1 rounded-full text-xs font-semibold bg-blue-50 text-blue-700 border border-blue-200">
-                                            CPPT Koreksi
-                                        </span>
+                                <p class="mt-1 whitespace-pre-line text-sm leading-6 text-on-surface">{{ trim($cppt->plan ?: '-') }}</p>
+                            </div>
 
-                                        @if($cppt->cpptAsal)
-                                            <p class="text-xs text-gray-500">
-                                                Koreksi dari CPPT #{{ $cppt->cpptAsal->id_cppt }}
-                                            </p>
+                            {{-- Instruksi medis --}}
+                            @if($cppt->instruksi)
+                                <div class="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2.5 lg:col-span-2">
+                                    <p class="text-xs font-bold uppercase tracking-wide text-amber-800">
+                                        Instruksi Medis
+                                    </p>
+
+                                    <p class="mt-1 whitespace-pre-line text-sm leading-6 text-amber-900">{{ trim($cppt->instruksi) }}</p>
+                                </div>
+                            @endif
+
+                            {{-- Bukti integritas --}}
+                            @if(
+                                $cppt->cid_ipfs ||
+                                $cppt->tx_hash ||
+                                $cppt->blockchain_cppt_index !== null
+                            )
+                                <div class="rounded-lg border border-outline-variant/20 bg-surface-container-low px-3 py-2.5 lg:col-span-2">
+                                    <p class="mb-2 text-xs font-bold uppercase tracking-wide text-on-surface-variant">
+                                        Bukti Integritas
+                                    </p>
+
+                                    <div class="grid grid-cols-1 gap-x-6 gap-y-2 xl:grid-cols-2">
+                                        @if($cppt->cid_ipfs)
+                                            <div class="min-w-0 text-xs text-on-surface-variant">
+                                                <span class="font-semibold text-on-surface">
+                                                    CID IPFS:
+                                                </span>
+
+                                                <span class="break-all font-mono">
+                                                    {{ $cppt->cid_ipfs }}
+                                                </span>
+                                            </div>
                                         @endif
-                                    @else
-                                        <span class="inline-flex items-center px-2 py-1 rounded-full text-xs font-semibold bg-gray-50 text-gray-700 border border-gray-200">
-                                            CPPT Asli
-                                        </span>
-                                    @endif
 
-                                    @if($isCpptAktif)
-                                        <span class="inline-flex items-center px-2 py-1 rounded-full text-xs font-semibold bg-green-50 text-green-700 border border-green-200">
-                                            Aktif
-                                        </span>
-                                    @else
-                                        <span class="inline-flex items-center px-2 py-1 rounded-full text-xs font-semibold bg-yellow-50 text-yellow-700 border border-yellow-200">
-                                            Sudah Dikoreksi
-                                        </span>
-                                    @endif
+                                        @if($cppt->tx_hash)
+                                            <div class="min-w-0 text-xs text-on-surface-variant">
+                                                <span class="font-semibold text-on-surface">
+                                                    Tx Submit Perawat:
+                                                </span>
+
+                                                <span class="break-all font-mono">
+                                                    {{ $cppt->tx_hash }}
+                                                </span>
+                                            </div>
+                                        @endif
+
+                                        @if($cppt->blockchain_cppt_index !== null)
+                                            <div class="text-xs text-on-surface-variant">
+                                                <span class="font-semibold text-on-surface">
+                                                    Index Blockchain:
+                                                </span>
+
+                                                <span class="font-mono">
+                                                    {{ $cppt->blockchain_cppt_index }}
+                                                </span>
+                                            </div>
+                                        @endif
+                                    </div>
                                 </div>
-                            </td>
+                            @endif
+                        </div>
+                    </td>
 
-                            <td class="py-4 px-6 whitespace-normal">
-                                <div class="space-y-2">
-                                    <p><strong>S:</strong> {{ $cppt->subjektif ?: '-' }}</p>
-                                    <p><strong>O:</strong> {{ $cppt->objektif ?: '-' }}</p>
-                                    <p><strong>A:</strong> {{ $cppt->asesmen ?: '-' }}</p>
-                                    <p><strong>P:</strong> {{ $cppt->plan ?: '-' }}</p>
+                    {{-- Status verifikasi --}}
+                    <td class="whitespace-normal px-6 py-5">
+                        <div class="flex flex-col items-center text-center">
+                            @if($cppt->is_verified_dpjp)
+                                <x-ui.badge color="green">
+                                    Terverifikasi
+                                </x-ui.badge>
 
-                                    @if($cppt->instruksi)
-                                        <div class="mt-2 p-3 bg-yellow-50 rounded border border-yellow-100 text-yellow-800">
-                                            <span class="font-bold block mb-1">Instruksi Medis:</span>
-                                            {{ $cppt->instruksi }}
-                                        </div>
-                                    @endif
+                                <p class="mt-2 text-xs font-medium text-on-surface">
+                                    {{ $cppt->verifikator->nama_lengkap ?? '-' }}
+                                </p>
 
-                                    @if($cppt->cid_ipfs || $cppt->tx_hash)
-                                        <div class="mt-3 text-xs text-gray-500 space-y-1">
-                                            @if($cppt->cid_ipfs)
-                                                <p>
-                                                    <span class="font-semibold">CID IPFS:</span>
-                                                    <span class="font-mono break-all">{{ $cppt->cid_ipfs }}</span>
-                                                </p>
-                                            @endif
-
-                                            @if($cppt->tx_hash)
-                                                <p>
-                                                    <span class="font-semibold">Tx Submit Perawat:</span>
-                                                    <span class="font-mono break-all">{{ $cppt->tx_hash }}</span>
-                                                </p>
-                                            @endif
-
-                                            @if($cppt->blockchain_cppt_index !== null)
-                                                <p>
-                                                    <span class="font-semibold">Index Blockchain:</span>
-                                                    <span class="font-mono">{{ $cppt->blockchain_cppt_index }}</span>
-                                                </p>
-                                            @endif
-                                        </div>
-                                    @endif
-                                </div>
-                            </td>
-
-                            <td class="py-4 px-6 text-right">
-                                @if($cppt->is_verified_dpjp)
-                                    <x-ui.badge color="green">Terverifikasi</x-ui.badge>
-
-                                    <p class="text-xs text-gray-500 mt-2">
-                                        {{ $cppt->verifikator->nama_lengkap ?? '' }}
+                                @if($cppt->verified_at)
+                                    <p class="mt-1 text-xs text-on-surface-variant">
+                                        {{ $cppt->verified_at->format('d/m/Y H:i') }}
                                     </p>
-
-                                    @if($cppt->verified_at)
-                                        <p class="text-xs text-gray-400">
-                                            {{ $cppt->verified_at->format('d/m/Y H:i') }}
-                                        </p>
-                                    @endif
-
-                                    @if($cppt->tx_hash_verif_dpjp)
-                                        <p class="text-xs text-gray-400 font-mono break-all mt-1">
-                                            {{ $cppt->tx_hash_verif_dpjp }}
-                                        </p>
-                                    @endif
-                                @elseif(!$isCpptAktif)
-                                    <x-ui.badge color="gray">Tidak Aktif</x-ui.badge>
-                                    <p class="text-xs text-gray-400 mt-2">
-                                        CPPT ini sudah digantikan oleh dokumen koreksi.
-                                    </p>
-                                @elseif(!$siapBlockchain)
-                                    <x-ui.badge color="gray">Belum Siap</x-ui.badge>
-                                    <p class="text-xs text-gray-400 mt-2">
-                                        CPPT belum lengkap di IPFS/blockchain.
-                                    </p>
-                                @elseif(!$bolehVerifikasiCppt)
-                                    <x-ui.badge color="gray">Terkunci</x-ui.badge>
-                                    <p class="text-xs text-gray-400 mt-2">
-                                        Dokumen tidak dapat diverifikasi pada status ini.
-                                    </p>
-                                @else
-                                    <x-ui.button
-                                        type="button"
-                                        variant="primary"
-                                        class="py-1 px-3 text-xs w-full"
-                                        data-url="{{ route('dokter.cppt.verify', ['pendaftaran' => $pendaftaran->id_pendaftaran, 'cppt' => $cppt->id_cppt]) }}"
-                                        data-index="{{ $cppt->blockchain_cppt_index }}"
-                                        onclick="openVerifyModal(this)"
-                                    >
-                                        <svg class="w-3.5 h-3.5 mr-1" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"></path>
-                                        </svg>
-                                        Verifikasi
-                                    </x-ui.button>
                                 @endif
-                            </td>
-                        </tr>
-                    @empty
-                        <tr>
-                            <td colspan="3" class="py-12 px-6 text-center text-gray-500">
-                                Belum ada catatan perkembangan (CPPT) dari Perawat.
-                            </td>
-                        </tr>
-                    @endforelse
-                </tbody>
-            </table>
-        </div>
+
+                                @if($cppt->tx_hash_verif_dpjp)
+                                    <p class="mt-2 break-all font-mono text-xs text-on-surface-variant">
+                                        {{ $cppt->tx_hash_verif_dpjp }}
+                                    </p>
+                                @endif
+                            @elseif(!$isCpptAktif)
+                                <x-ui.badge color="gray">
+                                    Tidak Aktif
+                                </x-ui.badge>
+
+                                <p class="mt-2 text-xs leading-relaxed text-on-surface-variant">
+                                    CPPT ini sudah digantikan oleh dokumen
+                                    koreksi.
+                                </p>
+                            @elseif(!$siapBlockchain)
+                                <x-ui.badge color="gray">
+                                    Belum Siap
+                                </x-ui.badge>
+
+                                <p class="mt-2 text-xs leading-relaxed text-on-surface-variant">
+                                    CPPT belum lengkap di IPFS atau blockchain.
+                                </p>
+                            @elseif(!$bolehVerifikasiCppt)
+                                <x-ui.badge color="gray">
+                                    Terkunci
+                                </x-ui.badge>
+
+                                <p class="mt-2 text-xs leading-relaxed text-on-surface-variant">
+                                    Dokumen tidak dapat diverifikasi pada status
+                                    ini.
+                                </p>
+                            @else
+                                <x-ui.button
+                                    type="button"
+                                    variant="primary"
+                                    class="w-full px-3 py-2 text-xs"
+                                    data-url="{{ route('dokter.cppt.verify', [
+                                        'pendaftaran' => $pendaftaran->id_pendaftaran,
+                                        'cppt' => $cppt->id_cppt
+                                    ]) }}"
+                                    data-index="{{ $cppt->blockchain_cppt_index }}"
+                                    onclick="openVerifyModal(this)"
+                                >
+                                    Verifikasi
+                                </x-ui.button>
+                            @endif
+                        </div>
+                    </td>
+                </tr>
+            @empty
+                <tr>
+                    <td colspan="3" class="px-6 py-12 text-center">
+                        <p class="text-sm font-medium text-on-surface">
+                            Belum ada CPPT
+                        </p>
+
+                        <p class="mt-1 text-sm text-on-surface-variant">
+                            Catatan perkembangan dari Perawat akan ditampilkan
+                            di sini.
+                        </p>
+                    </td>
+                </tr>
+            @endforelse
+        </x-ui.table>
     </x-ui.card>
 
-    <!-- Modal Konfirmasi Verifikasi -->
-    <x-ui.modal id="modalVerify" title="Konfirmasi Verifikasi CPPT">
-        <div class="text-center sm:text-left">
-            <p class="text-gray-600 mb-2">Apakah Anda yakin catatan CPPT ini sudah benar dan valid?</p>
-            <p class="text-sm text-blue-600 font-medium bg-blue-50 p-3 rounded-lg border border-blue-100">
-                Dengan menekan Verifikasi, Anda sebagai DPJP menyetujui catatan SOAP dan instruksi dari Perawat menggunakan tanda tangan wallet pribadi melalui MetaMask.
+    {{-- Modal konfirmasi verifikasi --}}
+    <x-ui.modal
+        id="modalVerify"
+        title="Konfirmasi Verifikasi CPPT"
+    >
+        <div>
+            <p class="text-sm leading-relaxed text-on-surface-variant">
+                Pastikan catatan SOAP dan instruksi medis sudah diperiksa
+                sebelum melakukan verifikasi.
             </p>
+
+            <div class="mt-4 rounded-xl border border-primary/20 bg-primary/10 p-4">
+                <p class="text-sm font-medium leading-relaxed text-primary">
+                    Dengan menekan tombol verifikasi, Anda sebagai DPJP
+                    menyetujui catatan CPPT menggunakan tanda tangan wallet
+                    pribadi melalui MetaMask.
+                </p>
+            </div>
         </div>
 
         <input type="hidden" id="verifyUrl">
         <input type="hidden" id="verifyCpptIndex">
 
         <x-slot name="footer">
-            <x-ui.button type="button" variant="secondary" onclick="closeModal('modalVerify')">
+            <x-ui.button
+                type="button"
+                variant="secondary"
+                onclick="closeModal('modalVerify')"
+            >
                 Batal
             </x-ui.button>
-            <x-ui.button type="button" variant="primary" id="btnConfirmVerify" onclick="eksekusiVerifikasiCppt()">
+
+            <x-ui.button
+                type="button"
+                variant="primary"
+                id="btnConfirmVerify"
+                onclick="eksekusiVerifikasiCppt()"
+            >
                 Ya, Verifikasi
             </x-ui.button>
         </x-slot>
     </x-ui.modal>
 
-    <!-- Modal Loading -->
-    <div id="modalLoading" class="fixed inset-0 z-50 hidden items-center justify-center bg-gray-900 bg-opacity-70 backdrop-blur-sm">
-        <div class="bg-white p-8 rounded-xl shadow-2xl text-center flex flex-col items-center max-w-sm w-full mx-4">
-            <svg class="animate-spin h-12 w-12 text-blue-600 mb-5" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
-                <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
-                <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
-            </svg>
-            <h3 class="text-lg font-bold text-gray-900 mb-2" id="loadingTitle">Memproses Verifikasi</h3>
-            <p class="text-sm text-gray-500 leading-relaxed" id="loadingDesc">Mohon tunggu sebentar...</p>
+    {{-- Modal loading --}}
+    <div
+        id="modalLoading"
+        class="fixed inset-0 z-50 hidden items-center justify-center bg-black/60 px-4 backdrop-blur-sm"
+    >
+        <div class="flex w-full max-w-sm flex-col items-center rounded-2xl border border-outline-variant/20 bg-surface-container-lowest p-8 text-center shadow-2xl">
+            <div class="mb-5 flex h-16 w-16 items-center justify-center rounded-full bg-primary/10">
+                <svg
+                    class="h-10 w-10 animate-spin text-primary"
+                    xmlns="http://www.w3.org/2000/svg"
+                    fill="none"
+                    viewBox="0 0 24 24"
+                    aria-hidden="true"
+                >
+                    <circle
+                        class="opacity-25"
+                        cx="12"
+                        cy="12"
+                        r="10"
+                        stroke="currentColor"
+                        stroke-width="4"
+                    ></circle>
+
+                    <path
+                        class="opacity-75"
+                        fill="currentColor"
+                        d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"
+                    ></path>
+                </svg>
+            </div>
+
+            <h3
+                id="loadingTitle"
+                class="text-lg font-bold text-on-surface"
+            >
+                Memproses Verifikasi
+            </h3>
+
+            <p
+                id="loadingDesc"
+                class="mt-2 text-sm leading-relaxed text-on-surface-variant"
+            >
+                Mohon tunggu sebentar...
+            </p>
+
+            <div class="mt-5 w-full rounded-lg bg-surface-container-low px-4 py-3">
+                <p class="text-xs leading-relaxed text-on-surface-variant">
+                    Jangan menutup halaman atau mengganti akun MetaMask selama
+                    proses verifikasi berlangsung.
+                </p>
+            </div>
         </div>
     </div>
 
-    <!-- Modal Wallet Tidak Cocok -->
-    <x-ui.modal id="modalWalletMismatch" title="Akses Ditolak: Identitas Tidak Cocok">
-        <div class="flex items-start space-x-4 mb-4">
-            <div class="shrink-0">
-                <svg class="h-8 w-8 text-red-500" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-                          d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
+    {{-- Modal wallet tidak cocok --}}
+    <x-ui.modal
+        id="modalWalletMismatch"
+        title="Akses Ditolak: Identitas Tidak Cocok"
+    >
+        <div class="flex items-start gap-4">
+            <div class="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-error-container/40">
+                <svg
+                    class="h-6 w-6 text-error"
+                    fill="none"
+                    viewBox="0 0 24 24"
+                    stroke="currentColor"
+                    aria-hidden="true"
+                >
+                    <path
+                        stroke-linecap="round"
+                        stroke-linejoin="round"
+                        stroke-width="2"
+                        d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"
+                    />
                 </svg>
             </div>
+
             <div>
-                <h4 class="text-base font-semibold text-gray-900 mb-1">Keamanan Sistem Diaktifkan</h4>
-                <p class="text-sm text-gray-600">
-                    Dompet MetaMask yang sedang aktif tidak sesuai dengan wallet address yang terdaftar pada akun Anda.
+                <h4 class="text-base font-semibold text-on-surface">
+                    Keamanan Sistem Diaktifkan
+                </h4>
+
+                <p class="mt-1 text-sm leading-relaxed text-on-surface-variant">
+                    Dompet MetaMask yang sedang aktif tidak sesuai dengan
+                    wallet address yang terdaftar pada akun Anda.
                 </p>
             </div>
         </div>
 
-        <div class="bg-gray-50 border border-gray-200 rounded-lg p-4 space-y-3 font-mono text-xs">
+        <div class="mt-5 space-y-4 rounded-xl border border-outline-variant/20 bg-surface-container-low p-4">
             <div>
-                <p class="text-gray-500 font-sans font-medium mb-1">MetaMask yang Aktif:</p>
-                <p id="mismatchActiveWallet" class="text-red-600 break-all bg-red-50 px-2 py-1 rounded border border-red-100"></p>
+                <p class="mb-1 text-xs font-semibold uppercase tracking-wide text-on-surface-variant">
+                    MetaMask yang Aktif
+                </p>
+
+                <p
+                    id="mismatchActiveWallet"
+                    class="break-all rounded-lg border border-error/20 bg-error-container/30 px-3 py-2 font-mono text-xs text-error"
+                ></p>
             </div>
+
             <div>
-                <p class="text-gray-500 font-sans font-medium mb-1">Dompet yang Terdaftar:</p>
-                <p class="text-green-600 break-all bg-green-50 px-2 py-1 rounded border border-green-100">
+                <p class="mb-1 text-xs font-semibold uppercase tracking-wide text-on-surface-variant">
+                    Dompet yang Terdaftar
+                </p>
+
+                <p class="break-all rounded-lg border border-primary/20 bg-primary/10 px-3 py-2 font-mono text-xs text-primary">
                     {{ Auth::user()->wallet_address ?: 'Belum Ada Data' }}
                 </p>
             </div>
         </div>
 
-        <p class="text-sm text-gray-600 mt-4">
-            Harap buka MetaMask, ganti ke akun DPJP yang benar, lalu coba verifikasi kembali.
+        <p class="mt-4 text-sm leading-relaxed text-on-surface-variant">
+            Buka MetaMask, ganti ke akun DPJP yang benar, kemudian lakukan
+            verifikasi kembali.
         </p>
 
         <x-slot name="footer">
-            <x-ui.button type="button" variant="secondary" onclick="closeModal('modalWalletMismatch')">
+            <x-ui.button
+                type="button"
+                variant="secondary"
+                onclick="closeModal('modalWalletMismatch')"
+            >
                 Mengerti
             </x-ui.button>
         </x-slot>
     </x-ui.modal>
 
-    <!-- Modal Error -->
-    <x-ui.modal id="modalGeneralError" title="Terjadi Kesalahan">
-        <div class="flex items-center space-x-3 text-red-600 bg-red-50 p-4 rounded-lg border border-red-100">
-            <svg class="w-6 h-6 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-                      d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path>
+    {{-- Modal kesalahan umum --}}
+    <x-ui.modal
+        id="modalGeneralError"
+        title="Terjadi Kesalahan"
+    >
+        <div class="flex items-start gap-3 rounded-xl border border-error/20 bg-error-container/30 p-4 text-error">
+            <svg
+                class="mt-0.5 h-6 w-6 shrink-0"
+                fill="none"
+                stroke="currentColor"
+                viewBox="0 0 24 24"
+                aria-hidden="true"
+            >
+                <path
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                    stroke-width="2"
+                    d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"
+                />
             </svg>
-            <p id="generalErrorMessage" class="text-sm font-medium"></p>
+
+            <p
+                id="generalErrorMessage"
+                class="text-sm font-medium leading-relaxed"
+            ></p>
         </div>
 
         <x-slot name="footer">
-            <x-ui.button type="button" variant="secondary" onclick="closeModal('modalGeneralError')">
+            <x-ui.button
+                type="button"
+                variant="secondary"
+                onclick="closeModal('modalGeneralError')"
+            >
                 Tutup
             </x-ui.button>
         </x-slot>

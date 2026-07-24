@@ -1,133 +1,362 @@
 <x-layouts.app title="Dashboard Dokter DPJP">
 
-    <!-- 1. Ucapan Selamat Datang -->
-    <x-ui.card>
-        <div class="flex items-center justify-between">
-            <div>
-                <h2 class="text-2xl font-bold text-gray-800">Selamat Datang, dr. {{ Auth::user()->nama_lengkap }}!</h2>
+    {{-- Ringkasan utama --}}
+    <section
+        class="mb-8 grid grid-cols-1 gap-6 sm:grid-cols-2 xl:grid-cols-3"
+        aria-label="Ringkasan tugas Dokter DPJP"
+    >
+        {{-- Pasien rawat inap aktif --}}
+        <div
+            class="flex flex-col overflow-hidden rounded-2xl border border-outline-variant/30 bg-surface-container-lowest shadow-sm transition-colors hover:border-primary/40"
+        >
+            <div class="flex flex-1 flex-col p-6">
+                <div
+                    class="mb-5 flex h-12 w-12 items-center justify-center rounded-xl bg-primary/10 text-primary"
+                    aria-hidden="true"
+                >
+                    <svg
+                        class="h-7 w-7"
+                        fill="none"
+                        stroke="currentColor"
+                        viewBox="0 0 24 24"
+                    >
+                        <path
+                            stroke-linecap="round"
+                            stroke-linejoin="round"
+                            stroke-width="2"
+                            d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6"
+                        />
+                    </svg>
+                </div>
+
+                <p class="text-sm font-medium text-on-surface-variant">
+                    Pasien Rawat Inap Aktif
+                </p>
+
+                <div class="mt-1 flex items-end gap-2">
+                    <p class="text-4xl font-bold leading-tight text-on-surface">
+                        {{ $totalPasien }}
+                    </p>
+
+                    <span class="pb-1 text-sm text-on-surface-variant">
+                        pasien
+                    </span>
+                </div>
             </div>
-            <!-- Ilustrasi/Icon Tambahan (Sembunyi di Mobile) -->
-            <div class="hidden md:block p-4 bg-blue-50 rounded-full">
-                <!-- Icon Dokter/Stetoskop -->
-                    <svg class="w-12 h-12 text-blue-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 8h14a2 2 0 012 2v10a2 2 0 01-2 2H5a2 2 0 01-2-2V10a2 2 0 012-2z"></path>
-                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 8V6a2 2 0 012-2h4a2 2 0 012 2v2"></path>
-                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 12v6m-3-3h6"></path>
+
+            <a
+                href="{{ route('dokter.cppt.index') }}"
+                class="flex items-center justify-between border-t border-outline-variant/20 bg-surface-container-low px-6 py-4 text-sm font-semibold text-primary transition-colors hover:bg-primary/5 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/30"
+            >
+                <span>Lihat daftar pasien saya</span>
+
+                <svg
+                    class="h-4 w-4"
+                    fill="none"
+                    stroke="currentColor"
+                    viewBox="0 0 24 24"
+                    aria-hidden="true"
+                >
+                    <path
+                        stroke-linecap="round"
+                        stroke-linejoin="round"
+                        stroke-width="2"
+                        d="M9 5l7 7-7 7"
+                    />
                 </svg>
-            </div>
-        </div>
-    </x-ui.card>
-
-    <!-- 2. Grid Statistik Utama (To-Do List Dokter) -->
-    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6 mb-8">
-        
-        <!-- Total Pasien Saya (Aktif) -->
-        <div class="bg-white rounded-lg shadow-sm border border-gray-100 flex flex-col">
-            <div class="p-6 flex items-center flex-1">
-                <div class="p-4 rounded-full bg-blue-100 text-blue-600">
-                    <svg class="w-8 h-8" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0zm6 3a2 2 0 11-4 0 2 2 0 014 0zM7 10a2 2 0 11-4 0 2 2 0 014 0z"></path></svg>
-                </div>
-                <div class="ml-5">
-                    <p class="mb-1 text-sm font-medium text-gray-600">Pasien Rawat Inap Aktif</p>
-                    <p class="text-3xl font-bold text-gray-800">{{ $totalPasien }} <span class="text-sm font-normal text-gray-500">pasien</span></p>
-                </div>
-            </div>
-            <a href="{{ route('dokter.cppt.index') }}" class="px-6 py-3 bg-gray-50 hover:bg-gray-100 text-sm font-medium text-blue-600 transition-colors border-t border-gray-100 flex justify-between items-center rounded-b-lg">
-                Lihat daftar pasien saya
-                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"></path></svg>
             </a>
         </div>
 
-        <!-- CPPT Menunggu Verifikasi -->
-        <div class="bg-white rounded-lg shadow-sm border border-gray-100 flex flex-col">
-            <div class="p-6 flex items-center flex-1">
-                <div class="p-4 rounded-full bg-yellow-100 text-yellow-600">
-                    <svg class="w-8 h-8" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"></path><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" class="text-yellow-500" transform="translate(8, -8) scale(0.5)"></path></svg>
+        {{-- CPPT menunggu verifikasi --}}
+        <div
+            class="flex flex-col overflow-hidden rounded-2xl border border-outline-variant/30 bg-surface-container-lowest shadow-sm transition-colors hover:border-primary/40"
+        >
+            <div class="flex flex-1 flex-col p-6">
+                <div
+                    class="mb-5 flex h-12 w-12 items-center justify-center rounded-xl bg-amber-100 text-amber-700"
+                    aria-hidden="true"
+                >
+                    <svg
+                        class="h-7 w-7"
+                        fill="none"
+                        stroke="currentColor"
+                        viewBox="0 0 24 24"
+                    >
+                        <path
+                            stroke-linecap="round"
+                            stroke-linejoin="round"
+                            stroke-width="2"
+                            d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"
+                        />
+                    </svg>
                 </div>
-                <div class="ml-5">
-                    <p class="mb-1 text-sm font-medium text-gray-600">CPPT Menunggu Verifikasi</p>
-                    <p class="text-3xl font-bold text-gray-800">{{ $cpptMenunggu }} <span class="text-sm font-normal text-gray-500">catatan</span></p>
+
+                <p class="text-sm font-medium text-on-surface-variant">
+                    CPPT Menunggu Verifikasi
+                </p>
+
+                <div class="mt-1 flex items-end gap-2">
+                    <p class="text-4xl font-bold leading-tight text-on-surface">
+                        {{ $cpptMenunggu }}
+                    </p>
+
+                    <span class="pb-1 text-sm text-on-surface-variant">
+                        catatan
+                    </span>
                 </div>
             </div>
-            <a href="{{ route('dokter.cppt.index') }}" class="px-6 py-3 bg-gray-50 hover:bg-gray-100 text-sm font-medium text-yellow-600 transition-colors border-t border-gray-100 flex justify-between items-center rounded-b-lg">
-                Segera lakukan verifikasi
-                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"></path></svg>
+
+            <a
+                href="{{ route('dokter.cppt.index') }}"
+                class="flex items-center justify-between border-t border-outline-variant/20 bg-surface-container-low px-6 py-4 text-sm font-semibold text-amber-700 transition-colors hover:bg-amber-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-amber-300"
+            >
+                <span>Lakukan verifikasi CPPT</span>
+
+                <svg
+                    class="h-4 w-4"
+                    fill="none"
+                    stroke="currentColor"
+                    viewBox="0 0 24 24"
+                    aria-hidden="true"
+                >
+                    <path
+                        stroke-linecap="round"
+                        stroke-linejoin="round"
+                        stroke-width="2"
+                        d="M9 5l7 7-7 7"
+                    />
+                </svg>
             </a>
         </div>
 
-        <!-- Resume Perlu Dibuat -->
-        <div class="bg-white rounded-lg shadow-sm border border-gray-100 flex flex-col">
-            <div class="p-6 flex items-center flex-1">
-                <div class="p-4 rounded-full bg-red-100 text-red-600">
-                    <svg class="w-8 h-8" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-3 7h3m-3 4h3m-6-4h.01M9 16h.01"></path></svg>
+        {{-- Resume medis perlu dibuat --}}
+        <div
+            class="flex flex-col overflow-hidden rounded-2xl border border-outline-variant/30 bg-surface-container-lowest shadow-sm transition-colors hover:border-primary/40 sm:col-span-2 xl:col-span-1"
+        >
+            <div class="flex flex-1 flex-col p-6">
+                <div
+                    class="mb-5 flex h-12 w-12 items-center justify-center rounded-xl bg-error-container/30 text-error"
+                    aria-hidden="true"
+                >
+                    <svg
+                        class="h-7 w-7"
+                        fill="none"
+                        stroke="currentColor"
+                        viewBox="0 0 24 24"
+                    >
+                        <path
+                            stroke-linecap="round"
+                            stroke-linejoin="round"
+                            stroke-width="2"
+                            d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-3 7h3m-3 4h3m-6-4h.01M9 16h.01"
+                        />
+                    </svg>
                 </div>
-                <div class="ml-5">
-                    <p class="mb-1 text-sm font-medium text-gray-600">Resume Perlu Dibuat</p>
-                    <p class="text-3xl font-bold text-gray-800">{{ $resumePerluDibuat }} <span class="text-sm font-normal text-gray-500">pasien</span></p>
+
+                <p class="text-sm font-medium text-on-surface-variant">
+                    Resume Perlu Dibuat
+                </p>
+
+                <div class="mt-1 flex items-end gap-2">
+                    <p class="text-4xl font-bold leading-tight text-on-surface">
+                        {{ $resumePerluDibuat }}
+                    </p>
+
+                    <span class="pb-1 text-sm text-on-surface-variant">
+                        pasien
+                    </span>
                 </div>
             </div>
-            <a href="{{ route('dokter.resume-medis.index') }}" class="px-6 py-3 bg-gray-50 hover:bg-gray-100 text-sm font-medium text-red-600 transition-colors border-t border-gray-100 flex justify-between items-center rounded-b-lg">
-                Buat resume medis akhir
-                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"></path></svg>
+
+            <a
+                href="{{ route('dokter.resume-medis.index') }}"
+                class="flex items-center justify-between border-t border-outline-variant/20 bg-surface-container-low px-6 py-4 text-sm font-semibold text-error transition-colors hover:bg-error-container/20 focus:outline-none focus-visible:ring-2 focus-visible:ring-error/30"
+            >
+                <span>Buat resume medis akhir</span>
+
+                <svg
+                    class="h-4 w-4"
+                    fill="none"
+                    stroke="currentColor"
+                    viewBox="0 0 24 24"
+                    aria-hidden="true"
+                >
+                    <path
+                        stroke-linecap="round"
+                        stroke-linejoin="round"
+                        stroke-width="2"
+                        d="M9 5l7 7-7 7"
+                    />
+                </svg>
             </a>
         </div>
+    </section>
 
-    </div>
+    {{-- Daftar CPPT prioritas --}}
+    <x-ui.card
+        title="Daftar CPPT Perlu Diverifikasi"
+        description="Lima catatan perkembangan terbaru dari perawat yang membutuhkan verifikasi DPJP."
+        :noPadding="true"
+    >
+        <x-ui.table
+            :headers="[
+                'Waktu Pencatatan',
+                'Pasien dan Ruangan',
+                'Perawat',
+                'Preview CPPT',
+                ['label' => 'Aksi', 'classes' => 'w-24 text-center'],
+            ]"
+        >
+            @forelse($cpptTerbaru as $cppt)
+                <tr
+                    class="align-top transition-colors odd:bg-surface-container-lowest even:bg-surface hover:bg-primary/5"
+                >
+                    {{-- Waktu pencatatan --}}
+                    <td class="whitespace-nowrap px-6 py-5">
+                        <p class="font-semibold text-on-surface">
+                            {{ $cppt->waktu_catatan->format('d M Y') }}
+                        </p>
 
-    <!-- 3. Tabel Ringkasan CPPT Prioritas -->
-    <x-ui.card title="Daftar CPPT Perlu Diverifikasi" description="Ini adalah 5 catatan perkembangan terbaru dari perawat yang membutuhkan verifikasi Anda segera." noPadding>
-        
-        <div class="overflow-x-auto">
-            <table class="w-full text-left whitespace-nowrap">
-                <thead>
-                    <tr class="bg-gray-50 text-gray-600 text-sm border-b border-gray-200">
-                        <th class="py-3 px-6 font-semibold">Waktu Pencatatan</th>
-                        <th class="py-3 px-6 font-semibold">Pasien & Ruangan</th>
-                        <th class="py-3 px-6 font-semibold">Perawat</th>
-                        <th class="py-3 px-6 font-semibold">Preview CPPT</th>
-                        <th class="py-3 px-6 font-semibold text-right">Aksi</th>
-                    </tr>
-                </thead>
-                <tbody class="text-sm text-gray-600 divide-y divide-gray-100">
-                    @forelse($cpptTerbaru as $cppt)
-                        <tr class="hover:bg-gray-50 transition-colors align-top">
-                            <td class="py-3 px-6">
-                                <span class="block font-medium text-gray-900">{{ $cppt->waktu_catatan->format('d M Y') }}</span>
-                                <span class="block text-xs text-blue-600 font-semibold">{{ $cppt->waktu_catatan->format('H:i') }} WIB</span>
-                            </td>
-                            <td class="py-3 px-6 whitespace-normal">
-                                <span class="block font-medium text-gray-900">{{ $cppt->pendaftaran->pasien->nama_lengkap }}</span>
-                                <span class="block text-xs text-gray-500">RM: {{ $cppt->pendaftaran->pasien->no_rm }} | Bed {{ $cppt->pendaftaran->kasur->nomor_kasur }}</span>
-                            </td>
-                            <td class="py-3 px-6">
-                                {{ $cppt->pembuat->nama_lengkap }}
-                            </td>
-                            <td class="py-3 px-6 max-w-xs truncate" title="{{ $cppt->subjektif }}">
-                                <span class="bg-gray-100 text-gray-600 px-2 py-0.5 rounded text-xs font-bold mr-1">S</span> 
+                        <p class="mt-1 text-xs font-semibold text-primary">
+                            {{ $cppt->waktu_catatan->format('H:i') }} WIB
+                        </p>
+                    </td>
+
+                    {{-- Pasien dan ruangan --}}
+                    <td class="whitespace-normal px-6 py-5">
+                        <p class="font-medium text-on-surface">
+                            {{ $cppt->pendaftaran->pasien->nama_lengkap }}
+                        </p>
+
+                        <p class="mt-1 text-xs text-on-surface-variant">
+                            RM:
+                            {{ $cppt->pendaftaran->pasien->no_rm }}
+                        </p>
+
+                        <p class="mt-1 text-xs text-on-surface-variant">
+                            {{ $cppt->pendaftaran->kasur?->ruangan?->nama_ruangan ?? '-' }}
+                            · Bed
+                            {{ $cppt->pendaftaran->kasur?->nomor_kasur ?? '-' }}
+                        </p>
+                    </td>
+
+                    {{-- Pembuat --}}
+                    <td class="px-6 py-5">
+                        <p class="text-sm font-medium text-on-surface">
+                            {{ $cppt->pembuat->nama_lengkap ?? '-' }}
+                        </p>
+
+                        <p class="mt-1 text-xs uppercase tracking-wide text-on-surface-variant">
+                            {{ $cppt->pembuat->role ?? 'Perawat' }}
+                        </p>
+                    </td>
+
+                    {{-- Preview subjektif --}}
+                    <td class="max-w-sm whitespace-normal px-6 py-5">
+                        <div class="flex items-start gap-2">
+                            <span
+                                class="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-md bg-primary/10 text-xs font-bold text-primary"
+                            >
+                                S
+                            </span>
+
+                            <p
+                                class="line-clamp-2 text-sm leading-relaxed text-on-surface-variant"
+                                title="{{ $cppt->subjektif }}"
+                            >
                                 {{ $cppt->subjektif ?: '(Kosong)' }}
-                            </td>
-                            <td class="py-3 px-6 flex justify-end">
-                                <!-- Tombol langsung menuju detail CPPT untuk diverifikasi -->
-                                <x-ui.action-button href="{{ route('dokter.cppt.show', $cppt->pendaftaran->id_pendaftaran) }}" color="yellow" title="Verifikasi CPPT">
-                                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg>
-                                </x-ui.action-button>
-                            </td>
-                        </tr>
-                    @empty
-                        <tr>
-                            <td colspan="5" class="py-8 px-6 text-center text-gray-500 flex flex-col items-center justify-center">
-                                <svg class="w-12 h-12 text-green-400 mb-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg>
-                                <p class="text-gray-500 font-medium">Bagus sekali! Semua CPPT sudah Anda verifikasi.</p>
-                            </td>
-                        </tr>
-                    @endforelse
-                </tbody>
-            </table>
-        </div>
-        
-        <div class="px-6 py-3 bg-gray-50 border-t border-gray-100 text-center">
-            <a href="{{ route('dokter.cppt.index') }}" class="text-sm text-blue-600 hover:text-blue-800 font-medium hover:underline">
-                Buka Direktori Pasien Saya &rarr;
+                            </p>
+                        </div>
+                    </td>
+
+                    {{-- Aksi --}}
+                    <td class="px-6 py-5">
+                        <div class="flex items-center justify-center">
+                            <x-ui.action-button
+                                href="{{ route(
+                                    'dokter.cppt.show',
+                                    $cppt->pendaftaran->id_pendaftaran
+                                ) }}"
+                                color="yellow"
+                                title="Verifikasi CPPT"
+                            >
+                                <svg
+                                    class="h-4 w-4"
+                                    fill="none"
+                                    stroke="currentColor"
+                                    viewBox="0 0 24 24"
+                                    aria-hidden="true"
+                                >
+                                    <path
+                                        stroke-linecap="round"
+                                        stroke-linejoin="round"
+                                        stroke-width="2"
+                                        d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"
+                                    />
+                                </svg>
+                            </x-ui.action-button>
+                        </div>
+                    </td>
+                </tr>
+            @empty
+                <tr>
+                    <td colspan="5" class="px-6 py-12 text-center">
+                        <div class="flex flex-col items-center">
+                            <div
+                                class="flex h-12 w-12 items-center justify-center rounded-full bg-primary/10 text-primary"
+                                aria-hidden="true"
+                            >
+                                <svg
+                                    class="h-6 w-6"
+                                    fill="none"
+                                    stroke="currentColor"
+                                    viewBox="0 0 24 24"
+                                >
+                                    <path
+                                        stroke-linecap="round"
+                                        stroke-linejoin="round"
+                                        stroke-width="2"
+                                        d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"
+                                    />
+                                </svg>
+                            </div>
+
+                            <p class="mt-3 text-sm font-medium text-on-surface">
+                                Semua CPPT sudah diverifikasi
+                            </p>
+
+                            <p class="mt-1 text-sm text-on-surface-variant">
+                                Belum ada catatan baru yang memerlukan verifikasi Anda.
+                            </p>
+                        </div>
+                    </td>
+                </tr>
+            @endforelse
+        </x-ui.table>
+
+        <div
+            class="flex justify-center border-t border-outline-variant/20 bg-surface-container-low px-6 py-4"
+        >
+            <a
+                href="{{ route('dokter.cppt.index') }}"
+                class="inline-flex items-center gap-2 text-sm font-semibold text-primary transition-colors hover:text-primary-container focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/30"
+            >
+                <span>Buka direktori pasien saya</span>
+
+                <svg
+                    class="h-4 w-4"
+                    fill="none"
+                    stroke="currentColor"
+                    viewBox="0 0 24 24"
+                    aria-hidden="true"
+                >
+                    <path
+                        stroke-linecap="round"
+                        stroke-linejoin="round"
+                        stroke-width="2"
+                        d="M5 12h14m-6-6 6 6-6 6"
+                    />
+                </svg>
             </a>
         </div>
     </x-ui.card>
