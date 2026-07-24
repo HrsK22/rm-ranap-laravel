@@ -26,20 +26,37 @@ class CpptController extends Controller
 
     public function index(Request $request): View
     {
-        $search = $request->query('search');
+        $search = trim((string) $request->query('search', ''));
 
-        $pendaftarans = $this->cpptService->getActivePatients(10, $search);
+        $pendaftarans = $this->cpptService->getActivePatients(
+            10,
+            $search !== '' ? $search : null
+        );
 
-        return view('perawat.cppt.index', compact('pendaftarans', 'search'));
+        return view('perawat.cppt.index', compact(
+            'pendaftarans',
+            'search'
+        ));
     }
 
     public function show(Pendaftaran $pendaftaran): View
     {
-        $pendaftaran->load(['pasien', 'dpjp', 'kasur.ruangan']);
+        $pendaftaran->load([
+            'pasien',
+            'dpjp',
+            'kasur.ruangan',
+            'resumeMedis',
+            'rekamMedisBlockchain',
+        ]);
 
-        $cppts = $this->cpptService->getHistoryByPendaftaran($pendaftaran->id_pendaftaran);
+        $cppts = $this->cpptService->getHistoryByPendaftaran(
+            $pendaftaran->id_pendaftaran
+        );
 
-        return view('perawat.cppt.show', compact('pendaftaran', 'cppts'));
+        return view('perawat.cppt.show', compact(
+            'pendaftaran',
+            'cppts'
+        ));
     }
 
     public function create(Pendaftaran $pendaftaran): View|RedirectResponse

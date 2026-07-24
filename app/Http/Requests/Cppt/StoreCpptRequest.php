@@ -16,10 +16,10 @@ class StoreCpptRequest extends FormRequest
         return [
             // Data CPPT
             'waktu_catatan' => ['required', 'date'],
-            'subjektif' => ['nullable', 'string'],
-            'objektif' => ['nullable', 'string'],
-            'asesmen' => ['nullable', 'string'],
-            'plan' => ['nullable', 'string'],
+            'subjektif' => ['required', 'string'],
+            'objektif' => ['required', 'string'],
+            'asesmen' => ['required', 'string'],
+            'plan' => ['required', 'string'],
             'instruksi' => ['nullable', 'string'],
 
             // CID hasil upload IPFS dari prepare-ipfs

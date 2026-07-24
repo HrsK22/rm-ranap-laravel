@@ -9,6 +9,7 @@ use App\Models\User;
 use App\Services\Ipfs\IpfsService;
 use App\Services\Verifikasi\VerifikasiRekamMedisService;
 use Illuminate\Pagination\LengthAwarePaginator;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use RuntimeException;
@@ -20,8 +21,10 @@ class CpptService
         private readonly VerifikasiRekamMedisService $verifikasiService
     ) {}
 
-    public function getActivePatients(int $perPage = 10, ?string $search = null): LengthAwarePaginator
-    {
+    public function getActivePatients(
+        int $perPage = 10,
+        ?string $search = null
+    ): LengthAwarePaginator {
         $query = Pendaftaran::with([
                 'pasien',
                 'kasur.ruangan',
@@ -32,22 +35,7 @@ class CpptService
             ->whereIn('status_perawatan', ['Dirawat', 'Pulang'])
             ->where(function ($query) {
                 $query
-                    /*
-                    |--------------------------------------------------------------------------
-                    | Pasien yang masih dirawat
-                    |--------------------------------------------------------------------------
-                    | Tetap tampil agar Perawat dapat membuat CPPT selama Resume Medis
-                    | belum dibuat dan status blockchain belum dikunci.
-                    */
                     ->where('status_perawatan', 'Dirawat')
-
-                    /*
-                    |--------------------------------------------------------------------------
-                    | Pasien yang sudah pulang tetapi memiliki CPPT
-                    |--------------------------------------------------------------------------
-                    | Tetap tampil sebagai riwayat CPPT, terutama setelah Resume dibuat,
-                    | divalidasi Karu, atau menunggu finalisasi KRM.
-                    */
                     ->orWhere(function ($q) {
                         $q->where('status_perawatan', 'Pulang')
                             ->whereHas('cppts');
@@ -64,7 +52,9 @@ class CpptService
                         ]);
                     });
             })
-            ->orderByRaw("FIELD(status_perawatan, 'Dirawat', 'Pulang')")
+            ->orderByRaw(
+                "FIELD(status_perawatan, 'Dirawat', 'Pulang')"
+            )
             ->orderBy('tanggal_masuk', 'desc');
 
         if ($search) {
@@ -77,7 +67,9 @@ class CpptService
             });
         }
 
-        return $query->paginate($perPage);
+        return $query
+            ->paginate($perPage)
+            ->withQueryString();
     }
 
     public function getPatientsForDpjp(int $idDpjp, int $perPage = 10, ?string $search = null): LengthAwarePaginator
@@ -100,8 +92,9 @@ class CpptService
         return $query->paginate($perPage);
     }
 
-    public function getHistoryByPendaftaran(int $idPendaftaran)
-    {
+    public function getHistoryByPendaftaran(
+        int $idPendaftaran
+    ): Collection {
         return Cppt::with([
                 'pembuat',
                 'verifikator',
@@ -109,7 +102,8 @@ class CpptService
                 'koreksi',
             ])
             ->where('id_pendaftaran', $idPendaftaran)
-            ->orderBy('waktu_catatan', 'desc')
+            ->orderByDesc('waktu_catatan')
+            ->orderByDesc('id_cppt')
             ->get();
     }
 
