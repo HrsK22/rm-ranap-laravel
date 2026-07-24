@@ -1,242 +1,649 @@
 <x-layouts.app title="Edit Pendaftaran">
+
     <div class="w-full">
-        <x-ui.card title="Edit Data Pendaftaran" description="No. Registrasi: {{ $pendaftaran->no_registrasi }}">
-            
-            <form action="{{ route('admisi.pendaftaran.update', $pendaftaran->id_pendaftaran) }}" method="POST" class="space-y-6">
+        <x-ui.card
+            title="Edit Data Pendaftaran"
+            description="No. Registrasi: {{ $pendaftaran->no_registrasi }}"
+        >
+            <form
+                action="{{ route('admisi.pendaftaran.update', $pendaftaran->id_pendaftaran) }}"
+                method="POST"
+                class="space-y-10"
+            >
                 @csrf
                 @method('PUT')
 
-                <!-- Alert Info -->
-                <div class="p-4 bg-blue-50 text-blue-700 rounded-lg border border-blue-200 text-sm">
-                    <span class="font-semibold">Perhatian:</span> Anda hanya dapat mengubah <b>Ruangan/Kasur</b> dan <b>DPJP</b>. Jika terjadi kesalahan pada pemilihan Pasien atau Tanggal Masuk, silakan batalkan pendaftaran ini dan buat pendaftaran baru.
+                {{-- Informasi batas perubahan --}}
+                <div
+                    class="flex items-start gap-3 rounded-lg border border-primary/10 bg-primary/5 px-4 py-3"
+                >
+                    <span
+                        class="material-symbols-outlined mt-0.5 shrink-0 text-[20px] text-primary"
+                        aria-hidden="true"
+                    >
+                        info
+                    </span>
+
+                    <p class="text-sm leading-relaxed text-on-surface-variant">
+                        Anda hanya dapat mengubah
+                        <span class="font-semibold text-on-surface">
+                            Ruangan/Kasur
+                        </span>
+                        dan
+                        <span class="font-semibold text-on-surface">
+                            Dokter DPJP
+                        </span>.
+                        Jika terjadi kesalahan pada pasien atau waktu masuk,
+                        batalkan pendaftaran ini dan buat pendaftaran baru.
+                    </p>
                 </div>
 
-                <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
-                    
-                    <!-- ===================== -->
-                    <!-- 1. Pasien (Disabled)  -->
-                    <!-- ===================== -->
-                    <div class="space-y-2">
-                        <label class="block text-sm font-medium text-gray-700">Pasien <span class="text-xs text-gray-400 font-normal">(Tidak dapat diubah)</span></label>
-                        <div class="relative">
-                            <div class="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
-                                <svg class="h-5 w-5 text-gray-400" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z"></path></svg>
-                            </div>
-                            <input type="text" disabled readonly 
-                                class="w-full pl-10 pr-4 py-2 border border-gray-200 bg-gray-100 rounded-lg text-gray-500 cursor-not-allowed focus:outline-none text-sm" 
-                                value="{{ $pendaftaran->pasien->no_rm ?? '-' }} - {{ $pendaftaran->pasien->nama_lengkap ?? '-' }}">
-                        </div>
+                {{-- Identitas dan Penempatan --}}
+                <section aria-labelledby="identitas-penempatan-title">
+                    <div class="mb-6 flex items-center gap-3">
+                        <span
+                            class="h-1 w-12 shrink-0 rounded-full bg-primary"
+                            aria-hidden="true"
+                        ></span>
+
+                        <h3
+                            id="identitas-penempatan-title"
+                            class="shrink-0 text-sm font-bold uppercase tracking-wider text-on-surface"
+                        >
+                            Identitas & Penempatan
+                        </h3>
+
+                        <div
+                            class="h-px flex-1 bg-outline-variant/20"
+                            aria-hidden="true"
+                        ></div>
                     </div>
 
-                    <!-- ===================== -->
-                    <!-- 2. Pilihan Kasur/Bed  -->
-                    <!-- ===================== -->
-                    <div class="space-y-2">
-                        <label class="block text-sm font-medium text-gray-700">Ruangan & Kasur <span class="text-red-500">*</span></label>
-                        <div class="flex items-center space-x-2">
-                            <div class="relative flex-1">
-                                <div class="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
-                                    <svg class="h-5 w-5 text-gray-400" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 10h16M4 14h16M4 18h16"></path></svg>
+                    <div class="grid grid-cols-1 gap-6 md:grid-cols-2">
+
+                        {{-- Pasien tidak dapat diubah --}}
+                        <div>
+                            <label
+                                for="pasien_display"
+                                class="mb-2 block text-sm font-semibold text-on-surface"
+                            >
+                                Pasien
+
+                                <span class="ml-1 text-xs font-normal text-on-surface-variant">
+                                    (Tidak dapat diubah)
+                                </span>
+                            </label>
+
+                            <div class="relative">
+                                <div
+                                    class="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-3"
+                                    aria-hidden="true"
+                                >
+                                    <svg
+                                        class="h-5 w-5 text-outline"
+                                        fill="none"
+                                        stroke="currentColor"
+                                        viewBox="0 0 24 24"
+                                    >
+                                        <path
+                                            stroke-linecap="round"
+                                            stroke-linejoin="round"
+                                            stroke-width="2"
+                                            d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z"
+                                        />
+                                    </svg>
                                 </div>
-                                <input type="hidden" name="id_kasur" id="id_kasur" value="{{ old('id_kasur', $pendaftaran->id_kasur) }}">
-                                
-                                @php
-                                    $currentKasur = old('id_kasur', $pendaftaran->id_kasur);
-                                    $selectedKasurObj = $kasurs->firstWhere('id_kasur', $currentKasur);
-                                    $kasurDisplay = $selectedKasurObj ? ($selectedKasurObj->ruangan->nama_ruangan ?? '') . ' - Bed ' . $selectedKasurObj->nomor_kasur : '';
-                                @endphp
 
-                                <input type="text" id="kasur_display" readonly 
-                                    class="w-full pl-10 pr-4 py-2 border {{ $errors->has('id_kasur') ? 'border-red-500 bg-red-50' : 'border-gray-300 bg-gray-50' }} rounded-lg text-gray-700 cursor-not-allowed focus:outline-none text-sm" 
-                                    placeholder="Klik tombol cari untuk memilih kasur..." 
-                                    value="{{ $kasurDisplay }}">
+                                <input
+                                    type="text"
+                                    id="pasien_display"
+                                    value="{{ $pendaftaran->pasien->no_rm ?? '-' }} - {{ $pendaftaran->pasien->nama_lengkap ?? '-' }}"
+                                    disabled
+                                    readonly
+                                    class="w-full cursor-not-allowed rounded-lg border border-outline-variant/50 bg-surface-container-low py-2.5 pl-10 pr-4 text-sm text-on-surface-variant outline-none"
+                                >
                             </div>
-                            <x-ui.button type="button" variant="secondary" onclick="openSelectModal('modalKasur', 'searchKasur')" class="whitespace-nowrap">
-                                <svg class="w-4 h-4 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"></path></svg>
-                                Ubah
-                            </x-ui.button>
                         </div>
-                        @error('id_kasur') <p class="text-sm text-red-600">{{ $message }}</p> @enderror
-                    </div>
 
-                    <!-- ===================== -->
-                    <!-- 3. Pilihan DPJP       -->
-                    <!-- ===================== -->
-                    <div class="space-y-2">
-                        <label class="block text-sm font-medium text-gray-700">Dokter DPJP <span class="text-red-500">*</span></label>
-                        <div class="flex items-center space-x-2">
-                            <div class="relative flex-1">
-                                <div class="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
-                                    <svg class="h-5 w-5 text-gray-400" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z"></path></svg>
+                        {{-- Pilihan ruangan dan kasur --}}
+                        <div>
+                            <label
+                                for="kasur_display"
+                                class="mb-2 block text-sm font-semibold text-on-surface"
+                            >
+                                Ruangan & Kasur
+                            </label>
+
+                            <div class="flex flex-col gap-2 sm:flex-row">
+                                <div class="relative min-w-0 flex-1">
+                                    <div
+                                        class="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-3"
+                                        aria-hidden="true"
+                                    >
+                                        <svg
+                                            class="h-5 w-5 text-outline"
+                                            fill="none"
+                                            stroke="currentColor"
+                                            viewBox="0 0 24 24"
+                                        >
+                                            <path
+                                                stroke-linecap="round"
+                                                stroke-linejoin="round"
+                                                stroke-width="2"
+                                                d="M3 8v10M21 8v10M3 14h18M5 10h4v4H5zM11 10h8v4h-8z"
+                                            />
+                                        </svg>
+                                    </div>
+
+                                    <input
+                                        type="hidden"
+                                        name="id_kasur"
+                                        id="id_kasur"
+                                        value="{{ old('id_kasur', $pendaftaran->id_kasur) }}"
+                                    >
+
+                                    @php
+                                        $currentKasur = old(
+                                            'id_kasur',
+                                            $pendaftaran->id_kasur
+                                        );
+
+                                        $selectedKasurObj = $kasurs->firstWhere(
+                                            'id_kasur',
+                                            $currentKasur
+                                        );
+
+                                        $kasurDisplay = $selectedKasurObj
+                                            ? ($selectedKasurObj->ruangan->nama_ruangan ?? '')
+                                                . ' - Bed '
+                                                . $selectedKasurObj->nomor_kasur
+                                            : '';
+                                    @endphp
+
+                                    <input
+                                        type="text"
+                                        id="kasur_display"
+                                        value="{{ $kasurDisplay }}"
+                                        placeholder="Klik tombol ubah untuk memilih kasur..."
+                                        readonly
+                                        class="w-full cursor-not-allowed rounded-lg border py-2.5 pl-10 pr-4 text-sm text-on-surface outline-none transition-colors
+                                            {{ $errors->has('id_kasur')
+                                                ? 'border-error bg-error-container/30'
+                                                : 'border-outline-variant bg-surface-container-low'
+                                            }}"
+                                    >
                                 </div>
-                                <input type="hidden" name="id_dpjp" id="id_dpjp" value="{{ old('id_dpjp', $pendaftaran->id_dpjp) }}">
-                                
-                                @php
-                                    $currentDpjp = old('id_dpjp', $pendaftaran->id_dpjp);
-                                    $selectedDpjpObj = $dpjps->firstWhere('id_user', $currentDpjp);
-                                    $dpjpDisplay = $selectedDpjpObj ? $selectedDpjpObj->nama_lengkap : '';
-                                @endphp
 
-                                <input type="text" id="dpjp_display" readonly 
-                                    class="w-full pl-10 pr-4 py-2 border {{ $errors->has('id_dpjp') ? 'border-red-500 bg-red-50' : 'border-gray-300 bg-gray-50' }} rounded-lg text-gray-700 cursor-not-allowed focus:outline-none text-sm" 
-                                    placeholder="Klik tombol cari untuk memilih dokter..." 
-                                    value="{{ $dpjpDisplay }}">
+                                <x-ui.button
+                                    type="button"
+                                    variant="secondary"
+                                    onclick="openSelectModal('modalKasur', 'searchKasur')"
+                                    class="w-full shrink-0 whitespace-nowrap sm:w-auto"
+                                >
+                                    <svg
+                                        class="h-4 w-4"
+                                        fill="none"
+                                        stroke="currentColor"
+                                        viewBox="0 0 24 24"
+                                        aria-hidden="true"
+                                    >
+                                        <path
+                                            stroke-linecap="round"
+                                            stroke-linejoin="round"
+                                            stroke-width="2"
+                                            d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z"
+                                        />
+                                    </svg>
+
+                                    <span>Ubah</span>
+                                </x-ui.button>
                             </div>
-                            <x-ui.button type="button" variant="secondary" onclick="openSelectModal('modalDpjp', 'searchDpjp')" class="whitespace-nowrap">
-                                <svg class="w-4 h-4 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"></path></svg>
-                                Ubah
-                            </x-ui.button>
+
+                            @error('id_kasur')
+                                <p class="mt-1.5 text-sm text-error">
+                                    {{ $message }}
+                                </p>
+                            @enderror
                         </div>
-                        @error('id_dpjp') <p class="text-sm text-red-600">{{ $message }}</p> @enderror
+                    </div>
+                </section>
+
+                {{-- Penanggung Jawab dan Waktu Masuk --}}
+                <section aria-labelledby="penanggung-jawab-title">
+                    <div class="mb-6 flex items-center gap-3">
+                        <span
+                            class="h-1 w-12 shrink-0 rounded-full bg-primary"
+                            aria-hidden="true"
+                        ></span>
+
+                        <h3
+                            id="penanggung-jawab-title"
+                            class="shrink-0 text-sm font-bold uppercase tracking-wider text-on-surface"
+                        >
+                            Penanggung Jawab & Waktu Masuk
+                        </h3>
+
+                        <div
+                            class="h-px flex-1 bg-outline-variant/20"
+                            aria-hidden="true"
+                        ></div>
                     </div>
 
-                    <!-- ===================== -->
-                    <!-- 4. Tgl Masuk (Disabled)-->
-                    <!-- ===================== -->
-                    <x-forms.input 
-                        type="datetime-local" 
-                        name="tanggal_masuk_disabled" 
-                        label="Waktu Masuk Rawat Inap (Tidak dapat diubah)" 
-                        value="{{ $pendaftaran->tanggal_masuk->format('Y-m-d\TH:i') }}" 
-                        disabled 
-                    />
+                    <div class="grid grid-cols-1 gap-6 md:grid-cols-2">
 
-                </div>
+                        {{-- Pilihan DPJP --}}
+                        <div>
+                            <label
+                                for="dpjp_display"
+                                class="mb-2 block text-sm font-semibold text-on-surface"
+                            >
+                                Dokter DPJP
+                            </label>
 
-                <div class="flex justify-end space-x-3 pt-6 mt-6 border-t border-gray-100">
-                    <x-ui.button as="a" href="{{ route('admisi.pendaftaran.index') }}" variant="secondary">
+                            <div class="flex flex-col gap-2 sm:flex-row">
+                                <div class="relative min-w-0 flex-1">
+                                    <div
+                                        class="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-3"
+                                        aria-hidden="true"
+                                    >
+                                        <svg
+                                            class="h-5 w-5 text-outline"
+                                            fill="none"
+                                            stroke="currentColor"
+                                            viewBox="0 0 24 24"
+                                        >
+                                            <path
+                                                stroke-linecap="round"
+                                                stroke-linejoin="round"
+                                                stroke-width="2"
+                                                d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z"
+                                            />
+                                        </svg>
+                                    </div>
+
+                                    <input
+                                        type="hidden"
+                                        name="id_dpjp"
+                                        id="id_dpjp"
+                                        value="{{ old('id_dpjp', $pendaftaran->id_dpjp) }}"
+                                    >
+
+                                    @php
+                                        $currentDpjp = old(
+                                            'id_dpjp',
+                                            $pendaftaran->id_dpjp
+                                        );
+
+                                        $selectedDpjpObj = $dpjps->firstWhere(
+                                            'id_user',
+                                            $currentDpjp
+                                        );
+
+                                        $dpjpDisplay = $selectedDpjpObj
+                                            ? $selectedDpjpObj->nama_lengkap
+                                            : '';
+                                    @endphp
+
+                                    <input
+                                        type="text"
+                                        id="dpjp_display"
+                                        value="{{ $dpjpDisplay }}"
+                                        placeholder="Klik tombol ubah untuk memilih dokter..."
+                                        readonly
+                                        class="w-full cursor-not-allowed rounded-lg border py-2.5 pl-10 pr-4 text-sm text-on-surface outline-none transition-colors
+                                            {{ $errors->has('id_dpjp')
+                                                ? 'border-error bg-error-container/30'
+                                                : 'border-outline-variant bg-surface-container-low'
+                                            }}"
+                                    >
+                                </div>
+
+                                <x-ui.button
+                                    type="button"
+                                    variant="secondary"
+                                    onclick="openSelectModal('modalDpjp', 'searchDpjp')"
+                                    class="w-full shrink-0 whitespace-nowrap sm:w-auto"
+                                >
+                                    <svg
+                                        class="h-4 w-4"
+                                        fill="none"
+                                        stroke="currentColor"
+                                        viewBox="0 0 24 24"
+                                        aria-hidden="true"
+                                    >
+                                        <path
+                                            stroke-linecap="round"
+                                            stroke-linejoin="round"
+                                            stroke-width="2"
+                                            d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z"
+                                        />
+                                    </svg>
+
+                                    <span>Ubah</span>
+                                </x-ui.button>
+                            </div>
+
+                            @error('id_dpjp')
+                                <p class="mt-1.5 text-sm text-error">
+                                    {{ $message }}
+                                </p>
+                            @enderror
+                        </div>
+
+                        {{-- Waktu masuk tidak dapat diubah --}}
+                        <x-forms.input
+                            type="datetime-local"
+                            name="tanggal_masuk_disabled"
+                            label="Waktu Masuk Rawat Inap (Tidak dapat diubah)"
+                            value="{{ $pendaftaran->tanggal_masuk->format('Y-m-d\TH:i') }}"
+                            :disabled="true"
+                        />
+                    </div>
+                </section>
+
+                {{-- Aksi form --}}
+                <div
+                    class="flex flex-col-reverse gap-3 border-t border-outline-variant/20 pt-6 sm:flex-row sm:items-center sm:justify-end"
+                >
+                    <x-ui.button
+                        as="a"
+                        href="{{ route('admisi.pendaftaran.index') }}"
+                        variant="secondary"
+                        class="w-full sm:w-auto"
+                    >
                         Batal
                     </x-ui.button>
-                    <x-ui.button type="submit" variant="primary">
+
+                    <x-ui.button
+                        type="submit"
+                        variant="primary"
+                        class="w-full sm:w-auto"
+                    >
                         Perbarui Pendaftaran
                     </x-ui.button>
                 </div>
             </form>
-
         </x-ui.card>
     </div>
 
-    <!-- ============================================== -->
-    <!-- MODAL KASUR                                    -->
-    <!-- ============================================== -->
-    <x-ui.modal id="modalKasur" title="Pilih Ruangan & Kasur">
-        <div class="mb-4 relative">
-            <div class="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
-                <svg class="h-5 w-5 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"></path></svg>
+    {{-- Modal pemilihan kasur --}}
+    <x-ui.modal
+        id="modalKasur"
+        title="Pilih Ruangan & Kasur"
+    >
+        <div class="relative mb-4">
+            <div
+                class="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-3"
+                aria-hidden="true"
+            >
+                <svg
+                    class="h-5 w-5 text-outline"
+                    fill="none"
+                    stroke="currentColor"
+                    viewBox="0 0 24 24"
+                >
+                    <path
+                        stroke-linecap="round"
+                        stroke-linejoin="round"
+                        stroke-width="2"
+                        d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"
+                    />
+                </svg>
             </div>
-            <input type="text" id="searchKasur" onkeyup="filterList('searchKasur', 'listKasur', 'item-kasur', 'noResultKasur')" placeholder="Ketik nama ruangan atau nomor bed..." class="w-full pl-10 pr-4 py-2.5 border border-gray-300 rounded-lg focus:ring-blue-500 focus:border-blue-500 outline-none text-sm transition-colors">
+
+            <input
+                type="text"
+                id="searchKasur"
+                onkeyup="filterList('searchKasur', 'listKasur', 'item-kasur', 'noResultKasur')"
+                placeholder="Ketik nama ruangan atau nomor bed..."
+                class="w-full rounded-lg border border-outline-variant bg-surface-container-lowest py-2.5 pl-10 pr-4 text-sm text-on-surface outline-none transition-colors placeholder:text-outline focus:border-primary focus:ring-2 focus:ring-primary/20"
+            >
         </div>
 
-        <div class="border border-gray-200 rounded-lg overflow-hidden">
-            <ul id="listKasur" class="max-h-60 overflow-y-auto divide-y divide-gray-100 bg-white">
+        <div class="overflow-hidden rounded-lg border border-outline-variant/40">
+            <ul
+                id="listKasur"
+                class="max-h-60 divide-y divide-outline-variant/20 overflow-y-auto bg-surface-container-lowest"
+            >
                 @forelse($kasurs as $kasur)
-                    <li class="item-kasur p-3 hover:bg-blue-50 cursor-pointer transition-colors group flex items-center justify-between {{ $kasur->id_kasur == $pendaftaran->id_kasur ? 'bg-blue-50' : '' }}" 
-                        onclick="selectData('id_kasur', 'kasur_display', '{{ $kasur->id_kasur }}', '{{ addslashes($kasur->ruangan->nama_ruangan ?? '') }} - Bed {{ $kasur->nomor_kasur }}', 'modalKasur')">
+                    <li
+                        class="item-kasur group flex cursor-pointer items-center justify-between p-3 transition-colors hover:bg-primary/5
+                            {{ (int) $kasur->id_kasur === (int) $pendaftaran->id_kasur
+                                ? 'bg-primary/5'
+                                : ''
+                            }}"
+                        onclick="selectData(
+                            'id_kasur',
+                            'kasur_display',
+                            '{{ $kasur->id_kasur }}',
+                            '{{ addslashes($kasur->ruangan->nama_ruangan ?? '') }} - Bed {{ $kasur->nomor_kasur }}',
+                            'modalKasur'
+                        )"
+                    >
                         <div>
-                            <div class="font-bold text-gray-800 group-hover:text-blue-700 text-sm transition-colors">
-                                Bed {{ $kasur->nomor_kasur }}
-                                @if($kasur->id_kasur == $pendaftaran->id_kasur)
-                                    <span class="ml-2 text-xs font-normal text-blue-600 bg-blue-100 px-2 py-0.5 rounded-full">Bed Saat Ini</span>
+                            <div class="flex flex-wrap items-center gap-2">
+                                <span class="text-sm font-semibold text-on-surface transition-colors group-hover:text-primary">
+                                    Bed {{ $kasur->nomor_kasur }}
+                                </span>
+
+                                @if((int) $kasur->id_kasur === (int) $pendaftaran->id_kasur)
+                                    <span
+                                        class="rounded-full bg-primary/10 px-2 py-0.5 text-xs font-medium text-primary"
+                                    >
+                                        Bed Saat Ini
+                                    </span>
                                 @endif
                             </div>
-                            <div class="text-xs text-gray-500 mt-0.5">
-                                Ruangan: <span class="font-medium">{{ $kasur->ruangan->nama_ruangan ?? '-' }}</span>
+
+                            <div class="mt-1 text-xs text-on-surface-variant">
+                                Ruangan:
+                                <span class="font-medium">
+                                    {{ $kasur->ruangan->nama_ruangan ?? '-' }}
+                                </span>
                             </div>
                         </div>
                     </li>
                 @empty
-                    <li class="p-6 text-center text-gray-500 text-sm">Tidak ada kasur tersedia saat ini.</li>
+                    <li class="p-6 text-center text-sm text-on-surface-variant">
+                        Tidak ada kasur tersedia saat ini.
+                    </li>
                 @endforelse
-                <li id="noResultKasur" class="p-6 text-center text-gray-500 text-sm hidden">Kasur tidak ditemukan.</li>
+
+                @if($kasurs->isNotEmpty())
+                    <li
+                        id="noResultKasur"
+                        class="hidden p-6 text-center text-sm text-on-surface-variant"
+                    >
+                        Kasur tidak ditemukan.
+                    </li>
+                @endif
             </ul>
         </div>
     </x-ui.modal>
 
-    <!-- ============================================== -->
-    <!-- MODAL DPJP                                     -->
-    <!-- ============================================== -->
-    <x-ui.modal id="modalDpjp" title="Pilih Dokter DPJP">
-        <div class="mb-4 relative">
-            <div class="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
-                <svg class="h-5 w-5 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"></path></svg>
+    {{-- Modal pemilihan DPJP --}}
+    <x-ui.modal
+        id="modalDpjp"
+        title="Pilih Dokter DPJP"
+    >
+        <div class="relative mb-4">
+            <div
+                class="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-3"
+                aria-hidden="true"
+            >
+                <svg
+                    class="h-5 w-5 text-outline"
+                    fill="none"
+                    stroke="currentColor"
+                    viewBox="0 0 24 24"
+                >
+                    <path
+                        stroke-linecap="round"
+                        stroke-linejoin="round"
+                        stroke-width="2"
+                        d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"
+                    />
+                </svg>
             </div>
-            <input type="text" id="searchDpjp" onkeyup="filterList('searchDpjp', 'listDpjp', 'item-dpjp', 'noResultDpjp')" placeholder="Ketik nama dokter atau NIP..." class="w-full pl-10 pr-4 py-2.5 border border-gray-300 rounded-lg focus:ring-blue-500 focus:border-blue-500 outline-none text-sm transition-colors">
+
+            <input
+                type="text"
+                id="searchDpjp"
+                onkeyup="filterList('searchDpjp', 'listDpjp', 'item-dpjp', 'noResultDpjp')"
+                placeholder="Ketik nama dokter atau NIP..."
+                class="w-full rounded-lg border border-outline-variant bg-surface-container-lowest py-2.5 pl-10 pr-4 text-sm text-on-surface outline-none transition-colors placeholder:text-outline focus:border-primary focus:ring-2 focus:ring-primary/20"
+            >
         </div>
 
-        <div class="border border-gray-200 rounded-lg overflow-hidden">
-            <ul id="listDpjp" class="max-h-60 overflow-y-auto divide-y divide-gray-100 bg-white">
+        <div class="overflow-hidden rounded-lg border border-outline-variant/40">
+            <ul
+                id="listDpjp"
+                class="max-h-60 divide-y divide-outline-variant/20 overflow-y-auto bg-surface-container-lowest"
+            >
                 @forelse($dpjps as $dpjp)
-                    <li class="item-dpjp p-3 hover:bg-blue-50 cursor-pointer transition-colors group flex items-center justify-between {{ $dpjp->id_user == $pendaftaran->id_dpjp ? 'bg-blue-50' : '' }}" 
-                        onclick="selectData('id_dpjp', 'dpjp_display', '{{ $dpjp->id_user }}', '{{ addslashes($dpjp->nama_lengkap) }}', 'modalDpjp')">
+                    <li
+                        class="item-dpjp group flex cursor-pointer items-center justify-between p-3 transition-colors hover:bg-primary/5
+                            {{ (int) $dpjp->id_user === (int) $pendaftaran->id_dpjp
+                                ? 'bg-primary/5'
+                                : ''
+                            }}"
+                        onclick="selectData(
+                            'id_dpjp',
+                            'dpjp_display',
+                            '{{ $dpjp->id_user }}',
+                            '{{ addslashes($dpjp->nama_lengkap) }}',
+                            'modalDpjp'
+                        )"
+                    >
                         <div>
-                            <div class="font-bold text-gray-800 group-hover:text-blue-700 text-sm transition-colors">
-                                {{ $dpjp->nama_lengkap }}
-                                @if($dpjp->id_user == $pendaftaran->id_dpjp)
-                                    <span class="ml-2 text-xs font-normal text-blue-600 bg-blue-100 px-2 py-0.5 rounded-full">DPJP Saat Ini</span>
+                            <div class="flex flex-wrap items-center gap-2">
+                                <span class="text-sm font-semibold text-on-surface transition-colors group-hover:text-primary">
+                                    {{ $dpjp->nama_lengkap }}
+                                </span>
+
+                                @if((int) $dpjp->id_user === (int) $pendaftaran->id_dpjp)
+                                    <span
+                                        class="rounded-full bg-primary/10 px-2 py-0.5 text-xs font-medium text-primary"
+                                    >
+                                        DPJP Saat Ini
+                                    </span>
                                 @endif
                             </div>
-                            <div class="text-xs text-gray-500 mt-0.5">
+
+                            <div class="mt-1 text-xs text-on-surface-variant">
                                 NIP: {{ $dpjp->nip ?? '-' }}
                             </div>
                         </div>
                     </li>
                 @empty
-                    <li class="p-6 text-center text-gray-500 text-sm">Tidak ada data Dokter/DPJP.</li>
+                    <li class="p-6 text-center text-sm text-on-surface-variant">
+                        Tidak ada data Dokter/DPJP.
+                    </li>
                 @endforelse
-                <li id="noResultDpjp" class="p-6 text-center text-gray-500 text-sm hidden">Dokter tidak ditemukan.</li>
+
+                @if($dpjps->isNotEmpty())
+                    <li
+                        id="noResultDpjp"
+                        class="hidden p-6 text-center text-sm text-on-surface-variant"
+                    >
+                        Dokter tidak ditemukan.
+                    </li>
+                @endif
             </ul>
         </div>
     </x-ui.modal>
 
-    <!-- ============================================== -->
-    <!-- SCRIPT LOGIKA MODAL & PENCARIAN                -->
-    <!-- ============================================== -->
     @push('scripts')
-    <script>
-        function openSelectModal(modalId, searchInputId) {
-            const modal = document.getElementById(modalId);
-            const searchInput = document.getElementById(searchInputId);
-            
-            modal.classList.remove('hidden');
-            modal.classList.add('flex');
-            document.body.style.overflow = 'hidden';
+        <script>
+            /**
+             * Membuka modal pemilihan data dan memfokuskan input pencarian.
+             */
+            function openSelectModal(modalId, searchInputId) {
+                const modal = document.getElementById(modalId);
+                const searchInput = document.getElementById(searchInputId);
 
-            searchInput.value = '';
-            searchInput.dispatchEvent(new Event('keyup'));
-            setTimeout(() => searchInput.focus(), 100);
-        }
+                if (!modal || !searchInput) {
+                    return;
+                }
 
-        function selectData(hiddenInputId, displayInputId, value, text, modalId) {
-            document.getElementById(hiddenInputId).value = value;
-            document.getElementById(displayInputId).value = text;
-            
-            document.getElementById(modalId).classList.replace('flex', 'hidden');
-            document.body.style.overflow = '';
-        }
+                modal.classList.remove('hidden');
+                modal.classList.add('flex');
+                document.body.style.overflow = 'hidden';
 
-        function filterList(inputId, listContainerId, itemClassName, noResultId) {
-            let input = document.getElementById(inputId);
-            let filter = input.value.toLowerCase();
-            let ul = document.getElementById(listContainerId);
-            let li = ul.getElementsByClassName(itemClassName);
-            let hasVisibleItem = false;
+                searchInput.value = '';
+                searchInput.dispatchEvent(new Event('keyup'));
 
-            for (let i = 0; i < li.length; i++) {
-                let txtValue = li[i].textContent || li[i].innerText;
-                if (txtValue.toLowerCase().indexOf(filter) > -1) {
-                    li[i].style.display = "flex";
-                    hasVisibleItem = true;
-                } else {
-                    li[i].style.display = "none";
+                setTimeout(function () {
+                    searchInput.focus();
+                }, 100);
+            }
+
+            /**
+             * Mengisi hidden input dan input tampilan dari data yang dipilih.
+             */
+            function selectData(
+                hiddenInputId,
+                displayInputId,
+                value,
+                text,
+                modalId
+            ) {
+                const hiddenInput = document.getElementById(hiddenInputId);
+                const displayInput = document.getElementById(displayInputId);
+                const modal = document.getElementById(modalId);
+
+                if (!hiddenInput || !displayInput || !modal) {
+                    return;
+                }
+
+                hiddenInput.value = value;
+                displayInput.value = text;
+
+                modal.classList.remove('flex');
+                modal.classList.add('hidden');
+                document.body.style.overflow = '';
+            }
+
+            /**
+             * Menyaring daftar pilihan berdasarkan teks pencarian.
+             */
+            function filterList(
+                inputId,
+                listContainerId,
+                itemClassName,
+                noResultId
+            ) {
+                const input = document.getElementById(inputId);
+                const list = document.getElementById(listContainerId);
+                const noResult = document.getElementById(noResultId);
+
+                if (!input || !list) {
+                    return;
+                }
+
+                const keyword = input.value.toLowerCase();
+                const items = list.getElementsByClassName(itemClassName);
+                let hasVisibleItem = false;
+
+                for (let index = 0; index < items.length; index++) {
+                    const item = items[index];
+                    const text = item.textContent || item.innerText;
+                    const isVisible = text.toLowerCase().includes(keyword);
+
+                    item.style.display = isVisible ? 'flex' : 'none';
+
+                    if (isVisible) {
+                        hasVisibleItem = true;
+                    }
+                }
+
+                if (noResult) {
+                    noResult.style.display = hasVisibleItem
+                        ? 'none'
+                        : 'block';
                 }
             }
-
-            const noResultEl = document.getElementById(noResultId);
-            if (noResultEl) {
-                noResultEl.style.display = hasVisibleItem ? "none" : "block";
-            }
-        }
-    </script>
+        </script>
     @endpush
 
 </x-layouts.app>

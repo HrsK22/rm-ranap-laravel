@@ -1,38 +1,61 @@
 @props([
-    'name', 
-    'label' => null, 
-    'placeholder' => '', 
-    'value' => '', 
-    'rows' => 4, 
-    'required' => false, 
-    'disabled' => false
+    'name',
+    'label' => null,
+    'placeholder' => '',
+    'value' => '',
+    'rows' => 4,
+    'required' => false,
+    'disabled' => false,
 ])
 
 <div class="w-full">
-    <!-- Render Label jika prop 'label' dikirim -->
+    {{-- Label textarea --}}
     @if($label)
-        <label for="{{ $name }}" class="block text-sm font-medium text-gray-700 mb-2">
-            {{ $label }} 
-            @if($required) <span class="text-red-500">*</span> @endif
-        </label>
+        <div class="mb-2 flex items-center justify-between gap-3">
+            <label
+                for="{{ $name }}"
+                class="block text-sm font-medium leading-5 text-on-surface-variant"
+            >
+                {{ $label }}
+
+                @if($required)
+                    <span class="text-error">*</span>
+                @endif
+            </label>
+
+            {{-- Slot tambahan di samping label --}}
+            @if(isset($labelExtra))
+                {{ $labelExtra }}
+            @endif
+        </div>
     @endif
-    
-    <!-- Render Textarea Field -->
-    <textarea 
-        id="{{ $name }}" 
-        name="{{ $name }}" 
-        rows="{{ $rows }}"
-        placeholder="{{ $placeholder }}"
-        {{ $required ? 'required' : '' }}
-        {{ $disabled ? 'disabled' : '' }}
-        {{ $attributes->merge([
-            'class' => 'w-full px-4 py-2 border rounded-lg outline-none transition-colors focus:ring-2 focus:ring-blue-500 focus:border-blue-500 ' . 
-                       ($errors->has($name) ? 'border-red-500 bg-red-50' : 'border-gray-300')
-        ]) }}
-    >{{ old($name, $value) }}</textarea>
-    
-    <!-- Render Pesan Error Validasi Laravel Otomatis -->
+
+    <div class="relative rounded-lg">
+        {{-- Textarea field --}}
+        <textarea
+            id="{{ $name }}"
+            name="{{ $name }}"
+            rows="{{ $rows }}"
+            placeholder="{{ $placeholder }}"
+            {{ $required ? 'required' : '' }}
+            {{ $disabled ? 'disabled' : '' }}
+
+            {{ $attributes->merge([
+                'class' =>
+                    'w-full rounded-lg border bg-surface-container-lowest px-4 py-3 text-sm text-on-surface outline-none transition duration-200 placeholder:text-outline/60 ' .
+                    'focus:border-primary focus:ring-2 focus:ring-primary/20 ' .
+                    'disabled:cursor-not-allowed disabled:bg-surface-container disabled:text-outline ' .
+                    ($errors->has($name)
+                        ? 'border-error bg-error-container/20 focus:border-error focus:ring-error/20'
+                        : 'border-outline-variant')
+            ]) }}
+        >{{ old($name, $value) }}</textarea>
+    </div>
+
+    {{-- Pesan error validasi --}}
     @error($name)
-        <p class="mt-1 text-sm font-medium text-red-600">{{ $message }}</p>
+        <p class="mt-1.5 text-sm font-medium leading-5 text-error">
+            {{ $message }}
+        </p>
     @enderror
 </div>

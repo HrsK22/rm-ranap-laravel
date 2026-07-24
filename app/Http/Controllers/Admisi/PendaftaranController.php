@@ -21,21 +21,57 @@ class PendaftaranController extends Controller
 
     public function index(Request $request)
     {
-        $search = $request->query('search');
-        $pendaftarans = $this->service->getPaginated(10, $search);
-        
-        return view('admisi.pendaftaran.index', compact('pendaftarans', 'search'));
+        $search = trim((string) $request->query('search', ''));
+
+        $statusOptions = [
+            'Dirawat',
+            'Pulang',
+            'Dibatalkan',
+        ];
+
+        $status = trim((string) $request->query('status', ''));
+
+        // Abaikan nilai status yang tidak sesuai pilihan sistem.
+        if (!in_array($status, $statusOptions, true)) {
+            $status = null;
+        }
+
+        $pendaftarans = $this->service->getPaginated(
+            perPage: 10,
+            search: $search !== '' ? $search : null,
+            status: $status
+        );
+
+        return view('admisi.pendaftaran.index', compact(
+            'pendaftarans',
+            'search',
+            'status',
+            'statusOptions'
+        ));
     }
 
     public function create()
     {
-        $pasiens = Pasien::orderBy('nama_lengkap')->get();
-        // Hanya ambil kasur yang tersedia
-        $kasurs = Kasur::with('ruangan')->where('status', 'Tersedia')->get();
-        // Ambil user dengan role DPJP
+        $pasienAktifIds = Pendaftaran::query()
+            ->where('status_perawatan', 'Dirawat')
+            ->pluck('id_pasien');
+
+        $pasiens = Pasien::query()
+            ->whereNotIn('id_pasien', $pasienAktifIds)
+            ->orderBy('nama_lengkap')
+            ->get();
+
+        $kasurs = Kasur::with('ruangan')
+            ->where('status', 'Tersedia')
+            ->get();
+
         $dpjps = User::where('role', 'DPJP')->get();
 
-        return view('admisi.pendaftaran.create', compact('pasiens', 'kasurs', 'dpjps'));
+        return view('admisi.pendaftaran.create', compact(
+            'pasiens',
+            'kasurs',
+            'dpjps'
+        ));
     }
 
     public function store(StorePendaftaranRequest $request)
