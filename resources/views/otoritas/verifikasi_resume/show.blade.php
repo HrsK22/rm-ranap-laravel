@@ -1,32 +1,5 @@
 <x-layouts.app title="Audit Rekam Medis & Blockchain">
 
-    @if(session('success'))
-        <div class="mb-4 bg-green-50 border border-green-200 text-green-600 px-4 py-3 rounded-lg flex items-center">
-            <svg class="w-5 h-5 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"></path>
-            </svg>
-            {{ session('success') }}
-        </div>
-    @endif
-
-    @if(session('error'))
-        <div class="mb-4 bg-red-50 border border-red-200 text-red-600 px-4 py-3 rounded-lg flex items-center">
-            <svg class="w-5 h-5 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path>
-            </svg>
-            {{ session('error') }}
-        </div>
-    @endif
-
-    @if($errors->any())
-        <div class="mb-4 bg-red-50 border border-red-200 text-red-600 px-4 py-3 rounded-lg flex items-center">
-            <svg class="w-5 h-5 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path>
-            </svg>
-            {{ $errors->first() }}
-        </div>
-    @endif
-
     @php
         $rmb = $pendaftaran->rekamMedisBlockchain;
         $resumeAktif = $pendaftaran->resumeMedis;
@@ -68,584 +41,1311 @@
         $isKaru = $role === 'Kepala Ruangan';
         $isKRM = $role === 'Kepala Rekam Medis';
 
-        $karuSudahValidasi = in_array($statusChain, ['PENDING_KRM', 'FINALIZED'], true);
+        $karuSudahValidasi = in_array(
+            $statusChain,
+            ['PENDING_KRM', 'FINALIZED'],
+            true
+        );
+
         $krmSudahFinalisasi = $statusChain === 'FINALIZED';
+
+        /*
+        |--------------------------------------------------------------------------
+        | Resume versi terdahulu
+        |--------------------------------------------------------------------------
+        | Resume aktif ditampilkan lengkap pada bagian utama. Versi lainnya
+        | ditampilkan sebagai riwayat yang dapat dibuka untuk audit lengkap.
+        */
+        $resumeRiwayatLama = $resumeRiwayat
+            ->reject(function ($resumeItem) use ($resumeAktif) {
+                return $resumeAktif
+                    && $resumeItem->id_resume === $resumeAktif->id_resume;
+            })
+            ->values();
+
+        $ringkasanResumeFields = [
+            'indikasi_dirawat' => 'Indikasi Dirawat',
+            'diagnosa_masuk' => 'Diagnosa Masuk',
+            'ringkasan_riwayat_penyakit' => 'Ringkasan Riwayat Penyakit',
+            'pemeriksaan_fisik' => 'Pemeriksaan Fisik',
+        ];
+
+        $hasilPerawatanFields = [
+            'lab_usg_ekg_ctg' => 'Hasil Lab / USG / EKG',
+            'alergi' => 'Riwayat Alergi',
+            'diet' => 'Diet / Nutrisi',
+            'terapi_selama_dirawat' => 'Terapi Selama Dirawat',
+        ];
+
+        $kepulanganFields = [
+            'instruksi_edukasi' => 'Instruksi / Edukasi Saat Pulang',
+            'cara_pulang' => 'Cara Pulang',
+        ];
     @endphp
 
+    {{-- Notifikasi --}}
+    @if(session('success'))
+        <div
+            role="alert"
+            class="mb-6 flex items-start gap-3 rounded-lg border border-primary/20 bg-primary/10 px-4 py-3 text-sm font-medium text-primary"
+        >
+            <svg
+                class="mt-0.5 h-5 w-5 shrink-0"
+                fill="none"
+                stroke="currentColor"
+                viewBox="0 0 24 24"
+                aria-hidden="true"
+            >
+                <path
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                    stroke-width="2"
+                    d="M5 13l4 4L19 7"
+                />
+            </svg>
+
+            <p>{{ session('success') }}</p>
+        </div>
+    @endif
+
+    @if(session('error'))
+        <div
+            role="alert"
+            class="mb-6 flex items-start gap-3 rounded-lg border border-error/20 bg-error-container/30 px-4 py-3 text-sm font-medium text-error"
+        >
+            <svg
+                class="mt-0.5 h-5 w-5 shrink-0"
+                fill="none"
+                stroke="currentColor"
+                viewBox="0 0 24 24"
+                aria-hidden="true"
+            >
+                <path
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                    stroke-width="2"
+                    d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"
+                />
+            </svg>
+
+            <p>{{ session('error') }}</p>
+        </div>
+    @endif
+
+    @if($errors->any())
+        <div
+            role="alert"
+            class="mb-6 flex items-start gap-3 rounded-lg border border-error/20 bg-error-container/30 px-4 py-3 text-sm font-medium text-error"
+        >
+            <svg
+                class="mt-0.5 h-5 w-5 shrink-0"
+                fill="none"
+                stroke="currentColor"
+                viewBox="0 0 24 24"
+                aria-hidden="true"
+            >
+                <path
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                    stroke-width="2"
+                    d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"
+                />
+            </svg>
+
+            <p>{{ $errors->first() }}</p>
+        </div>
+    @endif
+
+    {{-- Header halaman --}}
+    <div class="mb-6 flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
+        <div>
+            <h1 class="text-2xl font-bold tracking-tight text-on-surface">
+                Audit dan Verifikasi Rekam Medis
+            </h1>
+
+            <p class="mt-1 text-sm text-on-surface-variant">
+                Periksa CPPT, Resume Medis, jejak koreksi, dan bukti integritas
+                sebelum melakukan otorisasi blockchain.
+            </p>
+        </div>
+
+        <x-ui.button
+            variant="secondary"
+            as="a"
+            href="{{ route('otoritas.verifikasi-resume.index') }}"
+            class="w-full sm:w-auto"
+        >
+            <svg
+                class="mr-2 h-4 w-4"
+                fill="none"
+                stroke="currentColor"
+                viewBox="0 0 24 24"
+                aria-hidden="true"
+            >
+                <path
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                    stroke-width="2"
+                    d="M15 19l-7-7 7-7"
+                />
+            </svg>
+
+            Kembali
+        </x-ui.button>
+    </div>
+
+    {{-- Ringkasan pasien dan dokumen --}}
     <x-ui.card>
-        <div class="flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
-            <div>
-                <h2 class="text-xl font-bold text-gray-800">
-                    {{ $pendaftaran->pasien->nama_lengkap }}
-                    <span class="text-gray-500 font-normal text-base">
-                        (RM: {{ $pendaftaran->pasien->no_rm }})
-                    </span>
-                </h2>
+        <div class="flex flex-col gap-5">
 
-                <p class="text-sm text-gray-600 mt-1">
-                    No. Reg:
-                    <span class="font-medium">{{ $pendaftaran->no_registrasi }}</span>
-                    |
-                    DPJP:
-                    <span class="font-medium">{{ $pendaftaran->dpjp->nama_lengkap ?? '-' }}</span>
-                </p>
+            {{-- Identitas pasien dan status dokumen --}}
+            <div class="flex flex-col gap-5 lg:flex-row lg:items-start lg:justify-between">
 
-                <div class="mt-3 flex flex-wrap gap-2">
-                    <span class="inline-flex items-center px-2 py-1 rounded-full text-xs font-semibold bg-gray-50 text-gray-700 border border-gray-200">
-                        Perawatan: {{ $pendaftaran->status_perawatan }}
-                    </span>
+            {{-- Identitas pasien --}}
+            <div class="flex items-start gap-3">
+                <div
+                    class="flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-primary/20 bg-primary/10 text-primary"
+                    aria-hidden="true"
+                >
+                    <svg
+                        class="h-6 w-6"
+                        fill="none"
+                        stroke="currentColor"
+                        viewBox="0 0 24 24"
+                    >
+                        <path
+                            stroke-linecap="round"
+                            stroke-linejoin="round"
+                            stroke-width="2"
+                            d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z"
+                        />
+                    </svg>
+                </div>
+
+                <div class="min-w-0">
+                    <h2 class="wrap-break-words text-xl font-bold text-on-surface">
+                        {{ $pendaftaran->pasien->nama_lengkap }}
+                    </h2>
+
+                    <p class="mt-1 text-sm text-on-surface-variant">
+                        No. RM:
+                        <span class="font-semibold text-on-surface">
+                            {{ $pendaftaran->pasien->no_rm }}
+                        </span>
+                    </p>
+                </div>
+            </div>
+
+                {{-- Status dokumen --}}
+                <div class="flex flex-wrap items-center gap-2">
+                    <x-ui.badge color="gray">
+                        {{ $pendaftaran->status_perawatan }}
+                    </x-ui.badge>
 
                     @if($statusChain === 'ACTIVE')
-                        <span class="inline-flex items-center px-2 py-1 rounded-full text-xs font-semibold bg-gray-50 text-gray-700 border border-gray-200">
-                            Blockchain: ACTIVE
-                        </span>
+                        <x-ui.badge color="gray">
+                            Blockchain: Active
+                        </x-ui.badge>
                     @elseif($statusChain === 'PENDING_KRM')
-                        <span class="inline-flex items-center px-2 py-1 rounded-full text-xs font-semibold bg-blue-50 text-blue-700 border border-blue-200">
-                            Blockchain: PENDING_KRM
-                        </span>
+                        <x-ui.badge color="yellow">
+                            Blockchain: Pending KRM
+                        </x-ui.badge>
                     @elseif($statusChain === 'FINALIZED')
-                        <span class="inline-flex items-center px-2 py-1 rounded-full text-xs font-semibold bg-green-50 text-green-700 border border-green-200">
-                            Blockchain: FINALIZED
-                        </span>
+                        <x-ui.badge color="green">
+                            Blockchain: Finalized
+                        </x-ui.badge>
                     @endif
 
                     @if($resumeAktif)
                         @if($resumeAktif->is_koreksi)
-                            <span class="inline-flex items-center px-2 py-1 rounded-full text-xs font-semibold bg-blue-50 text-blue-700 border border-blue-200">
+                            <x-ui.badge color="blue">
                                 Resume Aktif: Koreksi
-                            </span>
+                            </x-ui.badge>
                         @else
-                            <span class="inline-flex items-center px-2 py-1 rounded-full text-xs font-semibold bg-gray-50 text-gray-700 border border-gray-200">
+                            <x-ui.badge color="gray">
                                 Resume Aktif: Awal
-                            </span>
+                            </x-ui.badge>
                         @endif
                     @endif
                 </div>
             </div>
 
-            <x-ui.button variant="secondary" as="a" href="{{ route('otoritas.verifikasi-resume.index') }}">
-                Kembali
-            </x-ui.button>
+            {{-- Detail registrasi --}}
+            <div class="grid grid-cols-1 gap-5 border-t border-outline-variant/20 pt-5 sm:grid-cols-2 lg:grid-cols-3">
+
+                {{-- Nomor registrasi --}}
+                <div>
+                    <p class="text-xs font-semibold uppercase tracking-wide text-on-surface-variant">
+                        Nomor Registrasi
+                    </p>
+
+                    <p class="mt-1 font-mono text-sm font-semibold text-on-surface">
+                        {{ $pendaftaran->no_registrasi }}
+                    </p>
+                </div>
+
+                {{-- DPJP --}}
+                <div>
+                    <p class="text-xs font-semibold uppercase tracking-wide text-on-surface-variant">
+                        Dokter Penanggung Jawab
+                    </p>
+
+                    <p class="mt-1 text-sm font-medium text-on-surface">
+                        {{ $pendaftaran->dpjp->nama_lengkap ?? '-' }}
+                    </p>
+                </div>
+
+                {{-- Jumlah riwayat Resume --}}
+                <div>
+                    <p class="text-xs font-semibold uppercase tracking-wide text-on-surface-variant">
+                        Versi Resume Terdahulu
+                    </p>
+
+                    <p class="mt-1 text-sm font-medium text-on-surface">
+                        {{ $resumeRiwayatLama->count() }} dokumen
+                    </p>
+                </div>
+            </div>
         </div>
     </x-ui.card>
 
-    <x-ui.card title="1. Riwayat CPPT Lengkap" noPadding>
-        <div class="overflow-x-auto max-h-96 overflow-y-auto">
-            <table class="w-full text-left whitespace-nowrap">
-                <thead class="sticky top-0 bg-white">
-                    <tr class="bg-gray-50 text-gray-600 text-sm border-b border-gray-200">
-                        <th class="py-2 px-6 font-semibold w-52">Waktu & Profesi</th>
-                        <th class="py-2 px-6 font-semibold">SOAP, Instruksi, dan Status</th>
-                    </tr>
-                </thead>
+    {{-- Progres otorisasi blockchain --}}
+    <x-ui.card
+        title="Progres Otorisasi Blockchain"
+        description="Dokumen melewati validasi Kepala Ruangan sebelum difinalisasi Kepala Rekam Medis."
+    >
+        <div class="grid grid-cols-1 gap-5 lg:grid-cols-2">
+            {{-- Tahap Karu --}}
+            <div
+                class="rounded-xl border p-5 {{ $karuSudahValidasi
+                    ? 'border-primary/20 bg-primary/5'
+                    : 'border-outline-variant/30 bg-surface-container-low' }}"
+            >
+                <div class="flex items-start justify-between gap-4">
+                    <div>
+                        <p class="text-xs font-semibold uppercase tracking-wide text-on-surface-variant">
+                            Tahap 1
+                        </p>
 
-                <tbody class="text-sm text-gray-600 divide-y divide-gray-100">
-                    @forelse($pendaftaran->cppts as $cppt)
-                        @php
-                            $isCpptAktif = $cppt->relationLoaded('koreksi')
-                                ? $cppt->koreksi === null
-                                : (method_exists($cppt, 'isAktif') ? $cppt->isAktif() : true);
-                        @endphp
+                        <h3 class="mt-1 font-semibold text-on-surface">
+                            Validasi Kepala Ruangan
+                        </h3>
+                    </div>
 
-                        <tr class="align-top hover:bg-gray-50">
-                            <td class="py-3 px-6">
-                                <p class="font-bold text-gray-800">
-                                    {{ $cppt->waktu_catatan?->format('d M Y, H:i') ?? '-' }}
+                    @if($karuSudahValidasi)
+                        <x-ui.badge color="blue">
+                            Terkonfirmasi
+                        </x-ui.badge>
+                    @else
+                        <x-ui.badge color="gray">
+                            Menunggu
+                        </x-ui.badge>
+                    @endif
+                </div>
+
+                <p class="mt-4 text-sm text-on-surface-variant">
+                    {{ $karuSudahValidasi
+                        ? 'Dokumen telah divalidasi oleh Kepala Ruangan.'
+                        : 'Dokumen belum memperoleh validasi Kepala Ruangan.' }}
+                </p>
+
+                <div class="mt-4 space-y-3 border-t border-outline-variant/20 pt-4">
+                    <div>
+                        <p class="text-xs font-semibold uppercase tracking-wide text-on-surface-variant">
+                            Wallet Karu
+                        </p>
+
+                        <p class="mt-1 break-all font-mono text-xs text-on-surface">
+                            {{ $karuSudahValidasi
+                                ? ($rmb?->wallet_karu ?? '-')
+                                : '-' }}
+                        </p>
+                    </div>
+
+                    <div>
+                        <p class="text-xs font-semibold uppercase tracking-wide text-on-surface-variant">
+                            Transaction Hash
+                        </p>
+
+                        <p class="mt-1 break-all font-mono text-xs text-on-surface">
+                            {{ $karuSudahValidasi
+                                ? ($rmb?->tx_hash_karu ?? '-')
+                                : '-' }}
+                        </p>
+                    </div>
+                </div>
+            </div>
+
+            {{-- Tahap KRM --}}
+            <div
+                class="rounded-xl border p-5 {{ $krmSudahFinalisasi
+                    ? 'border-primary/20 bg-primary/5'
+                    : 'border-outline-variant/30 bg-surface-container-low' }}"
+            >
+                <div class="flex items-start justify-between gap-4">
+                    <div>
+                        <p class="text-xs font-semibold uppercase tracking-wide text-on-surface-variant">
+                            Tahap 2
+                        </p>
+
+                        <h3 class="mt-1 font-semibold text-on-surface">
+                            Finalisasi Kepala Rekam Medis
+                        </h3>
+                    </div>
+
+                    @if($krmSudahFinalisasi)
+                        <x-ui.badge color="green">
+                            Finalized
+                        </x-ui.badge>
+                    @else
+                        <x-ui.badge color="gray">
+                            Menunggu
+                        </x-ui.badge>
+                    @endif
+                </div>
+
+                <p class="mt-4 text-sm text-on-surface-variant">
+                    {{ $krmSudahFinalisasi
+                        ? 'Dokumen telah difinalisasi dan dikunci.'
+                        : 'Dokumen belum memperoleh finalisasi Kepala Rekam Medis.' }}
+                </p>
+
+                <div class="mt-4 space-y-3 border-t border-outline-variant/20 pt-4">
+                    <div>
+                        <p class="text-xs font-semibold uppercase tracking-wide text-on-surface-variant">
+                            Wallet KRM
+                        </p>
+
+                        <p class="mt-1 break-all font-mono text-xs text-on-surface">
+                            {{ $krmSudahFinalisasi
+                                ? ($rmb?->wallet_krm ?? '-')
+                                : '-' }}
+                        </p>
+                    </div>
+
+                    <div>
+                        <p class="text-xs font-semibold uppercase tracking-wide text-on-surface-variant">
+                            Transaction Hash
+                        </p>
+
+                        <p class="mt-1 break-all font-mono text-xs text-on-surface">
+                            {{ $krmSudahFinalisasi
+                                ? ($rmb?->tx_hash_krm ?? '-')
+                                : '-' }}
+                        </p>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </x-ui.card>
+
+    {{-- Seluruh riwayat CPPT --}}
+    <x-ui.card
+        title="Riwayat CPPT Lengkap"
+        description="Menampilkan CPPT asli, CPPT koreksi, status aktif, dan jejak verifikasi DPJP."
+        :noPadding="true"
+    >
+        <div class="max-h-160 overflow-auto">
+            <x-ui.table
+                :headers="[
+                    [
+                        'label' => 'Waktu dan Petugas',
+                        'classes' => 'w-60',
+                    ],
+                    'SOAP, Instruksi, dan Bukti Integritas',
+                ]"
+            >
+                @forelse($pendaftaran->cppts as $cppt)
+                    @php
+                        $isCpptAktif = $cppt->relationLoaded('koreksi')
+                            ? $cppt->koreksi === null
+                            : (
+                                method_exists($cppt, 'isAktif')
+                                    ? $cppt->isAktif()
+                                    : true
+                            );
+                    @endphp
+
+                    <tr
+                        class="align-top transition-colors odd:bg-surface-container-lowest even:bg-surface hover:bg-primary/5"
+                    >
+                        {{-- Waktu dan petugas --}}
+                        <td class="whitespace-normal px-6 py-5">
+                            <p class="font-semibold text-on-surface">
+                                {{ $cppt->waktu_catatan?->format('d M Y') ?? '-' }}
+                            </p>
+
+                            <p class="mt-1 text-sm font-medium text-primary">
+                                {{ $cppt->waktu_catatan?->format('H:i') ?? '-' }}
+                                WIB
+                            </p>
+
+                            <div class="mt-4">
+                                <p class="text-xs font-semibold uppercase tracking-wide text-on-surface-variant">
+                                    {{ $cppt->pembuat->role ?? '-' }}
                                 </p>
 
-                                <p class="text-xs text-gray-500 mt-1">
-                                    {{ $cppt->pembuat->role ?? '-' }} - {{ $cppt->pembuat->nama_lengkap ?? '-' }}
+                                <p class="mt-1 text-sm font-medium text-on-surface">
+                                    {{ $cppt->pembuat->nama_lengkap ?? '-' }}
                                 </p>
+                            </div>
 
-                                <div class="mt-3 space-y-1">
-                                    @if($cppt->is_koreksi)
-                                        <span class="inline-flex items-center px-2 py-1 rounded-full text-xs font-semibold bg-blue-50 text-blue-700 border border-blue-200">
-                                            CPPT Koreksi
-                                        </span>
+                            <div class="mt-4 flex flex-wrap gap-2">
+                                @if($cppt->is_koreksi)
+                                    <x-ui.badge color="blue">
+                                        CPPT Koreksi
+                                    </x-ui.badge>
+                                @else
+                                    <x-ui.badge color="gray">
+                                        CPPT Asli
+                                    </x-ui.badge>
+                                @endif
 
-                                        @if($cppt->cpptAsal)
-                                            <p class="text-xs text-gray-500">
-                                                Koreksi dari CPPT #{{ $cppt->cpptAsal->id_cppt }}
-                                            </p>
-                                        @endif
-                                    @else
-                                        <span class="inline-flex items-center px-2 py-1 rounded-full text-xs font-semibold bg-gray-50 text-gray-700 border border-gray-200">
-                                            CPPT Asli
-                                        </span>
-                                    @endif
+                                @if($isCpptAktif)
+                                    <x-ui.badge color="green">
+                                        Aktif
+                                    </x-ui.badge>
+                                @else
+                                    <x-ui.badge color="yellow">
+                                        Sudah Dikoreksi
+                                    </x-ui.badge>
+                                @endif
 
-                                    @if($isCpptAktif)
-                                        <span class="inline-flex items-center px-2 py-1 rounded-full text-xs font-semibold bg-green-50 text-green-700 border border-green-200">
-                                            Aktif
-                                        </span>
-                                    @else
-                                        <span class="inline-flex items-center px-2 py-1 rounded-full text-xs font-semibold bg-yellow-50 text-yellow-700 border border-yellow-200">
-                                            Sudah Dikoreksi
-                                        </span>
-                                    @endif
+                                @if($cppt->is_verified_dpjp)
+                                    <x-ui.badge color="green">
+                                        Terverifikasi DPJP
+                                    </x-ui.badge>
+                                @else
+                                    <x-ui.badge color="red">
+                                        Belum Verifikasi DPJP
+                                    </x-ui.badge>
+                                @endif
+                            </div>
 
-                                    @if($cppt->is_verified_dpjp)
-                                        <span class="inline-flex items-center px-2 py-1 rounded-full text-xs font-semibold bg-green-50 text-green-700 border border-green-200">
-                                            Terverifikasi DPJP
+                            @if($cppt->is_koreksi && $cppt->cpptAsal)
+                                <div class="mt-3 rounded-lg border border-primary/15 bg-primary/5 px-3 py-2">
+                                    <p class="text-xs text-on-surface-variant">
+                                        Mengoreksi catatan
+                                        <span class="font-semibold text-on-surface">
+                                            {{ $cppt->cpptAsal->waktu_catatan?->format('d M Y, H:i') ?? '-' }}
+                                            WIB
                                         </span>
-                                    @else
-                                        <span class="inline-flex items-center px-2 py-1 rounded-full text-xs font-semibold bg-red-50 text-red-700 border border-red-200">
-                                            Belum Verifikasi DPJP
-                                        </span>
+                                    </p>
+
+                                    @if($cppt->cpptAsal->pembuat)
+                                        <p class="mt-1 text-xs text-on-surface-variant">
+                                            Dibuat oleh
+                                            <span class="font-medium text-on-surface">
+                                                {{ $cppt->cpptAsal->pembuat->nama_lengkap ?? '-' }}
+                                            </span>
+                                        </p>
                                     @endif
                                 </div>
-                            </td>
+                            @endif
+                        </td>
 
-                            <td class="py-3 px-6 whitespace-normal">
-                                <div class="space-y-1">
-                                    <p><strong>S:</strong> {{ $cppt->subjektif ?: '-' }}</p>
-                                    <p><strong>O:</strong> {{ $cppt->objektif ?: '-' }}</p>
-                                    <p><strong>A:</strong> {{ $cppt->asesmen ?: '-' }}</p>
-                                    <p><strong>P:</strong> {{ $cppt->plan ?: '-' }}</p>
+                        {{-- SOAP dan integritas --}}
+                        <td class="min-w-180 whitespace-normal px-6 py-5">
+                            <div class="grid grid-cols-1 gap-3 lg:grid-cols-2">
+                                <div class="rounded-lg border border-outline-variant/20 bg-surface-container-lowest p-3">
+                                    <p class="text-xs font-bold uppercase tracking-wide text-primary">
+                                        Subjektif
+                                    </p>
+
+                                    <p class="mt-1 whitespace-pre-line text-sm leading-6 text-on-surface">{{ trim($cppt->subjektif ?: '-') }}</p>
+                                </div>
+
+                                <div class="rounded-lg border border-outline-variant/20 bg-surface-container-lowest p-3">
+                                    <p class="text-xs font-bold uppercase tracking-wide text-primary">
+                                        Objektif
+                                    </p>
+
+                                    <p class="mt-1 whitespace-pre-line text-sm leading-6 text-on-surface">{{ trim($cppt->objektif ?: '-') }}</p>
+                                </div>
+
+                                <div class="rounded-lg border border-outline-variant/20 bg-surface-container-lowest p-3">
+                                    <p class="text-xs font-bold uppercase tracking-wide text-primary">
+                                        Asesmen
+                                    </p>
+
+                                    <p class="mt-1 whitespace-pre-line text-sm leading-6 text-on-surface">{{ trim($cppt->asesmen ?: '-') }}</p>
+                                </div>
+
+                                <div class="rounded-lg border border-outline-variant/20 bg-surface-container-lowest p-3">
+                                    <p class="text-xs font-bold uppercase tracking-wide text-primary">
+                                        Plan
+                                    </p>
+
+                                    <p class="mt-1 whitespace-pre-line text-sm leading-6 text-on-surface">{{ trim($cppt->plan ?: '-') }}</p>
                                 </div>
 
                                 @if($cppt->instruksi)
-                                    <div class="mt-2 p-2 bg-yellow-50 rounded border border-yellow-100 text-yellow-800 text-xs">
-                                        <span class="font-bold block mb-1">Instruksi:</span>
-                                        {{ $cppt->instruksi }}
+                                    <div class="rounded-lg border border-amber-200 bg-amber-50 p-3 lg:col-span-2">
+                                        <p class="text-xs font-bold uppercase tracking-wide text-amber-800">
+                                            Instruksi Medis
+                                        </p>
+
+                                        <p class="mt-1 whitespace-pre-line text-sm leading-6 text-amber-900">{{ trim($cppt->instruksi) }}</p>
                                     </div>
                                 @endif
 
-                                <div class="mt-3 text-xs text-gray-500 space-y-1">
-                                    @if($cppt->cid_ipfs)
-                                        <p>
-                                            <span class="font-semibold">CID IPFS:</span>
-                                            <span class="font-mono break-all">{{ $cppt->cid_ipfs }}</span>
+                                @if(
+                                    $cppt->cid_ipfs
+                                    || $cppt->tx_hash
+                                    || $cppt->tx_hash_verif_dpjp
+                                    || $cppt->blockchain_cppt_index !== null
+                                )
+                                    <div class="rounded-lg border border-outline-variant/20 bg-surface-container-low p-3 lg:col-span-2">
+                                        <p class="mb-3 text-xs font-bold uppercase tracking-wide text-on-surface-variant">
+                                            Bukti Integritas
                                         </p>
-                                    @endif
 
-                                    @if($cppt->tx_hash)
-                                        <p>
-                                            <span class="font-semibold">Tx Submit:</span>
-                                            <span class="font-mono break-all">{{ $cppt->tx_hash }}</span>
-                                        </p>
-                                    @endif
+                                        <div class="grid grid-cols-1 gap-3 xl:grid-cols-2">
+                                            @if($cppt->cid_ipfs)
+                                                <div class="min-w-0">
+                                                    <p class="text-xs font-semibold text-on-surface">
+                                                        CID IPFS
+                                                    </p>
 
-                                    @if($cppt->tx_hash_verif_dpjp)
-                                        <p>
-                                            <span class="font-semibold">Tx Verifikasi DPJP:</span>
-                                            <span class="font-mono break-all">{{ $cppt->tx_hash_verif_dpjp }}</span>
-                                        </p>
-                                    @endif
+                                                    <p class="mt-1 break-all font-mono text-xs text-on-surface-variant">
+                                                        {{ $cppt->cid_ipfs }}
+                                                    </p>
+                                                </div>
+                                            @endif
 
-                                    @if($cppt->blockchain_cppt_index !== null)
-                                        <p>
-                                            <span class="font-semibold">Index Blockchain:</span>
-                                            <span class="font-mono">{{ $cppt->blockchain_cppt_index }}</span>
-                                        </p>
-                                    @endif
-                                </div>
-                            </td>
-                        </tr>
-                    @empty
-                        <tr>
-                            <td colspan="2" class="py-6 text-center text-gray-500">
-                                Tidak ada riwayat CPPT.
-                            </td>
-                        </tr>
-                    @endforelse
-                </tbody>
-            </table>
+                                            @if($cppt->tx_hash)
+                                                <div class="min-w-0">
+                                                    <p class="text-xs font-semibold text-on-surface">
+                                                        Tx Submit
+                                                    </p>
+
+                                                    <p class="mt-1 break-all font-mono text-xs text-on-surface-variant">
+                                                        {{ $cppt->tx_hash }}
+                                                    </p>
+                                                </div>
+                                            @endif
+
+                                            @if($cppt->tx_hash_verif_dpjp)
+                                                <div class="min-w-0">
+                                                    <p class="text-xs font-semibold text-on-surface">
+                                                        Tx Verifikasi DPJP
+                                                    </p>
+
+                                                    <p class="mt-1 break-all font-mono text-xs text-on-surface-variant">
+                                                        {{ $cppt->tx_hash_verif_dpjp }}
+                                                    </p>
+                                                </div>
+                                            @endif
+
+                                            @if($cppt->blockchain_cppt_index !== null)
+                                                <div>
+                                                    <p class="text-xs font-semibold text-on-surface">
+                                                        Index Blockchain
+                                                    </p>
+
+                                                    <p class="mt-1 font-mono text-xs text-on-surface-variant">
+                                                        {{ $cppt->blockchain_cppt_index }}
+                                                    </p>
+                                                </div>
+                                            @endif
+                                        </div>
+                                    </div>
+                                @endif
+                            </div>
+                        </td>
+                    </tr>
+                @empty
+                    <tr>
+                        <td colspan="2" class="px-6 py-12 text-center">
+                            <p class="text-sm font-medium text-on-surface">
+                                Belum ada riwayat CPPT
+                            </p>
+
+                            <p class="mt-1 text-sm text-on-surface-variant">
+                                Catatan perkembangan pasien belum tersedia.
+                            </p>
+                        </td>
+                    </tr>
+                @endforelse
+            </x-ui.table>
         </div>
     </x-ui.card>
 
-    <x-ui.card title="2. Resume Medis Aktif">
+    {{-- Resume Medis aktif --}}
+    <x-ui.card
+        title="Resume Medis Aktif"
+        description="Versi Resume Medis terbaru yang menjadi dasar proses otorisasi."
+    >
         @if($resumeAktif)
-            <div class="mb-5 flex flex-wrap gap-2">
+            <div class="mb-6 flex flex-wrap gap-2">
                 @if($resumeAktif->is_koreksi)
-                    <span class="inline-flex items-center px-2 py-1 rounded-full text-xs font-semibold bg-blue-50 text-blue-700 border border-blue-200">
+                    <x-ui.badge color="blue">
                         Resume Koreksi
-                    </span>
-
-                    @if($resumeAktif->resumeAsal)
-                        <span class="inline-flex items-center px-2 py-1 rounded-full text-xs font-semibold bg-gray-50 text-gray-700 border border-gray-200">
-                            Koreksi dari Resume #{{ $resumeAktif->resumeAsal->id_resume }}
-                        </span>
-                    @endif
+                    </x-ui.badge>
                 @else
-                    <span class="inline-flex items-center px-2 py-1 rounded-full text-xs font-semibold bg-gray-50 text-gray-700 border border-gray-200">
+                    <x-ui.badge color="gray">
                         Resume Awal
-                    </span>
+                    </x-ui.badge>
                 @endif
 
-                <span class="inline-flex items-center px-2 py-1 rounded-full text-xs font-semibold bg-green-50 text-green-700 border border-green-200">
+                <x-ui.badge color="green">
                     Resume Aktif
-                </span>
+                </x-ui.badge>
 
-                <span class="inline-flex items-center px-2 py-1 rounded-full text-xs font-semibold bg-gray-50 text-gray-700 border border-gray-200">
-                    Riwayat Resume: {{ $resumeRiwayat->count() }}
-                </span>
+                <x-ui.badge color="gray">
+                    Versi Terdahulu: {{ $resumeRiwayatLama->count() }}
+                </x-ui.badge>
             </div>
 
-            <div class="grid grid-cols-1 md:grid-cols-2 gap-6 text-sm text-gray-700">
-                <div>
-                    <p class="font-semibold text-gray-900 mb-1">Indikasi Dirawat</p>
-                    <p class="mb-4 bg-gray-50 p-3 rounded border border-gray-100">
-                        {{ $resumeAktif->indikasi_dirawat ?: '-' }}
-                    </p>
+            {{-- Ringkasan klinis --}}
+            <section>
+                <div class="mb-4 flex items-center gap-3">
+                    <div class="h-5 w-1 shrink-0 rounded-full bg-primary"></div>
 
-                    <p class="font-semibold text-gray-900 mb-1">Diagnosa Masuk</p>
-                    <p class="mb-4 bg-gray-50 p-3 rounded border border-gray-100">
-                        {{ $resumeAktif->diagnosa_masuk ?: '-' }}
-                    </p>
+                    <h3 class="shrink-0 text-sm font-semibold text-on-surface">
+                        Ringkasan Klinis
+                    </h3>
 
-                    <p class="font-semibold text-gray-900 mb-1">Ringkasan Riwayat Penyakit</p>
-                    <p class="mb-4 bg-gray-50 p-3 rounded border border-gray-100">
-                        {{ $resumeAktif->ringkasan_riwayat_penyakit ?: '-' }}
-                    </p>
-
-                    <p class="font-semibold text-gray-900 mb-1">Pemeriksaan Fisik</p>
-                    <p class="mb-4 bg-gray-50 p-3 rounded border border-gray-100">
-                        {{ $resumeAktif->pemeriksaan_fisik ?: '-' }}
-                    </p>
-
-                    <p class="font-semibold text-gray-900 mb-1">Diagnosis Akhir (ICD-10)</p>
-                    <ul class="list-disc pl-5 mb-4 bg-blue-50 p-3 rounded border border-blue-100">
-                        @forelse($resumeAktif->diagnosis as $diag)
-                            <li><b>{{ $diag->kode }}</b> - {{ $diag->nama_diagnosis }}</li>
-                        @empty
-                            <li class="list-none text-gray-500 italic text-xs">
-                                Tidak ada diagnosis
-                            </li>
-                        @endforelse
-                    </ul>
+                    <div class="h-px flex-1 bg-outline-variant/20"></div>
                 </div>
 
-                <div>
-                    <p class="font-semibold text-gray-900 mb-1">Hasil Lab / USG / EKG</p>
-                    <p class="mb-4 bg-gray-50 p-3 rounded border border-gray-100">
-                        {{ $resumeAktif->lab_usg_ekg_ctg ?: '-' }}
-                    </p>
+                <div class="grid grid-cols-1 gap-4 md:grid-cols-2">
+                    @foreach($ringkasanResumeFields as $field => $label)
+                        <div class="rounded-lg border border-outline-variant/20 bg-surface-container-low p-4">
+                            <p class="text-xs font-bold uppercase tracking-wide text-primary">
+                                {{ $label }}
+                            </p>
 
-                    <p class="font-semibold text-gray-900 mb-1">Riwayat Alergi</p>
-                    <p class="mb-4 bg-gray-50 p-3 rounded border border-gray-100">
-                        {{ $resumeAktif->alergi ?: '-' }}
-                    </p>
-
-                    <p class="font-semibold text-gray-900 mb-1">Diet / Nutrisi</p>
-                    <p class="mb-4 bg-gray-50 p-3 rounded border border-gray-100">
-                        {{ $resumeAktif->diet ?: '-' }}
-                    </p>
-
-                    <p class="font-semibold text-gray-900 mb-1">Terapi Selama Dirawat</p>
-                    <p class="mb-4 bg-gray-50 p-3 rounded border border-gray-100">
-                        {{ $resumeAktif->terapi_selama_dirawat ?: '-' }}
-                    </p>
-
-                    <p class="font-semibold text-gray-900 mb-1">Instruksi / Edukasi Saat Pulang</p>
-                    <p class="mb-4 bg-gray-50 p-3 rounded border border-gray-100">
-                        {{ $resumeAktif->instruksi_edukasi ?: '-' }}
-                    </p>
-
-                    <p class="font-semibold text-gray-900 mb-1">Cara Pulang</p>
-                    <p class="mb-4 bg-gray-50 p-3 rounded border border-gray-100">
-                        {{ $resumeAktif->cara_pulang ?: '-' }}
-                    </p>
-
-                    <p class="font-semibold text-gray-900 mb-1">Tindakan Medis (ICD-9)</p>
-                    <ul class="list-disc pl-5 mb-4 bg-green-50 p-3 rounded border border-green-100">
-                        @forelse($resumeAktif->tindakan as $tindak)
-                            <li><b>{{ $tindak->kode }}</b> - {{ $tindak->nama_tindakan }}</li>
-                        @empty
-                            <li class="list-none text-gray-500 italic text-xs">
-                                Tidak ada tindakan
-                            </li>
-                        @endforelse
-                    </ul>
+                            <p class="mt-2 whitespace-pre-line text-sm leading-6 text-on-surface">{{ trim($resumeAktif->{$field} ?: '-') }}</p>
+                        </div>
+                    @endforeach
                 </div>
-            </div>
+            </section>
 
-            <div class="mt-4 p-4 bg-gray-50 border border-gray-200 rounded-lg text-xs text-gray-600 space-y-2">
-                <p>
-                    <span class="font-semibold">CID IPFS Resume Aktif:</span>
-                    <span class="font-mono break-all">{{ $resumeAktif->cid_ipfs ?? '-' }}</span>
+            {{-- Hasil perawatan --}}
+            <section class="mt-8">
+                <div class="mb-4 flex items-center gap-3">
+                    <div class="h-5 w-1 shrink-0 rounded-full bg-primary"></div>
+
+                    <h3 class="shrink-0 text-sm font-semibold text-on-surface">
+                        Hasil Perawatan
+                    </h3>
+
+                    <div class="h-px flex-1 bg-outline-variant/20"></div>
+                </div>
+
+                <div class="grid grid-cols-1 gap-4 md:grid-cols-2">
+                    @foreach($hasilPerawatanFields as $field => $label)
+                        <div class="rounded-lg border border-outline-variant/20 bg-surface-container-low p-4">
+                            <p class="text-xs font-bold uppercase tracking-wide text-primary">
+                                {{ $label }}
+                            </p>
+
+                            <p class="mt-2 whitespace-pre-line text-sm leading-6 text-on-surface">{{ trim($resumeAktif->{$field} ?: '-') }}</p>
+                        </div>
+                    @endforeach
+                </div>
+            </section>
+
+            {{-- Informasi kepulangan --}}
+            <section class="mt-8">
+                <div class="mb-4 flex items-center gap-3">
+                    <div class="h-5 w-1 shrink-0 rounded-full bg-primary"></div>
+
+                    <h3 class="shrink-0 text-sm font-semibold text-on-surface">
+                        Informasi Kepulangan
+                    </h3>
+
+                    <div class="h-px flex-1 bg-outline-variant/20"></div>
+                </div>
+
+                <div class="grid grid-cols-1 gap-4 md:grid-cols-2">
+                    @foreach($kepulanganFields as $field => $label)
+                        <div class="rounded-lg border border-outline-variant/20 bg-surface-container-low p-4">
+                            <p class="text-xs font-bold uppercase tracking-wide text-primary">
+                                {{ $label }}
+                            </p>
+
+                            <p class="mt-2 whitespace-pre-line text-sm leading-6 text-on-surface">{{ trim($resumeAktif->{$field} ?: '-') }}</p>
+                        </div>
+                    @endforeach
+                </div>
+            </section>
+
+            {{-- Diagnosis dan tindakan --}}
+            <section class="mt-8">
+                <div class="mb-4 flex items-center gap-3">
+                    <div class="h-5 w-1 shrink-0 rounded-full bg-primary"></div>
+
+                    <h3 class="shrink-0 text-sm font-semibold text-on-surface">
+                        Diagnosis dan Tindakan
+                    </h3>
+
+                    <div class="h-px flex-1 bg-outline-variant/20"></div>
+                </div>
+
+                <div class="grid grid-cols-1 gap-5 lg:grid-cols-2">
+                    <div class="rounded-xl border border-outline-variant/20 bg-surface-container-low p-5">
+                        <p class="text-sm font-semibold text-on-surface">
+                            Diagnosis Akhir (ICD-10)
+                        </p>
+
+                        <div class="mt-4 space-y-2">
+                            @forelse($resumeAktif->diagnosis as $diag)
+                                <div class="rounded-lg border border-primary/15 bg-surface-container-lowest p-3">
+                                    <p class="text-xs font-bold text-primary">
+                                        {{ $diag->kode }}
+                                    </p>
+
+                                    <p class="mt-1 text-sm text-on-surface">
+                                        {{ $diag->nama_diagnosis }}
+                                    </p>
+                                </div>
+                            @empty
+                                <p class="text-sm italic text-on-surface-variant">
+                                    Tidak ada diagnosis.
+                                </p>
+                            @endforelse
+                        </div>
+                    </div>
+
+                    <div class="rounded-xl border border-outline-variant/20 bg-surface-container-low p-5">
+                        <p class="text-sm font-semibold text-on-surface">
+                            Tindakan Medis (ICD-9)
+                        </p>
+
+                        <div class="mt-4 space-y-2">
+                            @forelse($resumeAktif->tindakan as $tindak)
+                                <div class="rounded-lg border border-primary/15 bg-surface-container-lowest p-3">
+                                    <p class="text-xs font-bold text-primary">
+                                        {{ $tindak->kode }}
+                                    </p>
+
+                                    <p class="mt-1 text-sm text-on-surface">
+                                        {{ $tindak->nama_tindakan }}
+                                    </p>
+                                </div>
+                            @empty
+                                <p class="text-sm italic text-on-surface-variant">
+                                    Tidak ada tindakan.
+                                </p>
+                            @endforelse
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            {{-- Bukti integritas Resume aktif --}}
+            <section class="mt-8 rounded-xl border border-outline-variant/20 bg-surface-container-low p-5">
+                <p class="text-xs font-bold uppercase tracking-wide text-on-surface-variant">
+                    Bukti Integritas Resume Aktif
                 </p>
 
-                <p>
-                    <span class="font-semibold">Tx Hash Resume Aktif:</span>
-                    <span class="font-mono break-all">{{ $resumeAktif->tx_hash ?? '-' }}</span>
-                </p>
+                <div class="mt-4 grid grid-cols-1 gap-4 lg:grid-cols-3">
+                    <div class="min-w-0">
+                        <p class="text-xs font-semibold text-on-surface">
+                            CID IPFS
+                        </p>
 
-                <p>
-                    <span class="font-semibold">Wallet DPJP:</span>
-                    <span class="font-mono break-all">{{ $resumeAktif->wallet_address_dpjp ?? '-' }}</span>
-                </p>
-            </div>
+                        <p class="mt-1 break-all font-mono text-xs text-on-surface-variant">
+                            {{ $resumeAktif->cid_ipfs ?? '-' }}
+                        </p>
+                    </div>
+
+                    <div class="min-w-0">
+                        <p class="text-xs font-semibold text-on-surface">
+                            Transaction Hash
+                        </p>
+
+                        <p class="mt-1 break-all font-mono text-xs text-on-surface-variant">
+                            {{ $resumeAktif->tx_hash ?? '-' }}
+                        </p>
+                    </div>
+
+                    <div class="min-w-0">
+                        <p class="text-xs font-semibold text-on-surface">
+                            Wallet DPJP
+                        </p>
+
+                        <p class="mt-1 break-all font-mono text-xs text-on-surface-variant">
+                            {{ $resumeAktif->wallet_address_dpjp ?? '-' }}
+                        </p>
+                    </div>
+                </div>
+            </section>
         @else
-            <div class="p-4 bg-yellow-50 border border-yellow-200 text-yellow-800 rounded-lg text-sm">
-                Resume Medis belum tersedia. Validasi Karu/KRM belum dapat dilakukan.
+            <div class="rounded-xl border border-amber-200 bg-amber-50 p-4">
+                <p class="text-sm font-medium text-amber-900">
+                    Resume Medis belum tersedia
+                </p>
+
+                <p class="mt-1 text-sm text-amber-800">
+                    Validasi Kepala Ruangan atau Kepala Rekam Medis belum dapat
+                    dilakukan.
+                </p>
             </div>
         @endif
     </x-ui.card>
 
-    @if($resumeRiwayat->count() > 1)
-        <x-ui.card title="3. Riwayat Resume Medis" noPadding>
-            <div class="overflow-x-auto">
-                <table class="w-full text-left whitespace-nowrap">
-                    <thead>
-                        <tr class="bg-gray-50 text-gray-600 text-sm border-b border-gray-200">
-                            <th class="py-2 px-6 font-semibold">ID Resume</th>
-                            <th class="py-2 px-6 font-semibold">Jenis</th>
-                            <th class="py-2 px-6 font-semibold">CID IPFS</th>
-                            <th class="py-2 px-6 font-semibold">Tx Hash</th>
-                            <th class="py-2 px-6 font-semibold">Status</th>
-                        </tr>
-                    </thead>
-
-                    <tbody class="text-sm text-gray-600 divide-y divide-gray-100">
-                        @foreach($resumeRiwayat as $resumeItem)
-                            @php
-                                $isResumeAktif = $resumeAktif && $resumeAktif->id_resume === $resumeItem->id_resume;
-                            @endphp
-
-                            <tr class="hover:bg-gray-50">
-                                <td class="py-3 px-6 font-mono">
-                                    #{{ $resumeItem->id_resume }}
-                                </td>
-
-                                <td class="py-3 px-6">
-                                    @if($resumeItem->is_koreksi)
-                                        <span class="inline-flex items-center px-2 py-1 rounded-full text-xs font-semibold bg-blue-50 text-blue-700 border border-blue-200">
-                                            Resume Koreksi
-                                        </span>
-                                    @else
-                                        <span class="inline-flex items-center px-2 py-1 rounded-full text-xs font-semibold bg-gray-50 text-gray-700 border border-gray-200">
+    {{-- Riwayat Resume lengkap --}}
+    @if($resumeRiwayatLama->isNotEmpty())
+        <x-ui.card
+            title="Riwayat Resume Medis"
+            description="Buka setiap versi untuk membandingkan isi Resume Medis sebelum dan sesudah koreksi."
+        >
+            <div class="space-y-4">
+                @foreach($resumeRiwayatLama as $resumeItem)
+                    <details
+                        class="group overflow-hidden rounded-xl border border-outline-variant/30 bg-surface-container-lowest"
+                    >
+                        <summary
+                            class="flex cursor-pointer list-none items-center justify-between gap-4 bg-surface-container-low px-5 py-4 transition-colors hover:bg-primary/5"
+                        >
+                            <div class="min-w-0">
+                                <div class="flex flex-wrap items-center gap-2">
+                                    <p class="font-semibold text-on-surface">
+                                        @if($resumeItem->is_koreksi)
+                                            Resume Koreksi Sebelumnya
+                                        @else
                                             Resume Awal
+                                        @endif
+                                    </p>
+
+                                    <x-ui.badge color="gray">
+                                        Riwayat
+                                    </x-ui.badge>
+                                </div>
+
+                                @if($resumeItem->created_at)
+                                    <p class="mt-2 text-xs text-on-surface-variant">
+                                        Dibuat
+                                        <span class="font-medium text-on-surface">
+                                            {{ $resumeItem->created_at->format('d M Y, H:i') }} WIB
                                         </span>
-                                    @endif
-                                </td>
+                                    </p>
+                                @endif
 
-                                <td class="py-3 px-6 font-mono text-xs break-all">
-                                    {{ $resumeItem->cid_ipfs ?? '-' }}
-                                </td>
+                                <p class="mt-2 break-all font-mono text-xs text-on-surface-variant">
+                                    CID: {{ $resumeItem->cid_ipfs ?? '-' }}
+                                </p>
+                            </div>
 
-                                <td class="py-3 px-6 font-mono text-xs break-all">
-                                    {{ $resumeItem->tx_hash ?? '-' }}
-                                </td>
+                            <svg
+                                class="h-5 w-5 shrink-0 text-on-surface-variant transition-transform group-open:rotate-180"
+                                fill="none"
+                                stroke="currentColor"
+                                viewBox="0 0 24 24"
+                                aria-hidden="true"
+                            >
+                                <path
+                                    stroke-linecap="round"
+                                    stroke-linejoin="round"
+                                    stroke-width="2"
+                                    d="M19 9l-7 7-7-7"
+                                />
+                            </svg>
+                        </summary>
 
-                                <td class="py-3 px-6">
-                                    @if($isResumeAktif)
-                                        <x-ui.badge color="green">Aktif</x-ui.badge>
-                                    @else
-                                        <x-ui.badge color="gray">Riwayat</x-ui.badge>
-                                    @endif
-                                </td>
-                            </tr>
-                        @endforeach
-                    </tbody>
-                </table>
+                        <div class="border-t border-outline-variant/20 p-5">
+                            <div class="grid grid-cols-1 gap-4 lg:grid-cols-2">
+                                @foreach($ringkasanResumeFields as $field => $label)
+                                    <div class="rounded-lg border border-outline-variant/20 bg-surface-container-low p-4">
+                                        <p class="text-xs font-bold uppercase tracking-wide text-primary">
+                                            {{ $label }}
+                                        </p>
+
+                                        <p class="mt-2 whitespace-pre-line text-sm leading-6 text-on-surface">{{ trim($resumeItem->{$field} ?: '-') }}</p>
+                                    </div>
+                                @endforeach
+
+                                @foreach($hasilPerawatanFields as $field => $label)
+                                    <div class="rounded-lg border border-outline-variant/20 bg-surface-container-low p-4">
+                                        <p class="text-xs font-bold uppercase tracking-wide text-primary">
+                                            {{ $label }}
+                                        </p>
+
+                                        <p class="mt-2 whitespace-pre-line text-sm leading-6 text-on-surface">{{ trim($resumeItem->{$field} ?: '-') }}</p>
+                                    </div>
+                                @endforeach
+
+                                @foreach($kepulanganFields as $field => $label)
+                                    <div class="rounded-lg border border-outline-variant/20 bg-surface-container-low p-4">
+                                        <p class="text-xs font-bold uppercase tracking-wide text-primary">
+                                            {{ $label }}
+                                        </p>
+
+                                        <p class="mt-2 whitespace-pre-line text-sm leading-6 text-on-surface">{{ trim($resumeItem->{$field} ?: '-') }}</p>
+                                    </div>
+                                @endforeach
+                            </div>
+
+                            <div class="mt-6 grid grid-cols-1 gap-5 lg:grid-cols-2">
+                                <div class="rounded-xl border border-outline-variant/20 bg-surface-container-low p-4">
+                                    <p class="text-sm font-semibold text-on-surface">
+                                        Diagnosis Akhir (ICD-10)
+                                    </p>
+
+                                    <div class="mt-3 space-y-2">
+                                        @forelse($resumeItem->diagnosis as $diag)
+                                            <div class="rounded-lg bg-surface-container-lowest p-3">
+                                                <p class="text-xs font-bold text-primary">
+                                                    {{ $diag->kode }}
+                                                </p>
+
+                                                <p class="mt-1 text-sm text-on-surface">
+                                                    {{ $diag->nama_diagnosis }}
+                                                </p>
+                                            </div>
+                                        @empty
+                                            <p class="text-sm italic text-on-surface-variant">
+                                                Tidak ada diagnosis.
+                                            </p>
+                                        @endforelse
+                                    </div>
+                                </div>
+
+                                <div class="rounded-xl border border-outline-variant/20 bg-surface-container-low p-4">
+                                    <p class="text-sm font-semibold text-on-surface">
+                                        Tindakan Medis (ICD-9)
+                                    </p>
+
+                                    <div class="mt-3 space-y-2">
+                                        @forelse($resumeItem->tindakan as $tindak)
+                                            <div class="rounded-lg bg-surface-container-lowest p-3">
+                                                <p class="text-xs font-bold text-primary">
+                                                    {{ $tindak->kode }}
+                                                </p>
+
+                                                <p class="mt-1 text-sm text-on-surface">
+                                                    {{ $tindak->nama_tindakan }}
+                                                </p>
+                                            </div>
+                                        @empty
+                                            <p class="text-sm italic text-on-surface-variant">
+                                                Tidak ada tindakan.
+                                            </p>
+                                        @endforelse
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div class="mt-6 rounded-xl border border-outline-variant/20 bg-surface-container-low p-4">
+                                <p class="text-xs font-bold uppercase tracking-wide text-on-surface-variant">
+                                    Bukti Integritas Versi Ini
+                                </p>
+
+                                <div class="mt-3 grid grid-cols-1 gap-4 lg:grid-cols-3">
+                                    <div class="min-w-0">
+                                        <p class="text-xs font-semibold text-on-surface">
+                                            CID IPFS
+                                        </p>
+
+                                        <p class="mt-1 break-all font-mono text-xs text-on-surface-variant">
+                                            {{ $resumeItem->cid_ipfs ?? '-' }}
+                                        </p>
+                                    </div>
+
+                                    <div class="min-w-0">
+                                        <p class="text-xs font-semibold text-on-surface">
+                                            Transaction Hash
+                                        </p>
+
+                                        <p class="mt-1 break-all font-mono text-xs text-on-surface-variant">
+                                            {{ $resumeItem->tx_hash ?? '-' }}
+                                        </p>
+                                    </div>
+
+                                    <div class="min-w-0">
+                                        <p class="text-xs font-semibold text-on-surface">
+                                            Wallet DPJP
+                                        </p>
+
+                                        <p class="mt-1 break-all font-mono text-xs text-on-surface-variant">
+                                            {{ $resumeItem->wallet_address_dpjp ?? '-' }}
+                                        </p>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </details>
+                @endforeach
             </div>
         </x-ui.card>
     @endif
 
-    <x-ui.card title="{{ $resumeRiwayat->count() > 1 ? '4' : '3' }}. Otorisasi Keamanan Blockchain">
-
-        <div class="flex flex-col space-y-4 mb-6">
-            <div class="flex items-center justify-between p-4 rounded-lg border {{ $karuSudahValidasi ? 'bg-blue-50 border-blue-200' : 'bg-gray-50 border-gray-200' }}">
-                <div>
-                    <h4 class="font-bold text-gray-800">
-                        Tahap 1: Validasi Kepala Ruangan
-                    </h4>
-
-                    <p class="text-sm text-gray-600">
-                        Status:
-                        <span class="font-medium">
-                            {{ $karuSudahValidasi ? 'Sudah divalidasi Karu' : 'Menunggu validasi Karu' }}
-                        </span>
-                    </p>
-
-                    <p class="text-sm text-gray-600">
-                        Wallet Karu:
-                        <span class="font-mono text-xs break-all">
-                            {{ $karuSudahValidasi ? ($rmb->wallet_karu ?? '-') : '-' }}
-                        </span>
-                    </p>
-
-                    <p class="text-sm text-gray-600">
-                        Tx Hash:
-                        <span class="font-mono text-xs break-all">
-                            {{ $karuSudahValidasi ? ($rmb->tx_hash_karu ?? '-') : '-' }}
-                        </span>
-                    </p>
-                </div>
-
-                <div>
-                    @if($karuSudahValidasi)
-                        <x-ui.badge color="blue">Terkonfirmasi</x-ui.badge>
-                    @else
-                        <x-ui.badge color="gray">Menunggu</x-ui.badge>
-                    @endif
-                </div>
-            </div>
-
-            <div class="flex items-center justify-between p-4 rounded-lg border {{ $krmSudahFinalisasi ? 'bg-green-50 border-green-200' : 'bg-gray-50 border-gray-200' }}">
-                <div>
-                    <h4 class="font-bold text-gray-800">
-                        Tahap 2: Finalisasi Kepala Rekam Medis
-                    </h4>
-
-                    <p class="text-sm text-gray-600">
-                        Status:
-                        <span class="font-medium">
-                            {{ $krmSudahFinalisasi ? 'Finalized / Locked' : 'Menunggu finalisasi KRM' }}
-                        </span>
-                    </p>
-
-                    <p class="text-sm text-gray-600">
-                        Wallet KRM:
-                        <span class="font-mono text-xs break-all">
-                            {{ $krmSudahFinalisasi ? ($rmb->wallet_krm ?? '-') : '-' }}
-                        </span>
-                    </p>
-
-                    <p class="text-sm text-gray-600">
-                        Tx Hash:
-                        <span class="font-mono text-xs break-all">
-                            {{ $krmSudahFinalisasi ? ($rmb->tx_hash_krm ?? '-') : '-' }}
-                        </span>
-                    </p>
-                </div>
-
-                <div>
-                    @if($krmSudahFinalisasi)
-                        <x-ui.badge color="green">Finalized</x-ui.badge>
-                    @else
-                        <x-ui.badge color="gray">Menunggu</x-ui.badge>
-                    @endif
-                </div>
-            </div>
-        </div>
-
-        <div id="actionContainer" class="flex justify-center border-t border-gray-100 pt-6">
+    {{-- Tindakan otorisasi --}}
+    <x-ui.card
+        title="Tindakan Otorisasi"
+        description="Tindakan yang tersedia mengikuti peran pengguna dan status blockchain dokumen."
+    >
+        <div
+            id="actionContainer"
+            class="flex min-h-24 items-center justify-center rounded-xl border border-outline-variant/20 bg-surface-container-low p-5 text-center"
+        >
             @if(!$resumeAktif)
-                <p class="text-gray-500 italic">
-                    Resume Medis belum tersedia sehingga validasi blockchain belum dapat dilakukan.
-                </p>
+                <div>
+                    <p class="text-sm font-medium text-on-surface">
+                        Otorisasi belum tersedia
+                    </p>
+
+                    <p class="mt-1 text-sm text-on-surface-variant">
+                        Resume Medis belum tersedia sehingga validasi blockchain
+                        belum dapat dilakukan.
+                    </p>
+                </div>
 
             @elseif($statusChain === 'ACTIVE')
                 @if($isKaru)
-                    <x-ui.button type="button" variant="primary" id="btnKaru" onclick="eksekusiKaru()">
-                        <svg class="w-5 h-5 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-                                  d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z"></path>
-                        </svg>
-                        Validasi Tahap 1 Karu
-                    </x-ui.button>
+                    <div>
+                        <p class="mb-4 text-sm text-on-surface-variant">
+                            Dokumen telah siap untuk memperoleh validasi Kepala
+                            Ruangan.
+                        </p>
+
+                        <x-ui.button
+                            type="button"
+                            variant="primary"
+                            id="btnKaru"
+                            onclick="eksekusiKaru()"
+                        >
+                            Validasi Tahap 1 Karu
+                        </x-ui.button>
+                    </div>
                 @else
-                    <p class="text-gray-500 italic">
-                        Menunggu Kepala Ruangan melakukan validasi Tahap 1.
-                    </p>
+                    <div>
+                        <p class="text-sm font-medium text-on-surface">
+                            Menunggu validasi Kepala Ruangan
+                        </p>
+
+                        <p class="mt-1 text-sm text-on-surface-variant">
+                            Kepala Ruangan harus menyelesaikan validasi Tahap 1
+                            sebelum finalisasi KRM dapat dilakukan.
+                        </p>
+                    </div>
                 @endif
 
             @elseif($statusChain === 'PENDING_KRM')
                 @if($isKRM)
-                    <x-ui.button type="button" variant="primary" id="btnKRM" class="bg-green-600 hover:bg-green-700" onclick="eksekusiKRM()">
-                        <svg class="w-5 h-5 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-                                  d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z"></path>
-                        </svg>
-                        Finalisasi Tahap 2 KRM
-                    </x-ui.button>
+                    <div>
+                        <p class="mb-4 text-sm text-on-surface-variant">
+                            Validasi Kepala Ruangan telah selesai. Dokumen siap
+                            memperoleh finalisasi Kepala Rekam Medis.
+                        </p>
+
+                        <x-ui.button
+                            type="button"
+                            variant="primary"
+                            id="btnKRM"
+                            onclick="eksekusiKRM()"
+                        >
+                            Finalisasi Tahap 2 KRM
+                        </x-ui.button>
+                    </div>
                 @else
-                    <p class="text-gray-500 italic">
-                        Menunggu Kepala Rekam Medis melakukan finalisasi Tahap 2.
-                    </p>
+                    <div>
+                        <p class="text-sm font-medium text-on-surface">
+                            Menunggu finalisasi Kepala Rekam Medis
+                        </p>
+
+                        <p class="mt-1 text-sm text-on-surface-variant">
+                            Dokumen telah melewati validasi Kepala Ruangan dan
+                            menunggu finalisasi Tahap 2.
+                        </p>
+                    </div>
                 @endif
 
             @elseif($statusChain === 'FINALIZED')
-                <p class="text-green-600 font-bold flex items-center">
-                    <svg class="w-6 h-6 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-                              d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"></path>
-                    </svg>
-                    Dokumen Rekam Medis telah terkunci aman di blockchain.
-                </p>
+                <div class="flex flex-col items-center">
+                    <div class="flex h-12 w-12 items-center justify-center rounded-full bg-primary/10 text-primary">
+                        <svg
+                            class="h-6 w-6"
+                            fill="none"
+                            stroke="currentColor"
+                            viewBox="0 0 24 24"
+                            aria-hidden="true"
+                        >
+                            <path
+                                stroke-linecap="round"
+                                stroke-linejoin="round"
+                                stroke-width="2"
+                                d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"
+                            />
+                        </svg>
+                    </div>
+
+                    <p class="mt-3 text-sm font-semibold text-primary">
+                        Dokumen telah dikunci di blockchain
+                    </p>
+
+                    <p class="mt-1 text-sm text-on-surface-variant">
+                        Seluruh tahapan otorisasi telah selesai.
+                    </p>
+                </div>
             @endif
         </div>
     </x-ui.card>
 
-    <div id="modalLoading" class="fixed inset-0 z-50 hidden items-center justify-center bg-gray-900 bg-opacity-70 backdrop-blur-sm">
-        <div class="bg-white p-8 rounded-xl shadow-2xl text-center flex flex-col items-center max-w-sm w-full mx-4">
-            <svg class="animate-spin h-12 w-12 text-blue-600 mb-5" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
-                <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
-                <path class="opacity-75" fill="currentColor"
-                      d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
-            </svg>
+    {{-- Modal loading --}}
+    <div
+        id="modalLoading"
+        class="fixed inset-0 z-50 hidden items-center justify-center bg-black/60 px-4 backdrop-blur-sm"
+    >
+        <div class="flex w-full max-w-sm flex-col items-center rounded-2xl border border-outline-variant/20 bg-surface-container-lowest p-8 text-center shadow-2xl">
+            <div class="mb-5 flex h-16 w-16 items-center justify-center rounded-full bg-primary/10">
+                <svg
+                    class="h-10 w-10 animate-spin text-primary"
+                    xmlns="http://www.w3.org/2000/svg"
+                    fill="none"
+                    viewBox="0 0 24 24"
+                    aria-hidden="true"
+                >
+                    <circle
+                        class="opacity-25"
+                        cx="12"
+                        cy="12"
+                        r="10"
+                        stroke="currentColor"
+                        stroke-width="4"
+                    ></circle>
 
-            <h3 class="text-lg font-bold text-gray-900 mb-2" id="loadingTitle">
+                    <path
+                        class="opacity-75"
+                        fill="currentColor"
+                        d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"
+                    ></path>
+                </svg>
+            </div>
+
+            <h3
+                id="loadingTitle"
+                class="text-lg font-bold text-on-surface"
+            >
                 Memproses Transaksi
             </h3>
 
-            <p class="text-sm text-gray-500 leading-relaxed" id="loadingDesc">
+            <p
+                id="loadingDesc"
+                class="mt-2 text-sm leading-relaxed text-on-surface-variant"
+            >
                 Mohon setujui transaksi di MetaMask...
             </p>
+
+            <div class="mt-5 w-full rounded-lg bg-surface-container-low px-4 py-3">
+                <p class="text-xs leading-relaxed text-on-surface-variant">
+                    Jangan menutup halaman atau mengganti akun MetaMask selama
+                    transaksi berlangsung.
+                </p>
+            </div>
         </div>
     </div>
 
-    <x-ui.modal id="modalWalletMismatch" title="Akses Ditolak: Identitas Tidak Cocok">
-        <div class="flex items-start space-x-4 mb-4">
-            <div class="shrink-0">
-                <svg class="h-8 w-8 text-red-500" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-                          d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
+    {{-- Modal wallet tidak cocok --}}
+    <x-ui.modal
+        id="modalWalletMismatch"
+        title="Akses Ditolak: Identitas Tidak Cocok"
+    >
+        <div class="flex items-start gap-4">
+            <div class="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-error-container/40">
+                <svg
+                    class="h-6 w-6 text-error"
+                    fill="none"
+                    viewBox="0 0 24 24"
+                    stroke="currentColor"
+                    aria-hidden="true"
+                >
+                    <path
+                        stroke-linecap="round"
+                        stroke-linejoin="round"
+                        stroke-width="2"
+                        d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"
+                    />
                 </svg>
             </div>
 
             <div>
-                <h4 class="text-base font-semibold text-gray-900 mb-1">
+                <h4 class="text-base font-semibold text-on-surface">
                     Keamanan Sistem Diaktifkan
                 </h4>
-                <p class="text-sm text-gray-600">
-                    Sistem mendeteksi bahwa dompet MetaMask yang sedang Anda gunakan tidak sesuai dengan dompet yang terdaftar pada profil Anda.
+
+                <p class="mt-1 text-sm leading-relaxed text-on-surface-variant">
+                    Dompet MetaMask yang sedang aktif tidak sesuai dengan wallet
+                    address yang terdaftar pada profil Anda.
                 </p>
             </div>
         </div>
 
-        <div class="bg-gray-50 border border-gray-200 rounded-lg p-4 space-y-3 font-mono text-xs">
+        <div class="mt-5 space-y-4 rounded-xl border border-outline-variant/20 bg-surface-container-low p-4">
             <div>
-                <p class="text-gray-500 font-sans font-medium mb-1">
-                    MetaMask yang Aktif:
+                <p class="mb-1 text-xs font-semibold uppercase tracking-wide text-on-surface-variant">
+                    MetaMask yang Aktif
                 </p>
-                <p id="mismatchActiveWallet" class="text-red-600 break-all bg-red-50 px-2 py-1 rounded border border-red-100"></p>
+
+                <p
+                    id="mismatchActiveWallet"
+                    class="break-all rounded-lg border border-error/20 bg-error-container/30 px-3 py-2 font-mono text-xs text-error"
+                ></p>
             </div>
 
             <div>
-                <p class="text-gray-500 font-sans font-medium mb-1">
-                    Dompet yang Terdaftar:
+                <p class="mb-1 text-xs font-semibold uppercase tracking-wide text-on-surface-variant">
+                    Dompet yang Terdaftar
                 </p>
-                <p class="text-green-600 break-all bg-green-50 px-2 py-1 rounded border border-green-100">
+
+                <p class="break-all rounded-lg border border-primary/20 bg-primary/10 px-3 py-2 font-mono text-xs text-primary">
                     {{ Auth::user()->wallet_address ?: 'Belum Ada Data' }}
                 </p>
             </div>
         </div>
 
-        <p class="text-sm text-gray-600 mt-4">
-            Harap buka ekstensi MetaMask di browser Anda, ganti ke akun yang benar, lalu muat ulang halaman ini.
+        <p class="mt-4 text-sm leading-relaxed text-on-surface-variant">
+            Buka MetaMask, ganti ke akun yang benar, kemudian lakukan proses
+            otorisasi kembali.
         </p>
 
         <x-slot name="footer">
-            <x-ui.button type="button" variant="secondary" onclick="closeModal('modalWalletMismatch')">
+            <x-ui.button
+                type="button"
+                variant="secondary"
+                onclick="closeModal('modalWalletMismatch')"
+            >
                 Mengerti
             </x-ui.button>
         </x-slot>
     </x-ui.modal>
 
-    <x-ui.modal id="modalGeneralError" title="Terjadi Kesalahan">
-        <div class="flex items-center space-x-3 text-red-600 bg-red-50 p-4 rounded-lg border border-red-100">
-            <svg class="w-6 h-6 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-                      d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path>
+    {{-- Modal kesalahan --}}
+    <x-ui.modal
+        id="modalGeneralError"
+        title="Terjadi Kesalahan"
+    >
+        <div class="flex items-start gap-3 rounded-xl border border-error/20 bg-error-container/30 p-4 text-error">
+            <svg
+                class="mt-0.5 h-6 w-6 shrink-0"
+                fill="none"
+                stroke="currentColor"
+                viewBox="0 0 24 24"
+                aria-hidden="true"
+            >
+                <path
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                    stroke-width="2"
+                    d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"
+                />
             </svg>
-            <p id="generalErrorMessage" class="text-sm font-medium"></p>
+
+            <p
+                id="generalErrorMessage"
+                class="text-sm font-medium leading-relaxed"
+            ></p>
         </div>
 
         <x-slot name="footer">
-            <x-ui.button type="button" variant="secondary" onclick="closeModal('modalGeneralError')">
+            <x-ui.button
+                type="button"
+                variant="secondary"
+                onclick="closeModal('modalGeneralError')"
+            >
                 Tutup
             </x-ui.button>
         </x-slot>

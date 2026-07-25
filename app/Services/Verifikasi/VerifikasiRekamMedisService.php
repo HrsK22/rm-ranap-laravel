@@ -35,7 +35,7 @@ class VerifikasiRekamMedisService
             });
         }
 
-        return $query->paginate($perPage);
+        return $query->paginate($perPage)->withQueryString();
     }
 
     /**

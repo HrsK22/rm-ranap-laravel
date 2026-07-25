@@ -334,10 +334,24 @@
                         </div>
 
                         @if($cppt->is_koreksi && $cppt->cpptAsal)
-                            <p class="mt-2 text-xs text-on-surface-variant">
-                                Koreksi dari CPPT
-                                #{{ $cppt->cpptAsal->id_cppt }}
-                            </p>
+                            <div class="mt-3 rounded-lg border border-primary/15 bg-primary/5 px-3 py-2">
+                                <p class="text-xs leading-relaxed text-on-surface-variant">
+                                    Mengoreksi catatan
+                                    <span class="font-semibold text-on-surface">
+                                        {{ $cppt->cpptAsal->waktu_catatan?->format('d M Y, H:i') ?? '-' }}
+                                        WIB
+                                    </span>
+                                </p>
+
+                                @if($cppt->cpptAsal->pembuat)
+                                    <p class="mt-1 text-xs leading-relaxed text-on-surface-variant">
+                                        Dibuat oleh
+                                        <span class="font-medium text-on-surface">
+                                            {{ $cppt->cpptAsal->pembuat->nama_lengkap ?? '-' }}
+                                        </span>
+                                    </p>
+                                @endif
+                            </div>
                         @endif
                     </td>
 
