@@ -34,9 +34,11 @@ class ArsipRekamMedisService
      * Mengambil riwayat rawat inap milik satu pasien
      * yang status blockchain-nya sudah FINALIZED.
      */
-    public function getRiwayatFinalByPasien(int $idPasien)
-    {
-        return Pendaftaran::with([
+    public function getRiwayatFinalByPasien(
+        int $idPasien,
+        ?int $tahun = null
+    ) {
+        $query = Pendaftaran::with([
                 'kasur.ruangan',
                 'dpjp',
                 'rekamMedisBlockchain',
@@ -45,9 +47,31 @@ class ArsipRekamMedisService
             ->where('id_pasien', $idPasien)
             ->whereHas('rekamMedisBlockchain', function ($q) {
                 $q->where('status_blockchain', 'finalized');
-            })
+            });
+
+        if ($tahun !== null) {
+            $query->whereYear('tanggal_masuk', $tahun);
+        }
+
+        return $query
             ->orderBy('tanggal_keluar', 'desc')
             ->get();
+    }
+
+    public function getTahunRiwayatFinalByPasien(int $idPasien)
+    {
+        return Pendaftaran::query()
+            ->where('id_pasien', $idPasien)
+            ->whereNotNull('tanggal_masuk')
+            ->whereHas('rekamMedisBlockchain', function ($q) {
+                $q->where('status_blockchain', 'finalized');
+            })
+            ->selectRaw('YEAR(tanggal_masuk) as tahun')
+            ->distinct()
+            ->orderByDesc('tahun')
+            ->pluck('tahun')
+            ->map(fn ($tahun) => (int) $tahun)
+            ->values();
     }
 
     /**

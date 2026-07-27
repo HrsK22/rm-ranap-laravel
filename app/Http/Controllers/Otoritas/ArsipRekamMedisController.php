@@ -48,9 +48,30 @@ class ArsipRekamMedisController extends Controller
             abort(403, 'Akses Ditolak.');
         }
 
-        $riwayats = $this->arsipService->getRiwayatFinalByPasien($pasien->id_pasien);
+        $tahunQuery = $request->query('tahun');
 
-        return view('otoritas.arsip.riwayat', compact('pasien', 'riwayats'));
+        $tahun = is_string($tahunQuery)
+            && preg_match('/^\d{4}$/', $tahunQuery)
+                ? (int) $tahunQuery
+                : null;
+
+        $tahunTersedia = $this->arsipService
+            ->getTahunRiwayatFinalByPasien($pasien->id_pasien);
+
+        $riwayats = $this->arsipService->getRiwayatFinalByPasien(
+            idPasien: $pasien->id_pasien,
+            tahun: $tahun
+        );
+
+        return view(
+            'otoritas.arsip.riwayat',
+            compact(
+                'pasien',
+                'riwayats',
+                'tahun',
+                'tahunTersedia'
+            )
+        );
     }
 
     /**
