@@ -27,7 +27,7 @@ class ArsipRekamMedisService
             });
         }
 
-        return $query->paginate($perPage)->withQueryString();;
+        return $query->paginate($perPage)->withQueryString();
     }
 
     /**
