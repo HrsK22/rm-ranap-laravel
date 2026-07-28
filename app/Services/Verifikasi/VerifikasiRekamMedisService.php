@@ -20,11 +20,11 @@ class VerifikasiRekamMedisService
         ?string $search = null
     ): LengthAwarePaginator {
         $query = Pendaftaran::with([
-                'pasien',
-                'dpjp',
-                'rekamMedisBlockchain',
-                'resumeMedis',
-            ])
+            'pasien',
+            'dpjp',
+            'rekamMedisBlockchain',
+            'resumeMedis',
+        ])
             ->where('status_perawatan', 'Pulang')
             ->has('resumeMedis')
             ->orderBy('tanggal_keluar', 'desc');
@@ -36,13 +36,16 @@ class VerifikasiRekamMedisService
                     'like',
                     "%{$search}%"
                 )
-                ->orWhereHas('pasien', function ($pq) use ($search) {
-                    $pq->where(
-                        'nama_lengkap',
-                        'like',
-                        "%{$search}%"
+                    ->orWhereHas(
+                        'pasien',
+                        function ($pq) use ($search) {
+                            $pq->where(
+                                'nama_lengkap',
+                                'like',
+                                "%{$search}%"
+                            );
+                        }
                     );
-                });
             });
         }
 
@@ -52,123 +55,8 @@ class VerifikasiRekamMedisService
     }
 
     /**
-     * Merakit payload Resume Medis untuk dikirim ke IPFS.
-     *
-     * Method ini masih dipertahankan sementara sampai
-     * payload Resume Medis dipisahkan ke service khusus.
-     */
-    public function generateResumeIpfs(
-        Pendaftaran $pendaftaran,
-        array $resumeData,
-        array $diagnosis = [],
-        array $tindakan = [],
-        ?string $walletAddressDpjp = null
-    ): array {
-        $pendaftaran->loadMissing([
-            'pasien',
-            'dpjp',
-            'kasur.ruangan',
-        ]);
-
-        return [
-            'jenis_dokumen' => 'RESUME_MEDIS',
-            'versi' => '1.0',
-            'generated_at' => Carbon::now()->toIso8601String(),
-
-            'identitas_pasien' => [
-                'no_rm' =>
-                    $pendaftaran->pasien?->no_rm,
-
-                'nik' =>
-                    $pendaftaran->pasien?->nik,
-
-                'nama_lengkap' =>
-                    $pendaftaran->pasien?->nama_lengkap,
-
-                'jenis_kelamin' =>
-                    $pendaftaran->pasien?->jenis_kelamin,
-
-                'tanggal_lahir' =>
-                    $pendaftaran->pasien?->tanggal_lahir
-                        ?->toDateString(),
-            ],
-
-            'informasi_pendaftaran' => [
-                'id_pendaftaran' =>
-                    $pendaftaran->id_pendaftaran,
-
-                'no_registrasi' =>
-                    $pendaftaran->no_registrasi,
-
-                'tanggal_masuk' =>
-                    $pendaftaran->tanggal_masuk
-                        ?->toIso8601String(),
-
-                'tanggal_keluar' =>
-                    $pendaftaran->tanggal_keluar
-                        ?->toIso8601String(),
-
-                'dpjp' =>
-                    $pendaftaran->dpjp?->nama_lengkap,
-
-                'ruangan' =>
-                    $pendaftaran->kasur?->ruangan
-                        ?->nama_ruangan,
-
-                'nomor_kasur' =>
-                    $pendaftaran->kasur?->nomor_kasur,
-            ],
-
-            'pembuat_resume' => [
-                'wallet_address_dpjp' =>
-                    $walletAddressDpjp,
-            ],
-
-            'resume_medis' => [
-                'indikasi_dirawat' =>
-                    $resumeData['indikasi_dirawat'] ?? null,
-
-                'diagnosa_masuk' =>
-                    $resumeData['diagnosa_masuk'] ?? null,
-
-                'ringkasan_riwayat_penyakit' =>
-                    $resumeData['ringkasan_riwayat_penyakit']
-                        ?? null,
-
-                'pemeriksaan_fisik' =>
-                    $resumeData['pemeriksaan_fisik'] ?? null,
-
-                'lab_usg_ekg_ctg' =>
-                    $resumeData['lab_usg_ekg_ctg'] ?? null,
-
-                'alergi' =>
-                    $resumeData['alergi'] ?? null,
-
-                'diet' =>
-                    $resumeData['diet'] ?? null,
-
-                'instruksi_edukasi' =>
-                    $resumeData['instruksi_edukasi'] ?? null,
-
-                'terapi_selama_dirawat' =>
-                    $resumeData['terapi_selama_dirawat']
-                        ?? null,
-
-                'cara_pulang' =>
-                    $resumeData['cara_pulang'] ?? null,
-
-                'diagnosis_akhir' =>
-                    $diagnosis,
-
-                'tindakan_medis' =>
-                    $tindakan,
-            ],
-        ];
-    }
-
-    /**
-     * Menyimpan hasil transaksi validasi Karu/KRM
-     * ke database MySQL.
+     * Menyimpan hasil transaksi validasi Kepala Ruangan
+     * atau Kepala Rekam Medis ke database MySQL.
      *
      * Kepala Ruangan:
      * - mengubah status menjadi pending_krm.

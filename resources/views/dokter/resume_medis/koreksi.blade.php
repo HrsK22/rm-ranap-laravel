@@ -903,37 +903,82 @@
             let selectedDiagnoses = [];
             let selectedTindakans = [];
 
-            const INITIAL_DIAGNOSES = @json($selectedDiagnosesPayload);
-            const INITIAL_TINDAKANS = @json($selectedTindakansPayload);
+            const INITIAL_DIAGNOSES =
+                @json($selectedDiagnosesPayload);
 
-            const CONTRACT_ADDRESS = "{{ env('SMART_CONTRACT_ADDRESS') }}";
-            const NO_REGISTRASI = "{{ $pendaftaran->no_registrasi }}";
-            const CSRF_TOKEN = document.querySelector('meta[name="csrf-token"]').getAttribute('content');
+            const INITIAL_TINDAKANS =
+                @json($selectedTindakansPayload);
 
-            const REGISTERED_WALLET = "{{ Auth::user()->wallet_address ? strtolower(Auth::user()->wallet_address) : '' }}";
+            const CONTRACT_ADDRESS =
+                "{{ env('SMART_CONTRACT_ADDRESS') }}";
 
-            const RESUME_KOREKSI_PREPARE_IPFS_URL = "{{ route('dokter.resume-medis.koreksi.prepare-ipfs', $resume->id_resume) }}";
-            const RESUME_KOREKSI_STORE_URL = "{{ route('dokter.resume-medis.koreksi.store', $resume->id_resume) }}";
-            const RESUME_INDEX_URL = "{{ route('dokter.resume-medis.index') }}";
+            const NO_REGISTRASI =
+                "{{ $pendaftaran->no_registrasi }}";
 
-            const formKoreksiResumeMedis = document.getElementById('formKoreksiResumeMedis');
-            const btnSubmitKoreksiResume = document.getElementById('btnSubmitKoreksiResume');
+            const CSRF_TOKEN = document
+                .querySelector('meta[name="csrf-token"]')
+                .getAttribute('content');
+
+            const REGISTERED_WALLET =
+                "{{ Auth::user()->wallet_address ? strtolower(Auth::user()->wallet_address) : '' }}";
+
+            const RESUME_KOREKSI_PREPARE_IPFS_URL =
+                "{{ route('dokter.resume-medis.koreksi.prepare-ipfs', $resume->id_resume) }}";
+
+            const RESUME_KOREKSI_CLEANUP_IPFS_URL =
+                "{{ route('dokter.resume-medis.koreksi.cleanup-ipfs', $resume->id_resume) }}";
+
+            const RESUME_KOREKSI_STORE_URL =
+                "{{ route('dokter.resume-medis.koreksi.store', $resume->id_resume) }}";
+
+            const RESUME_INDEX_URL =
+                "{{ route('dokter.resume-medis.index') }}";
+
+            const formKoreksiResumeMedis =
+                document.getElementById(
+                    'formKoreksiResumeMedis'
+                );
+
+            const btnSubmitKoreksiResume =
+                document.getElementById(
+                    'btnSubmitKoreksiResume'
+                );
 
             function showLoading(title, desc) {
-                document.getElementById('loadingTitle').innerText = title;
-                document.getElementById('loadingDesc').innerText = desc;
-                document.getElementById('modalLoading').classList.remove('hidden');
-                document.getElementById('modalLoading').classList.add('flex');
-                document.body.style.overflow = 'hidden';
+                document
+                    .getElementById('loadingTitle')
+                    .innerText = title;
+
+                document
+                    .getElementById('loadingDesc')
+                    .innerText = desc;
+
+                document
+                    .getElementById('modalLoading')
+                    .classList.remove('hidden');
+
+                document
+                    .getElementById('modalLoading')
+                    .classList.add('flex');
+
+                document.body.style.overflow =
+                    'hidden';
             }
 
             function hideLoading() {
-                document.getElementById('modalLoading').classList.replace('flex', 'hidden');
+                document
+                    .getElementById('modalLoading')
+                    .classList.replace(
+                        'flex',
+                        'hidden'
+                    );
+
                 document.body.style.overflow = '';
             }
 
             function openModal(id) {
-                const modal = document.getElementById(id);
+                const modal =
+                    document.getElementById(id);
 
                 if (!modal) {
                     return;
@@ -941,36 +986,66 @@
 
                 modal.classList.remove('hidden');
                 modal.classList.add('flex');
-                document.body.style.overflow = 'hidden';
+
+                document.body.style.overflow =
+                    'hidden';
             }
 
             function closeModal(id) {
-                const modal = document.getElementById(id);
+                const modal =
+                    document.getElementById(id);
 
                 if (!modal) {
                     return;
                 }
 
-                modal.classList.replace('flex', 'hidden');
+                modal.classList.replace(
+                    'flex',
+                    'hidden'
+                );
+
                 document.body.style.overflow = '';
             }
 
             function showErrorModal(message) {
                 hideLoading();
-                document.getElementById('generalErrorMessage').innerText = message;
+
+                document
+                    .getElementById(
+                        'generalErrorMessage'
+                    )
+                    .innerText = message;
+
                 openModal('modalGeneralError');
             }
 
-            async function validateWalletIdentity(signerAddress) {
+            async function validateWalletIdentity(
+                signerAddress
+            ) {
                 if (!REGISTERED_WALLET) {
-                    showErrorModal('Akun Anda belum memiliki Wallet Address yang terdaftar. Hubungi Admin.');
+                    showErrorModal(
+                        'Akun Anda belum memiliki Wallet Address yang terdaftar. Hubungi Admin.'
+                    );
+
                     return false;
                 }
 
-                if (signerAddress.toLowerCase() !== REGISTERED_WALLET) {
+                if (
+                    signerAddress.toLowerCase()
+                    !== REGISTERED_WALLET
+                ) {
                     hideLoading();
-                    document.getElementById('mismatchActiveWallet').innerText = signerAddress;
-                    openModal('modalWalletMismatch');
+
+                    document
+                        .getElementById(
+                            'mismatchActiveWallet'
+                        )
+                        .innerText = signerAddress;
+
+                    openModal(
+                        'modalWalletMismatch'
+                    );
+
                     return false;
                 }
 
@@ -979,286 +1054,714 @@
 
             async function fetchContractABI() {
                 try {
-                    const response = await fetch('/contracts/RekamMedis.json');
+                    const response = await fetch(
+                        '/contracts/RekamMedis.json'
+                    );
 
                     if (!response.ok) {
-                        throw new Error('Gagal mengambil ABI dari /contracts/RekamMedis.json');
+                        throw new Error(
+                            'Gagal mengambil ABI dari /contracts/RekamMedis.json'
+                        );
                     }
 
-                    const data = await response.json();
+                    const data =
+                        await response.json();
+
                     return data.abi;
                 } catch (error) {
-                    console.error(error);
-                    showErrorModal('Gagal memuat ABI Smart Contract. Pastikan file RekamMedis.json tersedia di public/contracts.');
+                    console.error(
+                        'ABI Error:',
+                        error
+                    );
+
+                    showErrorModal(
+                        'Gagal memuat ABI Smart Contract. Pastikan file RekamMedis.json tersedia di public/contracts.'
+                    );
+
                     return null;
                 }
             }
 
             function handleBlockchainError(error) {
-                console.error('Blockchain Error:', error);
+                console.error(
+                    'Blockchain Error:',
+                    error
+                );
 
-                let errorMsg = 'Terjadi kesalahan yang tidak terduga.';
+                let errorMsg =
+                    'Terjadi kesalahan yang tidak terduga.';
 
                 if (error.reason) {
                     errorMsg = error.reason;
-                } else if (error.info && error.info.error && error.info.error.message) {
-                    errorMsg = error.info.error.message;
+                } else if (
+                    error.info
+                    && error.info.error
+                    && error.info.error.message
+                ) {
+                    errorMsg =
+                        error.info.error.message;
                 } else if (error.message) {
                     errorMsg = error.message;
                 }
 
-                if (error.code === 'ACTION_REJECTED' || error.code === 4001) {
-                    errorMsg = 'Transaksi dibatalkan oleh Anda melalui MetaMask.';
+                if (
+                    error.code === 'ACTION_REJECTED'
+                    || error.code === 4001
+                ) {
+                    errorMsg =
+                        'Transaksi dibatalkan oleh Anda melalui MetaMask.';
                 }
 
                 showErrorModal(errorMsg);
             }
 
-            function pastikanTransaksiBlockchainBerhasil(receipt) {
-                if (!receipt || Number(receipt.status) !== 1) {
-                    throw new Error('Transaksi blockchain gagal. Koreksi Resume Medis tidak disimpan ke database.');
+            function pastikanTransaksiBlockchainBerhasil(
+                receipt
+            ) {
+                if (
+                    !receipt
+                    || Number(receipt.status) !== 1
+                ) {
+                    throw new Error(
+                        'Transaksi blockchain gagal. Koreksi Resume Medis tidak disimpan ke database.'
+                    );
                 }
             }
 
-            async function prepareKoreksiResumeIpfs(walletAddress) {
-                const formData = new FormData(formKoreksiResumeMedis);
-                formData.append('wallet_address_dpjp', walletAddress);
+            /**
+             * Membuat payload koreksi dan mengunggah
+             * CID koreksi baru ke IPFS.
+             */
+            async function prepareKoreksiResumeIpfs(
+                walletAddress
+            ) {
+                const formData =
+                    new FormData(
+                        formKoreksiResumeMedis
+                    );
 
-                const response = await fetch(RESUME_KOREKSI_PREPARE_IPFS_URL, {
-                    method: 'POST',
-                    headers: {
-                        'X-CSRF-TOKEN': CSRF_TOKEN,
-                        'Accept': 'application/json',
-                    },
-                    body: formData,
-                });
+                formData.append(
+                    'wallet_address_dpjp',
+                    walletAddress
+                );
 
-                const data = await response.json();
+                const response = await fetch(
+                    RESUME_KOREKSI_PREPARE_IPFS_URL,
+                    {
+                        method: 'POST',
+                        headers: {
+                            'X-CSRF-TOKEN':
+                                CSRF_TOKEN,
 
-                if (!response.ok || !data.success) {
-                    throw new Error(data.message || 'Gagal upload koreksi Resume Medis ke IPFS.');
+                            'Accept':
+                                'application/json',
+                        },
+                        body: formData,
+                    }
+                );
+
+                const data =
+                    await response.json();
+
+                if (
+                    !response.ok
+                    || !data.success
+                ) {
+                    throw new Error(
+                        data.message
+                        || 'Gagal mengunggah koreksi Resume Medis ke IPFS.'
+                    );
                 }
 
-                if (!data.data || !data.data.cid_ipfs) {
-                    throw new Error('CID IPFS koreksi Resume Medis tidak ditemukan. Data tidak disimpan.');
+                if (
+                    !data.data
+                    || !data.data.cid_ipfs
+                    || !data.data.cleanup_token
+                ) {
+                    throw new Error(
+                        'CID atau token cleanup koreksi Resume Medis tidak ditemukan. Proses tidak dilanjutkan.'
+                    );
                 }
 
                 return data.data;
             }
 
-            async function simpanKoreksiResumeFinalKeBackend(payload) {
-                const formData = new FormData(formKoreksiResumeMedis);
-
-                formData.append('cid_ipfs', payload.cid_ipfs);
-                formData.append('tx_hash', payload.tx_hash);
-                formData.append('wallet_address_dpjp', payload.wallet_address_dpjp);
-
-                const response = await fetch(RESUME_KOREKSI_STORE_URL, {
-                    method: 'POST',
-                    headers: {
-                        'X-CSRF-TOKEN': CSRF_TOKEN,
-                        'Accept': 'application/json',
-                    },
-                    body: formData,
-                });
-
-                const data = await response.json();
-
-                if (!response.ok || !data.success) {
-                    throw new Error(data.message || 'Gagal menyimpan koreksi Resume Medis ke database.');
-                }
-
-                return data.data;
-            }
-
-            formKoreksiResumeMedis.addEventListener('submit', async function (event) {
-                event.preventDefault();
-
-                if (!window.ethereum) {
-                    showErrorModal('MetaMask tidak terdeteksi di browser Anda.');
+            /**
+             * Membersihkan CID koreksi baru yang masih
+             * berstatus upload sementara.
+             *
+             * CID Resume Medis asal tidak pernah dikirim
+             * ke endpoint cleanup ini.
+             */
+            async function cleanupPreparedKoreksiResumeIpfs(
+                preparedData
+            ) {
+                if (
+                    !preparedData
+                    || !preparedData.cid_ipfs
+                    || !preparedData.cleanup_token
+                ) {
                     return;
                 }
 
-                btnSubmitKoreksiResume.disabled = true;
+                const formData =
+                    new FormData();
 
-                try {
-                    showLoading('Menghubungkan MetaMask', 'Memverifikasi identitas wallet DPJP...');
+                formData.append(
+                    'cid_ipfs',
+                    preparedData.cid_ipfs
+                );
 
-                    const provider = new ethers.BrowserProvider(window.ethereum);
-                    const signer = await provider.getSigner();
-                    const walletAddress = await signer.getAddress();
+                formData.append(
+                    'cleanup_token',
+                    preparedData.cleanup_token
+                );
 
-                    const isWalletValid = await validateWalletIdentity(walletAddress);
-                    if (!isWalletValid) {
-                        btnSubmitKoreksiResume.disabled = false;
-                        return;
+                const response = await fetch(
+                    RESUME_KOREKSI_CLEANUP_IPFS_URL,
+                    {
+                        method: 'POST',
+                        headers: {
+                            'X-CSRF-TOKEN':
+                                CSRF_TOKEN,
+
+                            'Accept':
+                                'application/json',
+                        },
+                        body: formData,
                     }
+                );
 
-                    const abi = await fetchContractABI();
-                    if (!abi) {
-                        btnSubmitKoreksiResume.disabled = false;
-                        return;
-                    }
+                const data =
+                    await response.json();
 
-                    const contract = new ethers.Contract(CONTRACT_ADDRESS, abi, signer);
-
-                    showLoading(
-                        'Langkah 1/3: Upload Koreksi Resume ke IPFS',
-                        'Sistem sedang membuat CID IPFS baru untuk dokumen koreksi.'
+                if (
+                    !response.ok
+                    || !data.success
+                ) {
+                    throw new Error(
+                        data.message
+                        || 'Gagal membersihkan upload sementara koreksi Resume Medis dari Pinata.'
                     );
-
-                    const preparedData = await prepareKoreksiResumeIpfs(walletAddress);
-
-                    const noRegistrasi = preparedData.no_registrasi || NO_REGISTRASI;
-
-                    if (!noRegistrasi) {
-                        throw new Error('Nomor registrasi tidak ditemukan. Transaksi blockchain tidak dapat diproses.');
-                    }
-
-                    showLoading(
-                        'Langkah 2/3: Konfirmasi Blockchain',
-                        'Mohon setujui transaksi koreksiResume() di MetaMask...'
-                    );
-
-                    const tx = await contract.koreksiResume(
-                        noRegistrasi,
-                        preparedData.cid_ipfs
-                    );
-
-                    showLoading(
-                        'Menunggu Konfirmasi Jaringan',
-                        'Transaksi koreksi Resume Medis sedang diproses oleh blockchain...'
-                    );
-
-                    const receipt = await tx.wait();
-
-                    pastikanTransaksiBlockchainBerhasil(receipt);
-
-                    showLoading(
-                        'Langkah 3/3: Simpan Koreksi ke Database',
-                        'Menyimpan koreksi Resume Medis setelah transaksi blockchain dikonfirmasi...'
-                    );
-
-                    await simpanKoreksiResumeFinalKeBackend({
-                        cid_ipfs: preparedData.cid_ipfs,
-                        tx_hash: receipt.hash || tx.hash,
-                        wallet_address_dpjp: walletAddress,
-                    });
-
-                    window.location.href = RESUME_INDEX_URL;
-                } catch (error) {
-                    btnSubmitKoreksiResume.disabled = false;
-                    handleBlockchainError(error);
                 }
-            });
+            }
 
-            function openSelectModal(modalId, searchInputId) {
-                const modal = document.getElementById(modalId);
-                const searchInput = document.getElementById(searchInputId);
+            /**
+             * Menyimpan Resume koreksi ke MySQL setelah
+             * transaksi blockchain berhasil.
+             */
+            async function simpanKoreksiResumeFinalKeBackend(
+                payload
+            ) {
+                const formData =
+                    new FormData(
+                        formKoreksiResumeMedis
+                    );
+
+                formData.append(
+                    'cid_ipfs',
+                    payload.cid_ipfs
+                );
+
+                formData.append(
+                    'tx_hash',
+                    payload.tx_hash
+                );
+
+                formData.append(
+                    'wallet_address_dpjp',
+                    payload.wallet_address_dpjp
+                );
+
+                const response = await fetch(
+                    RESUME_KOREKSI_STORE_URL,
+                    {
+                        method: 'POST',
+                        headers: {
+                            'X-CSRF-TOKEN':
+                                CSRF_TOKEN,
+
+                            'Accept':
+                                'application/json',
+                        },
+                        body: formData,
+                    }
+                );
+
+                const data =
+                    await response.json();
+
+                if (
+                    !response.ok
+                    || !data.success
+                ) {
+                    throw new Error(
+                        data.message
+                        || 'Gagal menyimpan koreksi Resume Medis ke database.'
+                    );
+                }
+
+                return data.data;
+            }
+
+            formKoreksiResumeMedis.addEventListener(
+                'submit',
+                async function (event) {
+                    event.preventDefault();
+
+                    if (!window.ethereum) {
+                        showErrorModal(
+                            'MetaMask tidak terdeteksi di browser Anda.'
+                        );
+
+                        return;
+                    }
+
+                    btnSubmitKoreksiResume.disabled =
+                        true;
+
+                    /*
+                    * Digunakan untuk menentukan apakah CID
+                    * koreksi baru aman untuk di-unpin.
+                    */
+                    let preparedData = null;
+                    let transactionSubmitted = false;
+                    let blockchainConfirmed = false;
+                    let blockchainFailed = false;
+
+                    try {
+                        showLoading(
+                            'Menghubungkan MetaMask',
+                            'Memverifikasi identitas wallet DPJP...'
+                        );
+
+                        const provider =
+                            new ethers.BrowserProvider(
+                                window.ethereum
+                            );
+
+                        const signer =
+                            await provider.getSigner();
+
+                        const walletAddress =
+                            await signer.getAddress();
+
+                        const isWalletValid =
+                            await validateWalletIdentity(
+                                walletAddress
+                            );
+
+                        if (!isWalletValid) {
+                            btnSubmitKoreksiResume.disabled =
+                                false;
+
+                            return;
+                        }
+
+                        const abi =
+                            await fetchContractABI();
+
+                        if (!abi) {
+                            btnSubmitKoreksiResume.disabled =
+                                false;
+
+                            return;
+                        }
+
+                        const contract =
+                            new ethers.Contract(
+                                CONTRACT_ADDRESS,
+                                abi,
+                                signer
+                            );
+
+                        showLoading(
+                            'Langkah 1/3: Upload Koreksi Resume ke IPFS',
+                            'Sistem sedang membuat CID IPFS baru untuk dokumen koreksi.'
+                        );
+
+                        preparedData =
+                            await prepareKoreksiResumeIpfs(
+                                walletAddress
+                            );
+
+                        const noRegistrasi =
+                            preparedData.no_registrasi
+                            || NO_REGISTRASI;
+
+                        if (!noRegistrasi) {
+                            throw new Error(
+                                'Nomor registrasi tidak ditemukan. Transaksi blockchain tidak dapat diproses.'
+                            );
+                        }
+
+                        showLoading(
+                            'Langkah 2/3: Konfirmasi Blockchain',
+                            'Mohon setujui transaksi koreksiResume() di MetaMask...'
+                        );
+
+                        const tx =
+                            await contract.koreksiResume(
+                                noRegistrasi,
+                                preparedData.cid_ipfs
+                            );
+
+                        /*
+                        * Transaksi telah disetujui MetaMask
+                        * dan dikirim ke jaringan blockchain.
+                        */
+                        transactionSubmitted = true;
+
+                        showLoading(
+                            'Menunggu Konfirmasi Jaringan',
+                            'Transaksi koreksi Resume Medis sedang diproses oleh blockchain...'
+                        );
+
+                        const receipt =
+                            await tx.wait();
+
+                        if (
+                            !receipt
+                            || Number(
+                                receipt.status
+                            ) !== 1
+                        ) {
+                            blockchainFailed = true;
+                        }
+
+                        pastikanTransaksiBlockchainBerhasil(
+                            receipt
+                        );
+
+                        /*
+                        * Mulai titik ini CID koreksi baru
+                        * sudah tercatat pada blockchain.
+                        * CID tidak boleh di-unpin walaupun
+                        * penyimpanan MySQL berikutnya gagal.
+                        */
+                        blockchainConfirmed = true;
+
+                        showLoading(
+                            'Langkah 3/3: Simpan Koreksi ke Database',
+                            'Menyimpan koreksi Resume Medis setelah transaksi blockchain dikonfirmasi...'
+                        );
+
+                        await simpanKoreksiResumeFinalKeBackend({
+                            cid_ipfs:
+                                preparedData.cid_ipfs,
+
+                            tx_hash:
+                                receipt.hash
+                                || tx.hash,
+
+                            wallet_address_dpjp:
+                                walletAddress,
+                        });
+
+                        window.location.href =
+                            RESUME_INDEX_URL;
+                    } catch (error) {
+                        btnSubmitKoreksiResume.disabled =
+                            false;
+
+                        /*
+                        * Pada ethers, transaksi revert dapat
+                        * menghasilkan error yang memiliki receipt.
+                        */
+                        const failedReceipt =
+                            error
+                            && error.receipt
+                            && Number(
+                                error.receipt.status
+                            ) !== 1;
+
+                        /*
+                        * Cleanup hanya diizinkan ketika:
+                        * - CID koreksi baru sudah dibuat;
+                        * - blockchain belum berhasil;
+                        * - transaksi belum dikirim, atau transaksi
+                        *   telah dipastikan gagal/revert.
+                        *
+                        * Jika transaksi sudah dikirim tetapi status
+                        * belum diketahui, CID tidak di-unpin.
+                        */
+                        const bolehCleanup =
+                            preparedData
+                            && preparedData.cid_ipfs
+                            && preparedData.cleanup_token
+                            && !blockchainConfirmed
+                            && (
+                                !transactionSubmitted
+                                || blockchainFailed
+                                || failedReceipt
+                            );
+
+                        if (bolehCleanup) {
+                            try {
+                                showLoading(
+                                    'Membersihkan Upload Sementara',
+                                    'Transaksi koreksi tidak berhasil. Sistem sedang melakukan unpin CID koreksi baru dari Pinata...'
+                                );
+
+                                await cleanupPreparedKoreksiResumeIpfs(
+                                    preparedData
+                                );
+                            } catch (cleanupError) {
+                                console.error(
+                                    'Koreksi Resume IPFS Cleanup Error:',
+                                    cleanupError
+                                );
+                            }
+                        }
+
+                        handleBlockchainError(error);
+                    }
+                }
+            );
+
+            function openSelectModal(
+                modalId,
+                searchInputId
+            ) {
+                const modal =
+                    document.getElementById(modalId);
+
+                const searchInput =
+                    document.getElementById(
+                        searchInputId
+                    );
 
                 modal.classList.remove('hidden');
                 modal.classList.add('flex');
-                document.body.style.overflow = 'hidden';
+
+                document.body.style.overflow =
+                    'hidden';
 
                 searchInput.value = '';
-                searchInput.dispatchEvent(new Event('keyup'));
 
-                setTimeout(() => searchInput.focus(), 100);
+                searchInput.dispatchEvent(
+                    new Event('keyup')
+                );
+
+                setTimeout(
+                    () => searchInput.focus(),
+                    100
+                );
             }
 
-            function filterList(inputId, listContainerId, itemClassName, noResultId) {
-                const input = document.getElementById(inputId);
-                const filter = input.value.toLowerCase();
-                const ul = document.getElementById(listContainerId);
-                const li = ul.getElementsByClassName(itemClassName);
+            function filterList(
+                inputId,
+                listContainerId,
+                itemClassName,
+                noResultId
+            ) {
+                const input =
+                    document.getElementById(inputId);
+
+                const filter =
+                    input.value.toLowerCase();
+
+                const ul =
+                    document.getElementById(
+                        listContainerId
+                    );
+
+                const li =
+                    ul.getElementsByClassName(
+                        itemClassName
+                    );
+
                 let hasVisibleItem = false;
 
-                for (let i = 0; i < li.length; i++) {
-                    const txtValue = li[i].textContent || li[i].innerText;
+                for (
+                    let i = 0;
+                    i < li.length;
+                    i++
+                ) {
+                    const txtValue =
+                        li[i].textContent
+                        || li[i].innerText;
 
-                    if (txtValue.toLowerCase().indexOf(filter) > -1) {
-                        li[i].style.display = 'flex';
+                    if (
+                        txtValue
+                            .toLowerCase()
+                            .indexOf(filter) > -1
+                    ) {
+                        li[i].style.display =
+                            'flex';
+
                         hasVisibleItem = true;
                     } else {
-                        li[i].style.display = 'none';
+                        li[i].style.display =
+                            'none';
                     }
                 }
 
-                const noResultEl = document.getElementById(noResultId);
+                const noResultEl =
+                    document.getElementById(
+                        noResultId
+                    );
 
                 if (noResultEl) {
-                    noResultEl.style.display = hasVisibleItem ? 'none' : 'block';
+                    noResultEl.style.display =
+                        hasVisibleItem
+                            ? 'none'
+                            : 'block';
                 }
             }
 
-            function addToList(type, id, code, name) {
+            function addToList(
+                type,
+                id,
+                code,
+                name
+            ) {
                 id = String(id);
 
-                const arrayState = type === 'Diagnosis' ? selectedDiagnoses : selectedTindakans;
-                const containerId = type === 'Diagnosis' ? 'selectedDiagnosisContainer' : 'selectedTindakanContainer';
-                const emptyMsgId = type === 'Diagnosis' ? 'emptyDiagnosisMsg' : 'emptyTindakanMsg';
-                const inputName = type === 'Diagnosis' ? 'diagnosis_ids[]' : 'tindakan_ids[]';
+                const arrayState =
+                    type === 'Diagnosis'
+                        ? selectedDiagnoses
+                        : selectedTindakans;
+
+                const containerId =
+                    type === 'Diagnosis'
+                        ? 'selectedDiagnosisContainer'
+                        : 'selectedTindakanContainer';
+
+                const emptyMsgId =
+                    type === 'Diagnosis'
+                        ? 'emptyDiagnosisMsg'
+                        : 'emptyTindakanMsg';
+
+                const inputName =
+                    type === 'Diagnosis'
+                        ? 'diagnosis_ids[]'
+                        : 'tindakan_ids[]';
 
                 if (arrayState.includes(id)) {
-                    alert(type + ' ini sudah dipilih.');
+                    alert(
+                        type + ' ini sudah dipilih.'
+                    );
+
                     return;
                 }
 
                 arrayState.push(id);
 
-                const emptyMsg = document.getElementById(emptyMsgId);
+                const emptyMsg =
+                    document.getElementById(
+                        emptyMsgId
+                    );
 
                 if (emptyMsg) {
-                    emptyMsg.style.display = 'none';
+                    emptyMsg.style.display =
+                        'none';
                 }
 
-                const wrapper = document.createElement('div');
-                wrapper.className = 'flex items-center justify-between p-3 bg-white border border-gray-200 rounded-lg shadow-sm';
-                wrapper.id = `item_${type}_${id}`;
+                const wrapper =
+                    document.createElement('div');
+
+                wrapper.className =
+                    'flex items-center justify-between p-3 bg-white border border-gray-200 rounded-lg shadow-sm';
+
+                wrapper.id =
+                    `item_${type}_${id}`;
 
                 wrapper.innerHTML = `
                     <div class="flex items-center">
-                        <span class="inline-block px-2 py-1 text-xs font-semibold text-blue-800 bg-blue-100 rounded mr-3">${escapeHtml(code)}</span>
-                        <span class="text-sm text-gray-700">${escapeHtml(name)}</span>
+                        <span class="inline-block px-2 py-1 text-xs font-semibold text-blue-800 bg-blue-100 rounded mr-3">
+                            ${escapeHtml(code)}
+                        </span>
+
+                        <span class="text-sm text-gray-700">
+                            ${escapeHtml(name)}
+                        </span>
                     </div>
-                    <input type="hidden" name="${inputName}" value="${escapeHtml(id)}">
-                    <button type="button" onclick="removeFromList('${type}', '${escapeHtml(id)}')" class="text-red-500 hover:text-red-700 focus:outline-none p-1 bg-red-50 hover:bg-red-100 rounded transition-colors" title="Hapus">
-                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-                                d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"></path>
+
+                    <input
+                        type="hidden"
+                        name="${inputName}"
+                        value="${escapeHtml(id)}"
+                    >
+
+                    <button
+                        type="button"
+                        onclick="removeFromList('${type}', '${escapeHtml(id)}')"
+                        class="text-red-500 hover:text-red-700 focus:outline-none p-1 bg-red-50 hover:bg-red-100 rounded transition-colors"
+                        title="Hapus"
+                    >
+                        <svg
+                            class="w-4 h-4"
+                            fill="none"
+                            stroke="currentColor"
+                            viewBox="0 0 24 24"
+                        >
+                            <path
+                                stroke-linecap="round"
+                                stroke-linejoin="round"
+                                stroke-width="2"
+                                d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"
+                            ></path>
                         </svg>
                     </button>
                 `;
 
-                document.getElementById(containerId).appendChild(wrapper);
+                document
+                    .getElementById(containerId)
+                    .appendChild(wrapper);
 
-                const modalId = type === 'Diagnosis' ? 'modalDiagnosis' : 'modalTindakan';
+                const modalId =
+                    type === 'Diagnosis'
+                        ? 'modalDiagnosis'
+                        : 'modalTindakan';
+
                 closeModal(modalId);
             }
 
-            function removeFromList(type, id) {
+            function removeFromList(
+                type,
+                id
+            ) {
                 id = String(id);
 
-                const arrayState = type === 'Diagnosis' ? selectedDiagnoses : selectedTindakans;
-                const emptyMsgId = type === 'Diagnosis' ? 'emptyDiagnosisMsg' : 'emptyTindakanMsg';
+                const arrayState =
+                    type === 'Diagnosis'
+                        ? selectedDiagnoses
+                        : selectedTindakans;
 
-                const index = arrayState.indexOf(id);
+                const emptyMsgId =
+                    type === 'Diagnosis'
+                        ? 'emptyDiagnosisMsg'
+                        : 'emptyTindakanMsg';
+
+                const index =
+                    arrayState.indexOf(id);
 
                 if (index > -1) {
-                    arrayState.splice(index, 1);
+                    arrayState.splice(
+                        index,
+                        1
+                    );
                 }
 
-                const elementToRemove = document.getElementById(`item_${type}_${id}`);
+                const elementToRemove =
+                    document.getElementById(
+                        `item_${type}_${id}`
+                    );
 
                 if (elementToRemove) {
                     elementToRemove.remove();
                 }
 
                 if (arrayState.length === 0) {
-                    const emptyMsg = document.getElementById(emptyMsgId);
+                    const emptyMsg =
+                        document.getElementById(
+                            emptyMsgId
+                        );
 
                     if (emptyMsg) {
-                        emptyMsg.style.display = 'block';
+                        emptyMsg.style.display =
+                            'block';
                     }
                 }
             }
@@ -1273,40 +1776,75 @@
             }
 
             function preloadSelectedItems() {
-                INITIAL_DIAGNOSES.forEach(function (item) {
-                    addToList('Diagnosis', item.id, item.code, item.name);
-                });
-
-                INITIAL_TINDAKANS.forEach(function (item) {
-                    addToList('Tindakan', item.id, item.code, item.name);
-                });
-            }
-
-            document.addEventListener('DOMContentLoaded', function () {
-                document.querySelectorAll('.select-diagnosis-item').forEach(function (item) {
-                    item.addEventListener('click', function () {
+                INITIAL_DIAGNOSES.forEach(
+                    function (item) {
                         addToList(
                             'Diagnosis',
-                            this.dataset.id,
-                            this.dataset.code,
-                            this.dataset.name
+                            item.id,
+                            item.code,
+                            item.name
                         );
-                    });
-                });
+                    }
+                );
 
-                document.querySelectorAll('.select-tindakan-item').forEach(function (item) {
-                    item.addEventListener('click', function () {
+                INITIAL_TINDAKANS.forEach(
+                    function (item) {
                         addToList(
                             'Tindakan',
-                            this.dataset.id,
-                            this.dataset.code,
-                            this.dataset.name
+                            item.id,
+                            item.code,
+                            item.name
                         );
-                    });
-                });
+                    }
+                );
+            }
 
-                preloadSelectedItems();
-            });
+            document.addEventListener(
+                'DOMContentLoaded',
+                function () {
+                    document
+                        .querySelectorAll(
+                            '.select-diagnosis-item'
+                        )
+                        .forEach(
+                            function (item) {
+                                item.addEventListener(
+                                    'click',
+                                    function () {
+                                        addToList(
+                                            'Diagnosis',
+                                            this.dataset.id,
+                                            this.dataset.code,
+                                            this.dataset.name
+                                        );
+                                    }
+                                );
+                            }
+                        );
+
+                    document
+                        .querySelectorAll(
+                            '.select-tindakan-item'
+                        )
+                        .forEach(
+                            function (item) {
+                                item.addEventListener(
+                                    'click',
+                                    function () {
+                                        addToList(
+                                            'Tindakan',
+                                            this.dataset.id,
+                                            this.dataset.code,
+                                            this.dataset.name
+                                        );
+                                    }
+                                );
+                            }
+                        );
+
+                    preloadSelectedItems();
+                }
+            );
         </script>
     @endpush
 </x-layouts.app>

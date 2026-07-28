@@ -163,6 +163,9 @@ Route::middleware('auth')->group(function () {
         Route::post('resume-medis/{pendaftaran}/prepare-ipfs', [ResumeMedisController::class, 'prepareIpfs'])
             ->name('resume-medis.prepare-ipfs');
 
+        Route::post('resume-medis/{pendaftaran}/cleanup-ipfs', [ResumeMedisController::class, 'cleanupPreparedIpfs'])
+            ->name('resume-medis.cleanup-ipfs');
+
         Route::post('resume-medis/{pendaftaran}', [ResumeMedisController::class, 'store'])
             ->name('resume-medis.store');
 
@@ -172,6 +175,9 @@ Route::middleware('auth')->group(function () {
 
         Route::post('resume-medis/{resume}/koreksi/prepare-ipfs', [ResumeMedisController::class, 'prepareKoreksiIpfs'])
             ->name('resume-medis.koreksi.prepare-ipfs');
+
+        Route::post('resume-medis/{resume}/koreksi/cleanup-ipfs', [ResumeMedisController::class, 'cleanupPreparedKoreksiIpfs'])
+            ->name('resume-medis.koreksi.cleanup-ipfs');
 
         Route::post('resume-medis/{resume}/koreksi', [ResumeMedisController::class, 'storeKoreksi'])
             ->name('resume-medis.koreksi.store');
