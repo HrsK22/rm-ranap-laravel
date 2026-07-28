@@ -4,8 +4,8 @@ namespace App\Services\Cppt;
 
 use App\Models\Cppt;
 use App\Models\Pendaftaran;
-use App\Models\User;
 use Carbon\Carbon;
+use RuntimeException;
 
 class CpptIpfsPayloadService
 {
@@ -26,26 +26,31 @@ class CpptIpfsPayloadService
         return [
             'jenis_dokumen' => 'CPPT',
 
-            'generated_at' => Carbon::now()->toIso8601String(),
+            'generated_at' =>
+                Carbon::now()->toIso8601String(),
 
-            'identitas_pasien' => $this->buatIdentitasPasien(
-                $pendaftaran
-            ),
+            'identitas_pasien' =>
+                $this->buatIdentitasPasien(
+                    $pendaftaran
+                ),
 
-            'informasi_pendaftaran' => $this->buatInformasiPendaftaran(
-                $pendaftaran
-            ),
+            'informasi_pendaftaran' =>
+                $this->buatInformasiPendaftaran(
+                    $pendaftaran
+                ),
 
             'pembuat_cppt' => [
-                'wallet_address_perawat' => $walletAddressPerawat,
+                'wallet_address_perawat' =>
+                    $walletAddressPerawat,
             ],
 
             /*
-             * Isi klinis yang berlaku pada dokumen CPPT ini.
+             * Isi klinis yang berlaku pada dokumen CPPT.
              */
-            'cppt' => $this->normalisasiDataCppt(
-                $cpptData
-            ),
+            'cppt' =>
+                $this->normalisasiDataCppt(
+                    $cpptData
+                ),
         ];
     }
 
@@ -53,7 +58,7 @@ class CpptIpfsPayloadService
      * Membentuk payload JSON CPPT koreksi.
      *
      * Struktur utama dibuat sama dengan CPPT awal.
-     * Isi klinis setelah koreksi disimpan pada field "cppt".
+     * Data klinis terbaru disimpan pada field "cppt".
      *
      * Informasi dokumen asal dan data sebelum koreksi
      * disimpan pada objek "koreksi".
@@ -61,96 +66,108 @@ class CpptIpfsPayloadService
     public function buatPayloadKoreksi(
         Cppt $cpptAsal,
         array $cpptDataKoreksi,
-        User $pengoreksi,
         ?string $walletAddressPerawat = null
     ): array {
         $cpptAsal->loadMissing([
             'pendaftaran.pasien',
             'pendaftaran.dpjp',
             'pendaftaran.kasur.ruangan',
-            'pembuat',
         ]);
 
-        $pendaftaran = $cpptAsal->pendaftaran;
+        $pendaftaran =
+            $cpptAsal->pendaftaran;
 
         if (!$pendaftaran) {
-            throw new \RuntimeException(
+            throw new RuntimeException(
                 'Data pendaftaran CPPT asal tidak ditemukan.'
             );
         }
 
-        $waktuKoreksi = Carbon::now()->toIso8601String();
+        /*
+         * generated_at dan waktu_koreksi menggunakan
+         * satu nilai waktu yang sama.
+         */
+        $waktuKoreksi =
+            Carbon::now()->toIso8601String();
 
-        $dataLama = $this->normalisasiDataCppt([
-            'waktu_catatan' => $cpptAsal->waktu_catatan,
-            'subjektif' => $cpptAsal->subjektif,
-            'objektif' => $cpptAsal->objektif,
-            'asesmen' => $cpptAsal->asesmen,
-            'plan' => $cpptAsal->plan,
-            'instruksi' => $cpptAsal->instruksi,
-        ]);
+        $dataLama =
+            $this->normalisasiDataCppt([
+                'waktu_catatan' =>
+                    $cpptAsal->waktu_catatan,
 
-        $dataCpptKoreksi = $this->normalisasiDataCppt(
-            $cpptDataKoreksi
-        );
+                'subjektif' =>
+                    $cpptAsal->subjektif,
+
+                'objektif' =>
+                    $cpptAsal->objektif,
+
+                'asesmen' =>
+                    $cpptAsal->asesmen,
+
+                'plan' =>
+                    $cpptAsal->plan,
+
+                'instruksi' =>
+                    $cpptAsal->instruksi,
+            ]);
+
+        $dataCpptKoreksi =
+            $this->normalisasiDataCppt(
+                $cpptDataKoreksi
+            );
 
         return [
-            'jenis_dokumen' => 'CPPT_KOREKSI',
+            'jenis_dokumen' =>
+                'CPPT_KOREKSI',
 
-            'generated_at' => $waktuKoreksi,
+            'generated_at' =>
+                $waktuKoreksi,
 
-            'identitas_pasien' => $this->buatIdentitasPasien(
-                $pendaftaran
-            ),
+            'identitas_pasien' =>
+                $this->buatIdentitasPasien(
+                    $pendaftaran
+                ),
 
-            'informasi_pendaftaran' => $this->buatInformasiPendaftaran(
-                $pendaftaran
-            ),
+            'informasi_pendaftaran' =>
+                $this->buatInformasiPendaftaran(
+                    $pendaftaran
+                ),
 
             /*
-             * Wallet pembuat dokumen CPPT yang sekarang berlaku.
-             * Pada dokumen koreksi, pembuatnya adalah perawat
-             * yang melakukan koreksi.
+             * Pembuat dokumen CPPT yang sekarang berlaku.
+             * Pada koreksi, wallet ini adalah wallet
+             * perawat yang membuat koreksi.
              */
             'pembuat_cppt' => [
-                'wallet_address_perawat' => $walletAddressPerawat,
+                'wallet_address_perawat' =>
+                    $walletAddressPerawat,
             ],
 
             /*
-             * Isi klinis setelah koreksi.
-             *
-             * Field ini selalu menjadi sumber utama untuk membaca
-             * isi CPPT, baik CPPT awal maupun CPPT koreksi.
+             * Isi klinis terbaru setelah koreksi.
              */
-            'cppt' => $dataCpptKoreksi,
+            'cppt' =>
+                $dataCpptKoreksi,
 
             /*
-             * Informasi khusus koreksi.
+             * Referensi dokumen CPPT asal dan data lama.
              */
             'koreksi' => [
-                'id_cppt_asal' => $cpptAsal->id_cppt,
+                'id_cppt_asal' =>
+                    $cpptAsal->id_cppt,
 
-                'cid_cppt_asal' => $cpptAsal->cid_ipfs,
+                'cid_cppt_asal' =>
+                    $cpptAsal->cid_ipfs,
 
                 'blockchain_cppt_index_asal' =>
-                    $cpptAsal->blockchain_cppt_index,
+                    $cpptAsal
+                        ->blockchain_cppt_index,
 
-                'waktu_koreksi' => $waktuKoreksi,
+                'waktu_koreksi' =>
+                    $waktuKoreksi,
 
-                'pengoreksi' => [
-                    'id_user' => $pengoreksi->getKey(),
-
-                    'nama' => $pengoreksi->nama
-                        ?? $pengoreksi->name
-                        ?? null,
-
-                    'wallet_address' => $walletAddressPerawat,
-                ],
-
-                /*
-                 * Isi CPPT sebelum dilakukan koreksi.
-                 */
-                'data_lama' => $dataLama,
+                'data_lama' =>
+                    $dataLama,
             ],
         ];
     }
@@ -162,18 +179,30 @@ class CpptIpfsPayloadService
         Pendaftaran $pendaftaran
     ): array {
         return [
-            'no_rm' => $pendaftaran->pasien?->no_rm,
+            'no_rm' =>
+                $pendaftaran
+                    ->pasien
+                    ?->no_rm,
 
-            'nik' => $pendaftaran->pasien?->nik,
+            'nik' =>
+                $pendaftaran
+                    ->pasien
+                    ?->nik,
 
             'nama_lengkap' =>
-                $pendaftaran->pasien?->nama_lengkap,
+                $pendaftaran
+                    ->pasien
+                    ?->nama_lengkap,
 
             'jenis_kelamin' =>
-                $pendaftaran->pasien?->jenis_kelamin,
+                $pendaftaran
+                    ->pasien
+                    ?->jenis_kelamin,
 
             'tanggal_lahir' =>
-                $pendaftaran->pasien?->tanggal_lahir
+                $pendaftaran
+                    ->pasien
+                    ?->tanggal_lahir
                     ?->toDateString(),
         ];
     }
@@ -186,44 +215,57 @@ class CpptIpfsPayloadService
     ): array {
         return [
             'id_pendaftaran' =>
-                $pendaftaran->id_pendaftaran,
+                $pendaftaran
+                    ->id_pendaftaran,
 
             'no_registrasi' =>
-                $pendaftaran->no_registrasi,
+                $pendaftaran
+                    ->no_registrasi,
 
             'tanggal_masuk' =>
-                $pendaftaran->tanggal_masuk
+                $pendaftaran
+                    ->tanggal_masuk
                     ?->toIso8601String(),
 
             'tanggal_keluar' =>
-                $pendaftaran->tanggal_keluar
+                $pendaftaran
+                    ->tanggal_keluar
                     ?->toIso8601String(),
 
             'dpjp' =>
-                $pendaftaran->dpjp?->nama_lengkap,
+                $pendaftaran
+                    ->dpjp
+                    ?->nama_lengkap,
 
             'ruangan' =>
-                $pendaftaran->kasur?->ruangan
+                $pendaftaran
+                    ->kasur
+                    ?->ruangan
                     ?->nama_ruangan,
 
             'nomor_kasur' =>
-                $pendaftaran->kasur?->nomor_kasur,
+                $pendaftaran
+                    ->kasur
+                    ?->nomor_kasur,
         ];
     }
 
     /**
      * Menyeragamkan struktur isi klinis CPPT.
      */
-    private function normalisasiDataCppt(array $data): array
-    {
-        $waktuCatatan = $data['waktu_catatan'] ?? null;
+    private function normalisasiDataCppt(
+        array $data
+    ): array {
+        $waktuCatatan =
+            $data['waktu_catatan'] ?? null;
 
         return [
             'waktu_catatan' =>
                 $waktuCatatan !== null
                 && $waktuCatatan !== ''
-                    ? Carbon::parse($waktuCatatan)
-                        ->toIso8601String()
+                    ? Carbon::parse(
+                        $waktuCatatan
+                    )->toIso8601String()
                     : null,
 
             'subjektif' =>
