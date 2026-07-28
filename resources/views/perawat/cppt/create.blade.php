@@ -93,7 +93,6 @@
                     </div>
 
                     <div class="grid grid-cols-1 gap-6 md:grid-cols-2">
-                        {{-- Subjektif --}}
                         <x-forms.textarea
                             name="subjektif"
                             label="Subjektif (S)"
@@ -102,7 +101,6 @@
                             value="{{ old('subjektif') }}"
                         />
 
-                        {{-- Objektif --}}
                         <x-forms.textarea
                             name="objektif"
                             label="Objektif (O)"
@@ -111,7 +109,6 @@
                             value="{{ old('objektif') }}"
                         />
 
-                        {{-- Asesmen --}}
                         <x-forms.textarea
                             name="asesmen"
                             label="Asesmen (A)"
@@ -120,7 +117,6 @@
                             value="{{ old('asesmen') }}"
                         />
 
-                        {{-- Plan --}}
                         <x-forms.textarea
                             name="plan"
                             label="Plan (P)"
@@ -129,7 +125,6 @@
                             value="{{ old('plan') }}"
                         />
 
-                        {{-- Instruksi medis --}}
                         <div class="md:col-span-2">
                             <x-forms.textarea
                                 name="instruksi"
@@ -348,16 +343,29 @@
 
     @push('scripts')
         <script src="https://cdnjs.cloudflare.com/ajax/libs/ethers/6.7.0/ethers.umd.min.js"></script>
+
         <script>
             const CONTRACT_ADDRESS = "{{ env('SMART_CONTRACT_ADDRESS') }}";
             const NO_REGISTRASI = "{{ $pendaftaran->no_registrasi }}";
-            const CSRF_TOKEN = document.querySelector('meta[name="csrf-token"]').getAttribute('content');
 
-            const REGISTERED_WALLET = "{{ Auth::user()->wallet_address ? strtolower(Auth::user()->wallet_address) : '' }}";
+            const CSRF_TOKEN = document
+                .querySelector('meta[name="csrf-token"]')
+                .getAttribute('content');
 
-            const CPPT_PREPARE_IPFS_URL = "{{ route('perawat.cppt.prepare-ipfs', $pendaftaran->id_pendaftaran) }}";
-            const CPPT_STORE_URL = "{{ route('perawat.cppt.store', $pendaftaran->id_pendaftaran) }}";
-            const CPPT_SHOW_URL = "{{ route('perawat.cppt.show', $pendaftaran->id_pendaftaran) }}";
+            const REGISTERED_WALLET =
+                "{{ Auth::user()->wallet_address ? strtolower(Auth::user()->wallet_address) : '' }}";
+
+            const CPPT_PREPARE_IPFS_URL =
+                "{{ route('perawat.cppt.prepare-ipfs', $pendaftaran->id_pendaftaran) }}";
+
+            const CPPT_CLEANUP_IPFS_URL =
+                "{{ route('perawat.cppt.cleanup-ipfs', $pendaftaran->id_pendaftaran) }}";
+
+            const CPPT_STORE_URL =
+                "{{ route('perawat.cppt.store', $pendaftaran->id_pendaftaran) }}";
+
+            const CPPT_SHOW_URL =
+                "{{ route('perawat.cppt.show', $pendaftaran->id_pendaftaran) }}";
 
             const formCppt = document.getElementById('formCppt');
             const btnSubmitCppt = document.getElementById('btnSubmitCppt');
@@ -365,13 +373,23 @@
             function showLoading(title, desc) {
                 document.getElementById('loadingTitle').innerText = title;
                 document.getElementById('loadingDesc').innerText = desc;
-                document.getElementById('modalLoading').classList.remove('hidden');
-                document.getElementById('modalLoading').classList.add('flex');
+
+                document
+                    .getElementById('modalLoading')
+                    .classList.remove('hidden');
+
+                document
+                    .getElementById('modalLoading')
+                    .classList.add('flex');
+
                 document.body.style.overflow = 'hidden';
             }
 
             function hideLoading() {
-                document.getElementById('modalLoading').classList.replace('flex', 'hidden');
+                document
+                    .getElementById('modalLoading')
+                    .classList.replace('flex', 'hidden');
+
                 document.body.style.overflow = '';
             }
 
@@ -382,26 +400,44 @@
             }
 
             function closeModal(id) {
-                document.getElementById(id).classList.replace('flex', 'hidden');
+                document
+                    .getElementById(id)
+                    .classList.replace('flex', 'hidden');
+
                 document.body.style.overflow = '';
             }
 
             function showErrorModal(message) {
                 hideLoading();
-                document.getElementById('generalErrorMessage').innerText = message;
+
+                document
+                    .getElementById('generalErrorMessage')
+                    .innerText = message;
+
                 openModal('modalGeneralError');
             }
 
             async function validateWalletIdentity(signerAddress) {
                 if (!REGISTERED_WALLET) {
-                    showErrorModal('Akun Anda belum memiliki Wallet Address yang terdaftar. Hubungi Admin.');
+                    showErrorModal(
+                        'Akun Anda belum memiliki Wallet Address yang terdaftar. Hubungi Admin.'
+                    );
+
                     return false;
                 }
 
-                if (signerAddress.toLowerCase() !== REGISTERED_WALLET) {
+                if (
+                    signerAddress.toLowerCase()
+                    !== REGISTERED_WALLET
+                ) {
                     hideLoading();
-                    document.getElementById('mismatchActiveWallet').innerText = signerAddress;
+
+                    document
+                        .getElementById('mismatchActiveWallet')
+                        .innerText = signerAddress;
+
                     openModal('modalWalletMismatch');
+
                     return false;
                 }
 
@@ -410,17 +446,26 @@
 
             async function fetchContractABI() {
                 try {
-                    const response = await fetch('/contracts/RekamMedis.json');
+                    const response = await fetch(
+                        '/contracts/RekamMedis.json'
+                    );
 
                     if (!response.ok) {
-                        throw new Error('Gagal mengambil ABI dari /contracts/RekamMedis.json');
+                        throw new Error(
+                            'Gagal mengambil ABI dari /contracts/RekamMedis.json'
+                        );
                     }
 
                     const data = await response.json();
+
                     return data.abi;
                 } catch (error) {
                     console.error(error);
-                    showErrorModal('Gagal memuat ABI Smart Contract. Pastikan file RekamMedis.json tersedia di public/contracts.');
+
+                    showErrorModal(
+                        'Gagal memuat ABI Smart Contract. Pastikan file RekamMedis.json tersedia di public/contracts.'
+                    );
+
                     return null;
                 }
             }
@@ -428,36 +473,59 @@
             function handleBlockchainError(error) {
                 console.error('Blockchain Error:', error);
 
-                let errorMsg = 'Terjadi kesalahan yang tidak terduga.';
+                let errorMsg =
+                    'Terjadi kesalahan yang tidak terduga.';
 
                 if (error.reason) {
                     errorMsg = error.reason;
-                } else if (error.info && error.info.error && error.info.error.message) {
+                } else if (
+                    error.info
+                    && error.info.error
+                    && error.info.error.message
+                ) {
                     errorMsg = error.info.error.message;
                 } else if (error.message) {
                     errorMsg = error.message;
                 }
 
-                if (error.code === 'ACTION_REJECTED' || error.code === 4001) {
-                    errorMsg = 'Transaksi dibatalkan oleh Anda melalui MetaMask.';
+                if (
+                    error.code === 'ACTION_REJECTED'
+                    || error.code === 4001
+                ) {
+                    errorMsg =
+                        'Transaksi dibatalkan oleh Anda melalui MetaMask.';
                 }
 
                 showErrorModal(errorMsg);
             }
 
             function pastikanTransaksiBlockchainBerhasil(receipt) {
-                if (!receipt || Number(receipt.status) !== 1) {
-                    throw new Error('Transaksi blockchain gagal. Data CPPT tidak disimpan ke database.');
+                if (
+                    !receipt
+                    || Number(receipt.status) !== 1
+                ) {
+                    throw new Error(
+                        'Transaksi blockchain gagal. Data CPPT tidak disimpan ke database.'
+                    );
                 }
             }
 
-            function extractCpptIndexFromReceipt(receipt, contract) {
+            function extractCpptIndexFromReceipt(
+                receipt,
+                contract
+            ) {
                 for (const log of receipt.logs) {
                     try {
-                        const parsed = contract.interface.parseLog(log);
+                        const parsed =
+                            contract.interface.parseLog(log);
 
-                        if (parsed && parsed.name === 'CpptDitambahkan') {
-                            return Number(parsed.args.cpptIndex);
+                        if (
+                            parsed
+                            && parsed.name === 'CpptDitambahkan'
+                        ) {
+                            return Number(
+                                parsed.args.cpptIndex
+                            );
                         }
                     } catch (error) {
                         continue;
@@ -469,130 +537,363 @@
 
             async function prepareCpptIpfs(walletAddress) {
                 const formData = new FormData(formCppt);
-                formData.append('wallet_address_perawat', walletAddress);
 
-                const response = await fetch(CPPT_PREPARE_IPFS_URL, {
-                    method: 'POST',
-                    headers: {
-                        'X-CSRF-TOKEN': CSRF_TOKEN,
-                        'Accept': 'application/json',
-                    },
-                    body: formData,
-                });
+                formData.append(
+                    'wallet_address_perawat',
+                    walletAddress
+                );
+
+                const response = await fetch(
+                    CPPT_PREPARE_IPFS_URL,
+                    {
+                        method: 'POST',
+                        headers: {
+                            'X-CSRF-TOKEN': CSRF_TOKEN,
+                            'Accept': 'application/json',
+                        },
+                        body: formData,
+                    }
+                );
 
                 const data = await response.json();
 
                 if (!response.ok || !data.success) {
-                    throw new Error(data.message || 'Gagal upload CPPT ke IPFS.');
+                    throw new Error(
+                        data.message
+                        || 'Gagal upload CPPT ke IPFS.'
+                    );
                 }
 
-                if (!data.data || !data.data.cid_ipfs) {
-                    throw new Error('CID IPFS CPPT tidak ditemukan. Data tidak disimpan.');
+                if (
+                    !data.data
+                    || !data.data.cid_ipfs
+                    || !data.data.cleanup_token
+                ) {
+                    throw new Error(
+                        'CID atau token cleanup IPFS tidak ditemukan. Data tidak dilanjutkan.'
+                    );
                 }
 
                 return data.data;
+            }
+
+            /**
+             * Melakukan unpin terhadap upload IPFS sementara.
+             *
+             * Hanya dipanggil jika transaksi belum berhasil
+             * dicatat di blockchain.
+             */
+            async function cleanupPreparedCpptIpfs(
+                preparedData
+            ) {
+                if (
+                    !preparedData
+                    || !preparedData.cid_ipfs
+                    || !preparedData.cleanup_token
+                ) {
+                    return;
+                }
+
+                const formData = new FormData();
+
+                formData.append(
+                    'cid_ipfs',
+                    preparedData.cid_ipfs
+                );
+
+                formData.append(
+                    'cleanup_token',
+                    preparedData.cleanup_token
+                );
+
+                const response = await fetch(
+                    CPPT_CLEANUP_IPFS_URL,
+                    {
+                        method: 'POST',
+                        headers: {
+                            'X-CSRF-TOKEN': CSRF_TOKEN,
+                            'Accept': 'application/json',
+                        },
+                        body: formData,
+                    }
+                );
+
+                const data = await response.json();
+
+                if (!response.ok || !data.success) {
+                    throw new Error(
+                        data.message
+                        || 'Gagal membersihkan upload sementara CPPT dari Pinata.'
+                    );
+                }
             }
 
             async function simpanCpptFinalKeBackend(payload) {
                 const formData = new FormData(formCppt);
 
-                formData.append('cid_ipfs', payload.cid_ipfs);
-                formData.append('tx_hash', payload.tx_hash);
-                formData.append('wallet_address_perawat', payload.wallet_address_perawat);
-                formData.append('blockchain_cppt_index', payload.blockchain_cppt_index);
+                formData.append(
+                    'cid_ipfs',
+                    payload.cid_ipfs
+                );
 
-                const response = await fetch(CPPT_STORE_URL, {
-                    method: 'POST',
-                    headers: {
-                        'X-CSRF-TOKEN': CSRF_TOKEN,
-                        'Accept': 'application/json',
-                    },
-                    body: formData,
-                });
+                formData.append(
+                    'tx_hash',
+                    payload.tx_hash
+                );
+
+                formData.append(
+                    'wallet_address_perawat',
+                    payload.wallet_address_perawat
+                );
+
+                formData.append(
+                    'blockchain_cppt_index',
+                    payload.blockchain_cppt_index
+                );
+
+                const response = await fetch(
+                    CPPT_STORE_URL,
+                    {
+                        method: 'POST',
+                        headers: {
+                            'X-CSRF-TOKEN': CSRF_TOKEN,
+                            'Accept': 'application/json',
+                        },
+                        body: formData,
+                    }
+                );
 
                 const data = await response.json();
 
                 if (!response.ok || !data.success) {
-                    throw new Error(data.message || 'Gagal menyimpan CPPT ke database.');
+                    throw new Error(
+                        data.message
+                        || 'Gagal menyimpan CPPT ke database.'
+                    );
                 }
 
                 return data.data;
             }
 
-            formCppt.addEventListener('submit', async function (event) {
-                event.preventDefault();
+            formCppt.addEventListener(
+                'submit',
+                async function (event) {
+                    event.preventDefault();
 
-                if (!window.ethereum) {
-                    showErrorModal('MetaMask tidak terdeteksi di browser Anda.');
-                    return;
-                }
+                    if (!window.ethereum) {
+                        showErrorModal(
+                            'MetaMask tidak terdeteksi di browser Anda.'
+                        );
 
-                btnSubmitCppt.disabled = true;
-
-                try {
-                    showLoading('Menghubungkan MetaMask', 'Memverifikasi identitas wallet Perawat...');
-
-                    const provider = new ethers.BrowserProvider(window.ethereum);
-                    const signer = await provider.getSigner();
-                    const walletAddress = await signer.getAddress();
-
-                    const isWalletValid = await validateWalletIdentity(walletAddress);
-                    if (!isWalletValid) {
-                        btnSubmitCppt.disabled = false;
                         return;
                     }
 
-                    const abi = await fetchContractABI();
-                    if (!abi) {
+                    btnSubmitCppt.disabled = true;
+
+                    /*
+                     * Menyimpan status proses agar CID hanya
+                     * di-unpin pada kondisi yang aman.
+                     */
+                    let preparedData = null;
+                    let transactionSubmitted = false;
+                    let blockchainConfirmed = false;
+                    let blockchainFailed = false;
+
+                    try {
+                        showLoading(
+                            'Menghubungkan MetaMask',
+                            'Memverifikasi identitas wallet Perawat...'
+                        );
+
+                        const provider =
+                            new ethers.BrowserProvider(
+                                window.ethereum
+                            );
+
+                        const signer =
+                            await provider.getSigner();
+
+                        const walletAddress =
+                            await signer.getAddress();
+
+                        const isWalletValid =
+                            await validateWalletIdentity(
+                                walletAddress
+                            );
+
+                        if (!isWalletValid) {
+                            btnSubmitCppt.disabled = false;
+                            return;
+                        }
+
+                        const abi = await fetchContractABI();
+
+                        if (!abi) {
+                            btnSubmitCppt.disabled = false;
+                            return;
+                        }
+
+                        const contract =
+                            new ethers.Contract(
+                                CONTRACT_ADDRESS,
+                                abi,
+                                signer
+                            );
+
+                        showLoading(
+                            'Langkah 1/3: Upload CPPT ke IPFS',
+                            'Sistem sedang menghasilkan CID IPFS. Data belum disimpan ke database.'
+                        );
+
+                        preparedData =
+                            await prepareCpptIpfs(
+                                walletAddress
+                            );
+
+                        showLoading(
+                            'Langkah 2/3: Konfirmasi Blockchain',
+                            'Mohon setujui transaksi submitCPPT() di MetaMask...'
+                        );
+
+                        const tx =
+                            await contract.submitCPPT(
+                                preparedData.no_registrasi
+                                    || NO_REGISTRASI,
+                                preparedData.cid_ipfs
+                            );
+
+                        /*
+                         * Transaksi sudah dikirim ke jaringan.
+                         * Pada error jaringan yang statusnya belum
+                         * pasti, sistem tidak langsung melakukan unpin.
+                         */
+                        transactionSubmitted = true;
+
+                        showLoading(
+                            'Menunggu Konfirmasi Jaringan',
+                            'Transaksi CPPT sedang diproses oleh blockchain...'
+                        );
+
+                        const receipt = await tx.wait();
+
+                        if (
+                            !receipt
+                            || Number(receipt.status) !== 1
+                        ) {
+                            blockchainFailed = true;
+                        }
+
+                        pastikanTransaksiBlockchainBerhasil(
+                            receipt
+                        );
+
+                        /*
+                         * Mulai titik ini CID sudah tercatat
+                         * di blockchain dan tidak boleh di-unpin.
+                         */
+                        blockchainConfirmed = true;
+
+                        let cpptIndex =
+                            extractCpptIndexFromReceipt(
+                                receipt,
+                                contract
+                            );
+
+                        if (cpptIndex === null) {
+                            const countAfter =
+                                await contract.getCpptCount(
+                                    preparedData.no_registrasi
+                                        || NO_REGISTRASI
+                                );
+
+                            cpptIndex =
+                                Number(countAfter) - 1;
+                        }
+
+                        if (
+                            cpptIndex < 0
+                            || Number.isNaN(cpptIndex)
+                        ) {
+                            throw new Error(
+                                'Index CPPT dari blockchain tidak valid. Data tidak disimpan ke database.'
+                            );
+                        }
+
+                        showLoading(
+                            'Langkah 3/3: Simpan CPPT ke Database',
+                            'Menyimpan CPPT setelah transaksi blockchain dikonfirmasi...'
+                        );
+
+                        await simpanCpptFinalKeBackend({
+                            cid_ipfs:
+                                preparedData.cid_ipfs,
+
+                            tx_hash:
+                                receipt.hash || tx.hash,
+
+                            wallet_address_perawat:
+                                walletAddress,
+
+                            blockchain_cppt_index:
+                                cpptIndex,
+                        });
+
+                        window.location.href =
+                            CPPT_SHOW_URL;
+                    } catch (error) {
                         btnSubmitCppt.disabled = false;
-                        return;
+
+                        const failedReceipt =
+                            error
+                            && error.receipt
+                            && Number(
+                                error.receipt.status
+                            ) !== 1;
+
+                        /*
+                         * Cleanup hanya aman apabila:
+                         * - CID sudah diunggah;
+                         * - blockchain belum berhasil; dan
+                         * - transaksi belum dikirim, atau transaksi
+                         *   telah dipastikan gagal/revert.
+                         *
+                         * Jika transaksi sudah dikirim tetapi statusnya
+                         * belum pasti karena gangguan jaringan, CID tidak
+                         * langsung di-unpin.
+                         */
+                        const bolehCleanup =
+                            preparedData
+                            && preparedData.cid_ipfs
+                            && preparedData.cleanup_token
+                            && !blockchainConfirmed
+                            && (
+                                !transactionSubmitted
+                                || blockchainFailed
+                                || failedReceipt
+                            );
+
+                        if (bolehCleanup) {
+                            try {
+                                showLoading(
+                                    'Membersihkan Upload Sementara',
+                                    'Transaksi tidak berhasil. Sistem sedang melakukan unpin CID dari Pinata...'
+                                );
+
+                                await cleanupPreparedCpptIpfs(
+                                    preparedData
+                                );
+                            } catch (cleanupError) {
+                                console.error(
+                                    'IPFS Cleanup Error:',
+                                    cleanupError
+                                );
+                            }
+                        }
+
+                        handleBlockchainError(error);
                     }
-
-                    const contract = new ethers.Contract(CONTRACT_ADDRESS, abi, signer);
-
-                    showLoading('Langkah 1/3: Upload CPPT ke IPFS', 'Sistem sedang menghasilkan CID IPFS. Data belum disimpan ke database.');
-
-                    const preparedData = await prepareCpptIpfs(walletAddress);
-
-                    showLoading('Langkah 2/3: Konfirmasi Blockchain', 'Mohon setujui transaksi submitCPPT() di MetaMask...');
-
-                    const tx = await contract.submitCPPT(
-                        preparedData.no_registrasi || NO_REGISTRASI,
-                        preparedData.cid_ipfs
-                    );
-
-                    showLoading('Menunggu Konfirmasi Jaringan', 'Transaksi CPPT sedang diproses oleh blockchain...');
-
-                    const receipt = await tx.wait();
-
-                    pastikanTransaksiBlockchainBerhasil(receipt);
-
-                    let cpptIndex = extractCpptIndexFromReceipt(receipt, contract);
-
-                    if (cpptIndex === null) {
-                        const countAfter = await contract.getCpptCount(preparedData.no_registrasi || NO_REGISTRASI);
-                        cpptIndex = Number(countAfter) - 1;
-                    }
-
-                    if (cpptIndex < 0 || Number.isNaN(cpptIndex)) {
-                        throw new Error('Index CPPT dari blockchain tidak valid. Data tidak disimpan ke database.');
-                    }
-
-                    showLoading('Langkah 3/3: Simpan CPPT ke Database', 'Menyimpan CPPT setelah transaksi blockchain dikonfirmasi...');
-
-                    await simpanCpptFinalKeBackend({
-                        cid_ipfs: preparedData.cid_ipfs,
-                        tx_hash: receipt.hash || tx.hash,
-                        wallet_address_perawat: walletAddress,
-                        blockchain_cppt_index: cpptIndex,
-                    });
-
-                    window.location.href = CPPT_SHOW_URL;
-                } catch (error) {
-                    btnSubmitCppt.disabled = false;
-                    handleBlockchainError(error);
                 }
-            });
+            );
         </script>
     @endpush
 </x-layouts.app>

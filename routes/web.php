@@ -116,6 +116,13 @@ Route::middleware('auth')->group(function () {
         Route::post('cppt/{pendaftaran}/prepare-ipfs', [PerawatCpptController::class, 'prepareIpfs'])
             ->name('cppt.prepare-ipfs');
 
+        /*
+        * Membersihkan CID IPFS sementara apabila transaksi
+        * MetaMask dibatalkan atau transaksi blockchain gagal.
+        */
+        Route::post('cppt/{pendaftaran}/cleanup-ipfs', [PerawatCpptController::class, 'cleanupPreparedIpfs'])
+            ->name('cppt.cleanup-ipfs');
+
         Route::post('cppt/{pendaftaran}', [PerawatCpptController::class, 'store'])
             ->name('cppt.store');
 
@@ -125,6 +132,13 @@ Route::middleware('auth')->group(function () {
 
         Route::post('cppt/{cppt}/koreksi/prepare-ipfs', [PerawatCpptController::class, 'prepareKoreksiIpfs'])
             ->name('cppt.koreksi.prepare-ipfs');
+
+        /*
+        * Membersihkan CID IPFS koreksi baru yang masih sementara.
+        * CID CPPT asal tidak ikut di-unpin.
+        */
+        Route::post('cppt/{cppt}/koreksi/cleanup-ipfs', [PerawatCpptController::class, 'cleanupPreparedKoreksiIpfs'])
+            ->name('cppt.koreksi.cleanup-ipfs');
 
         Route::post('cppt/{cppt}/koreksi', [PerawatCpptController::class, 'storeKoreksi'])
             ->name('cppt.koreksi.store');
