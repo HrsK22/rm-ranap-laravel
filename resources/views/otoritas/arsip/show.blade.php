@@ -392,8 +392,8 @@
             description="Seluruh CPPT asli dan koreksi ditampilkan dari IPFS setelah CID dicocokkan dengan smart contract."
             :noPadding="true"
         >
-            <div class="bg-surface-container-low p-5 sm:p-6">
-                <div id="cpptContainer" class="space-y-5"></div>
+            <div class="bg-surface-container-lowest p-5 sm:p-6">
+                <div id="cpptContainer" class="space-y-4"></div>
             </div>
         </x-ui.card>
 
@@ -901,90 +901,238 @@
                 const cpptDiv = document.getElementById('cpptContainer');
                 cpptDiv.innerHTML = '';
 
+                if (!Array.isArray(payloads) || !payloads.length) {
+                    cpptDiv.innerHTML = `
+                        <div class="rounded-xl border border-outline-variant/20 bg-surface-container-lowest p-5 text-center">
+                            <p class="text-sm italic text-on-surface-variant">
+                                Tidak ada data CPPT yang dapat ditampilkan.
+                            </p>
+                        </div>
+                    `;
+                    return;
+                }
+
                 payloads.forEach(({ meta, data }) => {
                     const c = data.cppt || {};
+
                     const waktu = c.waktu_catatan
-                        ? new Date(c.waktu_catatan).toLocaleString('id-ID')
+                        ? new Date(c.waktu_catatan).toLocaleString('id-ID', {
+                            timeZone: 'Asia/Jakarta',
+                            day: '2-digit',
+                            month: '2-digit',
+                            year: 'numeric',
+                            hour: '2-digit',
+                            minute: '2-digit',
+                            second: '2-digit',
+                            hour12: false,
+                        })
                         : '-';
 
                     const jenisClass = meta.is_koreksi
                         ? 'bg-primary/10 text-primary'
                         : 'bg-surface-container-high text-on-surface-variant';
-                    const jenisText = meta.is_koreksi ? 'CPPT Koreksi' : 'CPPT Asli';
+
+                    const jenisText = meta.is_koreksi
+                        ? 'CPPT Koreksi'
+                        : 'CPPT Asli';
+
                     const aktifClass = meta.is_aktif
                         ? 'bg-green-100 text-green-700'
                         : 'bg-yellow-100 text-yellow-700';
-                    const aktifText = meta.is_aktif ? 'Aktif' : 'Riwayat';
+
+                    const aktifText = meta.is_aktif
+                        ? 'Aktif'
+                        : 'Riwayat';
 
                     const koreksiHtml = meta.is_koreksi && meta.cppt_asal_waktu
                         ? `
                             <div class="mt-4 rounded-lg border border-primary/15 bg-primary/5 px-4 py-3">
                                 <p class="text-xs leading-relaxed text-on-surface-variant">
                                     Mengoreksi catatan
-                                    <span class="font-semibold text-on-surface">${escapeHtml(meta.cppt_asal_waktu)} WIB</span>
-                                    ${meta.cppt_asal_pembuat ? `yang dibuat oleh <span class="font-medium text-on-surface">${escapeHtml(meta.cppt_asal_pembuat)}</span>` : ''}.
+                                    <span class="font-semibold text-on-surface">
+                                        ${escapeHtml(meta.cppt_asal_waktu)} WIB
+                                    </span>
+                                    ${
+                                        meta.cppt_asal_pembuat
+                                            ? `yang dibuat oleh
+                                                <span class="font-medium text-on-surface">
+                                                    ${escapeHtml(meta.cppt_asal_pembuat)}
+                                                </span>`
+                                            : ''
+                                    }.
+                                </p>
+                            </div>
+                        `
+                        : '';
+
+                    const instruksiHtml = c.instruksi
+                        ? `
+                            <div class="rounded-lg border border-amber-200 bg-amber-50 p-4 lg:col-span-2">
+                                <p class="text-xs font-bold uppercase tracking-wide text-amber-800">
+                                    Instruksi Medis
+                                </p>
+                                <p class="mt-2 whitespace-pre-line text-sm leading-6 text-amber-900">
+                                    ${escapeHtml(c.instruksi)}
                                 </p>
                             </div>
                         `
                         : '';
 
                     cpptDiv.innerHTML += `
-                        <article class="overflow-hidden rounded-xl border border-outline-variant/20 bg-surface-container-lowest shadow-sm">
-                            <header class="border-b border-outline-variant/20 bg-surface-container-low px-5 py-4">
+                        <details class="group/cppt overflow-hidden rounded-xl border border-outline-variant/30 bg-surface-container-lowest">
+                            <summary class="cursor-pointer list-none px-5 py-4 transition-colors hover:bg-primary/5">
                                 <div class="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
-                                    <div>
-                                        <p class="text-sm font-semibold text-on-surface">${escapeHtml(waktu)}</p>
+                                    <div class="min-w-0">
+                                        <p class="text-sm font-semibold text-on-surface">
+                                            ${escapeHtml(waktu)}
+                                        </p>
+
                                         <p class="mt-1 text-xs text-on-surface-variant">
-                                            Pembuat: <span class="font-medium text-on-surface">${escapeHtml(meta.pembuat || '-')}</span>
+                                            Pembuat:
+                                            <span class="font-medium text-on-surface">
+                                                ${escapeHtml(meta.pembuat || '-')}
+                                            </span>
+                                        </p>
+
+                                        <p class="mt-2 text-xs text-on-surface-variant">
+                                            Klik untuk melihat detail SOAP dan bukti integritas.
                                         </p>
                                     </div>
-                                    <div class="flex flex-wrap gap-2">
-                                        <span class="inline-flex rounded-full px-3 py-1 text-xs font-semibold ${jenisClass}">${escapeHtml(jenisText)}</span>
-                                        <span class="inline-flex rounded-full px-3 py-1 text-xs font-semibold ${aktifClass}">${escapeHtml(aktifText)}</span>
-                                        ${meta.is_verified_dpjp ? '<span class="inline-flex rounded-full bg-green-100 px-3 py-1 text-xs font-semibold text-green-700">Terverifikasi DPJP</span>' : ''}
-                                        <span class="inline-flex rounded-full bg-green-100 px-3 py-1 text-xs font-semibold text-green-700">CID Tervalidasi</span>
+
+                                    <div class="flex items-start justify-between gap-3 sm:justify-end">
+                                        <div class="flex flex-wrap gap-2 sm:justify-end">
+                                            <span class="inline-flex rounded-full px-3 py-1 text-xs font-semibold ${jenisClass}">
+                                                ${escapeHtml(jenisText)}
+                                            </span>
+
+                                            <span class="inline-flex rounded-full px-3 py-1 text-xs font-semibold ${aktifClass}">
+                                                ${escapeHtml(aktifText)}
+                                            </span>
+
+                                            ${
+                                                meta.is_verified_dpjp
+                                                    ? `
+                                                        <span class="inline-flex rounded-full bg-green-100 px-3 py-1 text-xs font-semibold text-green-700">
+                                                            Terverifikasi DPJP
+                                                        </span>
+                                                    `
+                                                    : ''
+                                            }
+
+                                            <span class="inline-flex rounded-full bg-green-100 px-3 py-1 text-xs font-semibold text-green-700">
+                                                CID Tervalidasi
+                                            </span>
+                                        </div>
+
+                                        <svg
+                                            class="mt-0.5 h-5 w-5 shrink-0 text-on-surface-variant transition-transform group-open/cppt:rotate-180"
+                                            fill="none"
+                                            stroke="currentColor"
+                                            viewBox="0 0 24 24"
+                                            aria-hidden="true"
+                                        >
+                                            <path
+                                                stroke-linecap="round"
+                                                stroke-linejoin="round"
+                                                stroke-width="2"
+                                                d="M19 9l-7 7-7-7"
+                                            ></path>
+                                        </svg>
                                     </div>
                                 </div>
-                                ${koreksiHtml}
-                            </header>
 
-                            <div class="p-5">
+                                ${koreksiHtml}
+                            </summary>
+
+                            <div class="border-t border-outline-variant/20 p-5">
                                 <div class="grid grid-cols-1 gap-4 lg:grid-cols-2">
                                     ${buildClinicalFieldHtml('Subjektif', c.subjektif)}
                                     ${buildClinicalFieldHtml('Objektif', c.objektif)}
                                     ${buildClinicalFieldHtml('Asesmen', c.asesmen)}
                                     ${buildClinicalFieldHtml('Plan', c.plan)}
-                                    ${c.instruksi ? `
-                                        <div class="rounded-lg border border-amber-200 bg-amber-50 p-4 lg:col-span-2">
-                                            <p class="text-xs font-bold uppercase tracking-wide text-amber-800">Instruksi Medis</p>
-                                            <p class="mt-2 whitespace-pre-line text-sm leading-6 text-amber-900">${escapeHtml(c.instruksi)}</p>
-                                        </div>
-                                    ` : ''}
+                                    ${instruksiHtml}
                                 </div>
 
                                 <details class="group/proof mt-5 overflow-hidden rounded-xl border border-outline-variant/30 bg-surface-container-low">
                                     <summary class="flex cursor-pointer list-none items-center justify-between gap-4 px-4 py-3 transition-colors hover:bg-primary/5">
                                         <div>
-                                            <p class="text-sm font-semibold text-on-surface">Bukti Integritas CPPT</p>
-                                            <p class="mt-1 text-xs text-on-surface-variant">CID, transaksi, wallet, dan index blockchain catatan ini.</p>
+                                            <p class="text-sm font-semibold text-on-surface">
+                                                Bukti Integritas CPPT
+                                            </p>
+                                            <p class="mt-1 text-xs text-on-surface-variant">
+                                                CID, transaksi, wallet, dan index blockchain catatan ini.
+                                            </p>
                                         </div>
-                                        <svg class="h-5 w-5 shrink-0 text-on-surface-variant transition-transform group-open/proof:rotate-180" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
-                                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"></path>
+
+                                        <svg
+                                            class="h-5 w-5 shrink-0 text-on-surface-variant transition-transform group-open/proof:rotate-180"
+                                            fill="none"
+                                            stroke="currentColor"
+                                            viewBox="0 0 24 24"
+                                            aria-hidden="true"
+                                        >
+                                            <path
+                                                stroke-linecap="round"
+                                                stroke-linejoin="round"
+                                                stroke-width="2"
+                                                d="M19 9l-7 7-7-7"
+                                            ></path>
                                         </svg>
                                     </summary>
+
                                     <div class="grid grid-cols-1 gap-4 border-t border-outline-variant/20 p-4 lg:grid-cols-2">
-                                        ${buildAuditFieldHtml('CID Database', meta.cid_ipfs, true)}
-                                        ${buildAuditFieldHtml('CID Smart Contract', meta.cid_ipfs_blockchain, true, true)}
-                                        ${buildAuditFieldHtml('Tx Submit Perawat', meta.tx_hash_perawat, true)}
-                                        ${buildAuditFieldHtml('Tx Verifikasi DPJP', meta.tx_hash_verif_dpjp, true)}
-                                        ${buildAuditFieldHtml('Wallet Perawat', meta.wallet_address_perawat, true)}
-                                        ${buildAuditFieldHtml('Wallet DPJP', meta.wallet_address_dpjp, true)}
-                                        ${buildAuditFieldHtml('Index Blockchain', String(meta.blockchain_cppt_index ?? '-'))}
-                                        ${buildAuditFieldHtml('Hasil Pemeriksaan', 'CID Sesuai', false, true)}
+                                        ${buildAuditFieldHtml(
+                                            'CID Database',
+                                            meta.cid_ipfs,
+                                            true
+                                        )}
+
+                                        ${buildAuditFieldHtml(
+                                            'CID Smart Contract',
+                                            meta.cid_ipfs_blockchain,
+                                            true,
+                                            true
+                                        )}
+
+                                        ${buildAuditFieldHtml(
+                                            'Tx Submit Perawat',
+                                            meta.tx_hash_perawat,
+                                            true
+                                        )}
+
+                                        ${buildAuditFieldHtml(
+                                            'Tx Verifikasi DPJP',
+                                            meta.tx_hash_verif_dpjp,
+                                            true
+                                        )}
+
+                                        ${buildAuditFieldHtml(
+                                            'Wallet Perawat',
+                                            meta.wallet_address_perawat,
+                                            true
+                                        )}
+
+                                        ${buildAuditFieldHtml(
+                                            'Wallet DPJP',
+                                            meta.wallet_address_dpjp,
+                                            true
+                                        )}
+
+                                        ${buildAuditFieldHtml(
+                                            'Index Blockchain',
+                                            String(meta.blockchain_cppt_index ?? '-')
+                                        )}
+
+                                        ${buildAuditFieldHtml(
+                                            'Hasil Pemeriksaan',
+                                            'CID Sesuai',
+                                            false,
+                                            true
+                                        )}
                                     </div>
                                 </details>
                             </div>
-                        </article>
+                        </details>
                     `;
                 });
             }

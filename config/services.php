@@ -35,6 +35,22 @@ return [
         ],
     ],
 
+    // Blok konfigurasi Blockchain Explorer
+    'blockchain' => [
+        'explorer_url' => env(
+            'BLOCKCHAIN_EXPLORER_URL',
+            'https://sepolia.etherscan.io/tx'
+        ),
+    ],
+
+    // Blok konfigurasi IPFS Gateway
+    'ipfs' => [
+        'gateway_url' => env(
+            'IPFS_GATEWAY_URL',
+            'https://gateway.pinata.cloud/ipfs'
+        ),
+    ],
+
     // Blok konfigurasi Pinata
     'pinata' => [
         'api_key' => env('PINATA_API_KEY'),
