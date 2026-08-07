@@ -146,7 +146,7 @@
                         </span>
 
                         <p class="text-xs leading-relaxed text-on-surface-variant">
-                            Wallet Address hanya diperlukan bagi role Kepala Ruangan
+                            Wallet Address hanya diperlukan bagi role Perawat, DPJP, Kepala Ruangan,
                             dan Kepala Rekam Medis untuk penandatanganan Blockchain.
                         </p>
                     </div>

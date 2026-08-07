@@ -12,17 +12,35 @@ class RuanganSeeder extends Seeder
      */
     public function run(): void
     {
-        $kelasList = DB::table('kelass')->get();
+        $ruanganPerKelas = [
+            'Kelas VIP' => 'Anggrek',
+            'Kelas 1' => 'Melati',
+            'Kelas 2' => 'Mawar',
+            'Kelas 3' => 'Dahlia',
+        ];
 
-        foreach ($kelasList as $kelas) {
+        $waktuSekarang = now();
+        $dataRuangan = [];
+
+        foreach ($ruanganPerKelas as $namaKelas => $namaRuangan) {
+            $kelas = DB::table('kelass')
+                ->where('nama_kelas', $namaKelas)
+                ->first();
+
+            if (!$kelas) {
+                continue;
+            }
+
             for ($i = 1; $i <= 3; $i++) {
-                DB::table('ruangans')->insert([
-                    'nama_ruangan' => $kelas->nama_kelas . ' - Ruangan ' . $i,
+                $dataRuangan[] = [
+                    'nama_ruangan' => sprintf('%s %02d', $namaRuangan, $i),
                     'id_kelas' => $kelas->id_kelas,
-                    'created_at' => now(),
-                    'updated_at' => now(),
-                ]);
+                    'created_at' => $waktuSekarang,
+                    'updated_at' => $waktuSekarang,
+                ];
             }
         }
+
+        DB::table('ruangans')->insert($dataRuangan);
     }
 }

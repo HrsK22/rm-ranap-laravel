@@ -417,7 +417,7 @@
                     />
                 </svg>
 
-                <span class="text-sm">CPPT Pasien</span>
+                <span class="text-sm">Verifikasi CPPT</span>
             </x-ui.nav-link>
 
             <x-ui.nav-link

@@ -53,15 +53,13 @@
                 <h1
                     class="max-w-xl text-4xl font-bold leading-[1.2] tracking-[-0.02em] text-white xl:text-5xl"
                 >
-                    Sistem Manajemen Informasi Terpadu
+                    Sistem Hybrid Rekam Medis Rawat Inap
                 </h1>
 
                 <p
                     class="mt-4 max-w-xl text-base leading-relaxed text-white/90 xl:text-lg"
                 >
-                    Solusi digital terpusat untuk memantau, mengelola, dan
-                    mengamankan seluruh data aktivitas instansi Anda secara
-                    efisien, transparan, dan terpercaya.
+                    Sistem berbasis web dengan dukungan teknologi blockchain untuk mengelola dan menjaga integritas data rekam medis rawat inap.
                 </p>
 
                 {{-- Elemen dekoratif --}}

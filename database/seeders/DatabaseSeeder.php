@@ -19,10 +19,10 @@ class DatabaseSeeder extends Seeder
             KelasSeeder::class,
             RuanganSeeder::class,
             KasurSeeder::class,
-            DiagnosisSeeder::class,
-            TindakanSeeder::class,
+            // DiagnosisSeeder::class,
+            // TindakanSeeder::class,
             PasienSeeder::class,
-            PendaftaranSeeder::class,
+            // PendaftaranSeeder::class,
             // CpptSeeder::class,
         ]);
     }
