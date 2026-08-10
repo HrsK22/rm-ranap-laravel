@@ -12,10 +12,19 @@ return new class extends Migration
         Schema::create('resume_mediss', function (Blueprint $table) {
             $table->id('id_resume');
 
-            // Satu pendaftaran dapat memiliki lebih dari satu Resume Medis
-            // karena koreksi Resume disimpan sebagai dokumen baru, bukan menimpa data lama.
+            // Satu pendaftaran dapat memiliki beberapa versi Resume Medis
+            // karena koreksi disimpan sebagai dokumen baru.
             $table->unsignedBigInteger('id_pendaftaran');
 
+            // Identitas versi Resume Medis.
+            // V1 = dokumen asli
+            // V2, V3, dst. = hasil koreksi
+            $table->unsignedInteger('versi')->default(1);
+
+            // Hanya versi Resume terbaru yang aktif.
+            $table->boolean('is_active')->default(true);
+
+            // Data klinis Resume Medis
             $table->text('indikasi_dirawat')->nullable();
             $table->text('diagnosa_masuk')->nullable();
             $table->text('ringkasan_riwayat_penyakit')->nullable();
@@ -34,27 +43,31 @@ return new class extends Migration
                 'Pindah rumah sakit'
             ])->nullable();
 
-            // Penanda lokal untuk kebutuhan tampilan Laravel.
-            // Sumber validasi utama tetap smart contract dan transaction hash blockchain.
+            // Penanda koreksi Resume Medis.
+            // false = versi asli
+            // true  = versi hasil koreksi
             $table->boolean('is_koreksi')->default(false);
 
-            // Referensi ke Resume Medis lama yang dikoreksi.
-            // Null berarti Resume ini bukan hasil koreksi dari Resume lain.
+            // Referensi ke versi Resume sebelumnya yang dikoreksi.
+            // Null untuk Resume versi pertama.
             $table->unsignedBigInteger('resume_id_asal')->nullable();
 
-            // Data DPJP di MySQL
+            // Data pengesahan Resume oleh DPJP di MySQL.
+            // Submit/koreksi Resume ke blockchain sekaligus menjadi
+            // pengesahan Resume oleh DPJP.
             $table->unsignedBigInteger('verified_by_dpjp')->nullable();
             $table->timestamp('verified_at_dpjp')->nullable();
 
-            // Data IPFS dan Blockchain saat DPJP submit Resume Medis
-            // Untuk Resume koreksi, tx_hash menyimpan transaction hash dari fungsi koreksiResume().
-            $table->string('cid_ipfs')->nullable();
+            // Bukti transaksi blockchain.
+            // V1: tx_hash dari submitResume()
+            // V2+: tx_hash dari koreksiResume()
             $table->string('tx_hash', 66)->nullable()->unique();
             $table->string('wallet_address_dpjp', 42)->nullable();
 
             $table->timestamps();
             $table->softDeletes();
 
+            // Foreign key
             $table->foreign('id_pendaftaran')
                 ->references('id_pendaftaran')
                 ->on('pendaftarans');
@@ -69,12 +82,31 @@ return new class extends Migration
                 ->on('resume_mediss')
                 ->nullOnDelete();
 
-            $table->index('id_pendaftaran', 'resume_mediss_id_pendaftaran_index');
-            $table->index('is_koreksi', 'resume_mediss_is_koreksi_index');
-            $table->index('resume_id_asal', 'resume_mediss_resume_id_asal_index');
+            // Setiap versi Resume dalam satu pendaftaran harus unik.
+            $table->unique(
+                ['id_pendaftaran', 'versi'],
+                'resume_mediss_pendaftaran_versi_unique'
+            );
+
+            // Mempermudah pengambilan Resume aktif suatu pendaftaran.
+            $table->index(
+                ['id_pendaftaran', 'is_active'],
+                'resume_mediss_pendaftaran_is_active_index'
+            );
+
+            $table->index(
+                'resume_id_asal',
+                'resume_mediss_resume_id_asal_index'
+            );
+
+            $table->index(
+                'is_koreksi',
+                'resume_mediss_is_koreksi_index'
+            );
         });
 
-        // Tabel Pivot Diagnosis (Mengikuti ejaan 'dianosis' dari dbdiagram Anda)
+        // Tabel Pivot Diagnosis
+        // Nama tabel dipertahankan sesuai struktur sistem saat ini.
         Schema::create('resume_medis_dianosis', function (Blueprint $table) {
             $table->id('id_resume_dianosis');
 

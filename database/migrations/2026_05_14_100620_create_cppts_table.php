@@ -14,6 +14,16 @@ return new class extends Migration
             $table->unsignedBigInteger('id_pendaftaran');
             $table->unsignedBigInteger('id_user');
 
+            // Identitas CPPT dalam satu pendaftaran.
+            // Contoh:
+            // CPPT 1 V1 = dokumen asli
+            // CPPT 1 V2 = koreksi dari CPPT 1 V1
+            $table->unsignedInteger('cppt_ke');
+            $table->unsignedInteger('versi')->default(1);
+
+            // Hanya versi terbaru dari setiap nomor CPPT yang aktif.
+            $table->boolean('is_active')->default(true);
+
             $table->dateTime('waktu_catatan');
 
             // Format SOAP
@@ -23,39 +33,37 @@ return new class extends Migration
             $table->text('plan')->nullable();
             $table->text('instruksi')->nullable();
 
-            // Penanda koreksi CPPT
-            // is_koreksi = false berarti CPPT asli
-            // is_koreksi = true berarti CPPT ini merupakan dokumen koreksi
+            // Penanda koreksi CPPT.
+            // false = versi asli
+            // true  = versi hasil koreksi
             $table->boolean('is_koreksi')->default(false);
 
-            // Referensi ke CPPT lama yang dikoreksi
-            // Null berarti CPPT ini bukan hasil koreksi dari CPPT lain
+            // Referensi ke versi CPPT sebelumnya yang dikoreksi.
+            // Null untuk CPPT versi pertama.
             $table->unsignedBigInteger('cppt_id_asal')->nullable();
 
-            // Data IPFS dan Blockchain saat Perawat submit CPPT
-            $table->string('cid_ipfs')->nullable();
+            // Bukti transaksi pencatatan CPPT pada blockchain.
+            // Untuk versi asli berasal dari catatCPPT().
+            // Untuk versi koreksi berasal dari koreksiCPPT().
             $table->string('tx_hash', 66)->nullable()->unique();
             $table->string('wallet_address_perawat', 42)->nullable();
 
-            // Index CPPT di array smart contract
-            // Dipakai saat DPJP memanggil verifyCPPTByDPJP(noRegistrasi, cpptIndex)
-            $table->unsignedInteger('blockchain_cppt_index')->nullable();
-
-            // Data verifikasi DPJP di MySQL
+            // Data verifikasi DPJP di MySQL.
             $table->unsignedBigInteger('verified_by')->nullable();
             $table->timestamp('verified_at')->nullable();
 
-            // Cache status verifikasi dari blockchain
-            // Sumber kebenaran tetap smart contract, bukan kolom ini
+            // Cache status verifikasi DPJP dari blockchain.
+            // Sumber kebenaran utama tetap smart contract.
             $table->boolean('is_verified_dpjp')->default(false);
 
-            // Data transaksi verifikasi DPJP di blockchain
+            // Bukti transaksi verifikasi DPJP pada blockchain.
             $table->string('wallet_address_dpjp', 42)->nullable();
             $table->string('tx_hash_verif_dpjp', 66)->nullable()->unique();
 
             $table->timestamps();
             $table->softDeletes();
 
+            // Foreign key
             $table->foreign('id_pendaftaran')
                 ->references('id_pendaftaran')
                 ->on('pendaftarans');
@@ -74,13 +82,32 @@ return new class extends Migration
                 ->on('cppts')
                 ->nullOnDelete();
 
+            // Setiap versi CPPT dalam satu pendaftaran harus unik.
             $table->unique(
-                ['id_pendaftaran', 'blockchain_cppt_index'],
-                'cppts_pendaftaran_blockchain_index_unique'
+                ['id_pendaftaran', 'cppt_ke', 'versi'],
+                'cppts_pendaftaran_cppt_ke_versi_unique'
             );
 
-            $table->index('cppt_id_asal', 'cppts_cppt_id_asal_index');
-            $table->index('is_koreksi', 'cppts_is_koreksi_index');
+            // Index untuk pencarian histori dan versi aktif.
+            $table->index(
+                ['id_pendaftaran', 'cppt_ke'],
+                'cppts_pendaftaran_cppt_ke_index'
+            );
+
+            $table->index(
+                ['id_pendaftaran', 'is_active'],
+                'cppts_pendaftaran_is_active_index'
+            );
+
+            $table->index(
+                'cppt_id_asal',
+                'cppts_cppt_id_asal_index'
+            );
+
+            $table->index(
+                'is_koreksi',
+                'cppts_is_koreksi_index'
+            );
         });
     }
 
