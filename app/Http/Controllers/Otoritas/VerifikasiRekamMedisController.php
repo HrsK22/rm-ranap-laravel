@@ -4,12 +4,14 @@ namespace App\Http\Controllers\Otoritas;
 
 use App\DTOs\Verifikasi\VerifikasiRekamMedisDTO;
 use App\Http\Controllers\Controller;
+use App\Http\Requests\Verifikasi\PrepareVerifikasiBlockchainRequest;
 use App\Http\Requests\Verifikasi\StoreVerifikasiRequest;
 use App\Models\Pendaftaran;
 use App\Services\Verifikasi\VerifikasiRekamMedisService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
+use RuntimeException;
 
 class VerifikasiRekamMedisController extends Controller
 {
@@ -17,121 +19,262 @@ class VerifikasiRekamMedisController extends Controller
         private readonly VerifikasiRekamMedisService $verifikasiService
     ) {}
 
-    public function index(Request $request): View
-    {
-        $search = $request->query('search');
+    /**
+     * Menampilkan daftar rekam medis yang dapat
+     * diverifikasi oleh Karu atau KRM.
+     */
+    public function index(
+        Request $request
+    ): View {
+        $user = $request->user();
 
-        $pendaftarans = $this->verifikasiService->getPaginatedList(10, $search);
+        if (!$user) {
+            throw new RuntimeException(
+                'Pengguna tidak terautentikasi.'
+            );
+        }
 
-        return view('otoritas.verifikasi_resume.index', compact('pendaftarans', 'search'));
+        if (
+            !in_array(
+                $user->getRawRole(),
+                [
+                    'Kepala Ruangan',
+                    'Kepala Rekam Medis',
+                ],
+                true
+            )
+        ) {
+            abort(
+                403,
+                'Akses ditolak.'
+            );
+        }
+
+        $search = trim(
+            (string) $request->query(
+                'search',
+                ''
+            )
+        );
+
+        $pendaftarans =
+            $this->verifikasiService
+                ->getPaginatedList(
+                    10,
+                    $search !== ''
+                        ? $search
+                        : null
+                );
+
+        return view(
+            'otoritas.verifikasi_resume.index',
+            compact(
+                'pendaftarans',
+                'search'
+            )
+        );
     }
 
-    public function show(Pendaftaran $pendaftaran): View
-    {
+    /**
+     * Menampilkan detail rekam medis yang akan
+     * diverifikasi.
+     */
+    public function show(
+        Request $request,
+        Pendaftaran $pendaftaran
+    ): View {
+        $user = $request->user();
+
+        if (!$user) {
+            throw new RuntimeException(
+                'Pengguna tidak terautentikasi.'
+            );
+        }
+
+        if (
+            !in_array(
+                $user->getRawRole(),
+                [
+                    'Kepala Ruangan',
+                    'Kepala Rekam Medis',
+                ],
+                true
+            )
+        ) {
+            abort(
+                403,
+                'Akses ditolak.'
+            );
+        }
+
         $pendaftaran->load([
             'pasien',
             'dpjp',
             'kasur.ruangan',
 
-            // Riwayat CPPT, termasuk CPPT lama dan koreksi.
+            // Seluruh versi CPPT.
             'cppts.pembuat',
             'cppts.verifikator',
             'cppts.cpptAsal',
             'cppts.koreksi',
 
-            // CPPT aktif untuk kebutuhan tampilan dokumen berjalan.
+            // CPPT yang saat ini aktif.
             'cpptsAktif.pembuat',
             'cpptsAktif.verifikator',
 
-            // Resume aktif.
+            // Resume Medis aktif.
             'resumeMedis.diagnosis',
             'resumeMedis.tindakan',
             'resumeMedis.resumeAsal',
             'resumeMedis.koreksi',
 
-            // Riwayat Resume, termasuk resume awal dan koreksi.
+            // Seluruh versi Resume Medis.
             'resumeMedisRiwayat.diagnosis',
             'resumeMedisRiwayat.tindakan',
             'resumeMedisRiwayat.resumeAsal',
             'resumeMedisRiwayat.koreksi',
 
+            // Current-state blockchain.
             'rekamMedisBlockchain',
+
+            // Histori verifikasi Karu dan KRM.
+            'riwayatVerifikasiRekamMedis.verifikator',
         ]);
 
-        return view('otoritas.verifikasi_resume.show', compact('pendaftaran'));
+        return view(
+            'otoritas.verifikasi_resume.show',
+            compact(
+                'pendaftaran'
+            )
+        );
     }
 
     /**
-     * Endpoint API Internal:
-     * Menyimpan hasil transaksi validasi Karu / KRM ke MySQL.
+     * Tahap 1:
+     * menyiapkan current snapshot yang akan dikirim
+     * ke validasiKaru() atau validasiKRM().
      *
-     * Catatan:
-     * - Tidak upload IPFS.
-     * - Tidak menerima cid_ipfs.
-     * - Smart contract tetap menjadi sumber kebenaran utama.
+     * Belum menyimpan hasil verifikasi ke MySQL.
+     */
+    public function prepareBlockchain(
+        PrepareVerifikasiBlockchainRequest $request,
+        Pendaftaran $pendaftaran
+    ): JsonResponse {
+        try {
+            $user = $request->user();
+
+            if (!$user) {
+                throw new RuntimeException(
+                    'Pengguna tidak terautentikasi.'
+                );
+            }
+
+            $tahap =
+                (string) $request->validated(
+                    'tahap'
+                );
+
+            $walletAddress =
+                (string) $request->validated(
+                    'wallet'
+                );
+
+            $data =
+                $this->verifikasiService
+                    ->prepareBlockchain(
+                        pendaftaran:
+                            $pendaftaran,
+
+                        tahap:
+                            $tahap,
+
+                        idVerifikator:
+                            (int) $user->getKey(),
+
+                        walletAddress:
+                            $walletAddress
+                    );
+
+            return response()->json([
+                'success' => true,
+
+                'message' =>
+                    'Data verifikasi siap dikirim ke blockchain.',
+
+                'data' =>
+                    $data,
+            ]);
+        } catch (\Throwable $e) {
+            return response()->json([
+                'success' => false,
+                'message' => $e->getMessage(),
+            ], 500);
+        }
+    }
+
+    /**
+     * Tahap 2:
+     * menyimpan hasil transaksi validasi Karu/KRM
+     * setelah transaksi MetaMask berhasil.
      */
     public function storeBlockchain(
         StoreVerifikasiRequest $request,
         Pendaftaran $pendaftaran
     ): JsonResponse {
         try {
-            /** @var \App\Models\User|null $user */
             $user = $request->user();
 
-            if (! $user) {
+            if (!$user) {
                 return response()->json([
                     'success' => false,
-                    'message' => 'User tidak terautentikasi.',
+                    'message' =>
+                        'Pengguna tidak terautentikasi.',
                 ], 401);
             }
 
-            $pendaftaran->load('rekamMedisBlockchain');
+            $dto =
+                VerifikasiRekamMedisDTO::fromRequest(
+                    $request
+                );
 
-            $tahap = $request->validated('tahap');
-            $wallet = $request->validated('wallet');
-            $rawRole = $user->getRawRole();
+            $rekamMedisBlockchain =
+                $this->verifikasiService
+                    ->storeBlockchainData(
+                        $dto
+                    );
 
-            if ($tahap === 'karu' && $rawRole !== 'Kepala Ruangan') {
-                return response()->json([
-                    'success' => false,
-                    'message' => 'Akses ditolak. Hanya Kepala Ruangan yang dapat melakukan validasi tahap 1.',
-                ], 403);
-            }
+            $message =
+                $dto->tahap_verifikasi === 'karu'
+                    ? 'Validasi oleh Kepala Ruangan berhasil dicatat.'
+                    : 'Finalisasi oleh Kepala Rekam Medis berhasil dicatat.';
 
-            if ($tahap === 'krm' && $rawRole !== 'Kepala Rekam Medis') {
-                return response()->json([
-                    'success' => false,
-                    'message' => 'Akses ditolak. Hanya Kepala Rekam Medis yang dapat melakukan finalisasi.',
-                ], 403);
-            }
-
-            if (empty($user->wallet_address)) {
-                return response()->json([
-                    'success' => false,
-                    'message' => 'Akun Anda belum memiliki wallet address terdaftar.',
-                ], 422);
-            }
-
-            if (strtolower($user->wallet_address) !== strtolower($wallet)) {
-                return response()->json([
-                    'success' => false,
-                    'message' => 'Wallet address tidak sesuai dengan akun yang sedang login.',
-                ], 403);
-            }
-
-            $dto = VerifikasiRekamMedisDTO::fromRequest($request);
-
-            $this->verifikasiService->storeBlockchainData($dto);
-
-            $message = $tahap === 'karu'
-                ? 'Validasi tahap 1 oleh Kepala Ruangan berhasil dicatat.'
-                : 'Validasi akhir oleh Kepala Rekam Medis berhasil dicatat.';
-
-            session()->flash('success', $message);
+            session()->flash(
+                'success',
+                $message
+            );
 
             return response()->json([
                 'success' => true,
                 'message' => $message,
+
+                'data' => [
+                    'id_pendaftaran' =>
+                        $rekamMedisBlockchain
+                            ->id_pendaftaran,
+
+                    'status_blockchain' =>
+                        $rekamMedisBlockchain
+                            ->status_blockchain,
+
+                    'tahap_verifikasi' =>
+                        $dto->tahap_verifikasi,
+
+                    'tx_hash' =>
+                        $dto->tx_hash,
+
+                    'wallet_address' =>
+                        $dto->wallet_address,
+                ],
             ]);
         } catch (\Throwable $e) {
             return response()->json([
