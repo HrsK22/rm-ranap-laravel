@@ -457,13 +457,7 @@
             >
                 @forelse($pendaftaran->cppts as $cppt)
                     @php
-                        $isCpptAktif = $cppt->relationLoaded('koreksi')
-                            ? $cppt->koreksi === null
-                            : (
-                                method_exists($cppt, 'isAktif')
-                                    ? $cppt->isAktif()
-                                    : true
-                            );
+                        $isCpptAktif = (bool) $cppt->is_active;
                     @endphp
 
                     <tr
@@ -491,13 +485,21 @@
                             </div>
 
                             <div class="mt-4 flex flex-wrap gap-2">
+                                <x-ui.badge color="gray">
+                                    CPPT {{ $cppt->cppt_ke }}
+                                </x-ui.badge>
+
+                                <x-ui.badge color="gray">
+                                    Versi {{ $cppt->versi }}
+                                </x-ui.badge>
+
                                 @if($cppt->is_koreksi)
                                     <x-ui.badge color="blue">
-                                        CPPT Koreksi
+                                        Koreksi
                                     </x-ui.badge>
                                 @else
                                     <x-ui.badge color="gray">
-                                        CPPT Asli
+                                        Versi Awal
                                     </x-ui.badge>
                                 @endif
 
@@ -507,7 +509,7 @@
                                     </x-ui.badge>
                                 @else
                                     <x-ui.badge color="yellow">
-                                        Sudah Dikoreksi
+                                        Tidak Aktif
                                     </x-ui.badge>
                                 @endif
 
@@ -515,7 +517,7 @@
                                     <x-ui.badge color="green">
                                         Terverifikasi DPJP
                                     </x-ui.badge>
-                                @else
+                                @elseif($isCpptAktif)
                                     <x-ui.badge color="red">
                                         Belum Verifikasi DPJP
                                     </x-ui.badge>
@@ -525,10 +527,10 @@
                             @if($cppt->is_koreksi && $cppt->cpptAsal)
                                 <div class="mt-3 rounded-lg border border-primary/15 bg-primary/5 px-3 py-2">
                                     <p class="text-xs text-on-surface-variant">
-                                        Mengoreksi catatan
+                                        Koreksi dari
                                         <span class="font-semibold text-on-surface">
-                                            {{ $cppt->cpptAsal->waktu_catatan?->format('d M Y, H:i') ?? '-' }}
-                                            WIB
+                                            CPPT {{ $cppt->cpptAsal->cppt_ke }}
+                                            Versi {{ $cppt->cpptAsal->versi }}
                                         </span>
                                     </p>
 
@@ -589,26 +591,41 @@
                                     </div>
                                 @endif
 
-                                @if(
-                                    $cppt->cid_ipfs
-                                    || $cppt->tx_hash
-                                    || $cppt->tx_hash_verif_dpjp
-                                    || $cppt->blockchain_cppt_index !== null
-                                )
-                                    <div class="rounded-lg border border-outline-variant/20 bg-surface-container-low p-3 lg:col-span-2">
+                                @if($cppt->tx_hash || $cppt->tx_hash_verif_dpjp)
+                                    <div
+                                        class="rounded-lg border border-outline-variant/20 bg-surface-container-low p-3 lg:col-span-2"
+                                    >
                                         <p class="mb-3 text-xs font-bold uppercase tracking-wide text-on-surface-variant">
-                                            Bukti Integritas
+                                            Bukti Blockchain
                                         </p>
 
-                                        <div class="grid grid-cols-1 gap-3 xl:grid-cols-2">
-                                            @if($cppt->cid_ipfs)
+                                        <div class="grid grid-cols-1 gap-4 xl:grid-cols-2">
+                                            <div>
+                                                <p class="text-xs font-semibold text-on-surface">
+                                                    Identitas CPPT
+                                                </p>
+
+                                                <p class="mt-1 text-xs text-on-surface-variant">
+                                                    CPPT
+                                                    <span class="font-semibold">
+                                                        {{ $cppt->cppt_ke }}
+                                                    </span>
+                                                    —
+                                                    Versi
+                                                    <span class="font-semibold">
+                                                        {{ $cppt->versi }}
+                                                    </span>
+                                                </p>
+                                            </div>
+
+                                            @if($cppt->wallet_address_perawat)
                                                 <div class="min-w-0">
                                                     <p class="text-xs font-semibold text-on-surface">
-                                                        CID IPFS
+                                                        Wallet Perawat
                                                     </p>
 
                                                     <p class="mt-1 break-all font-mono text-xs text-on-surface-variant">
-                                                        {{ $cppt->cid_ipfs }}
+                                                        {{ $cppt->wallet_address_perawat }}
                                                     </p>
                                                 </div>
                                             @endif
@@ -616,7 +633,7 @@
                                             @if($cppt->tx_hash)
                                                 <div class="min-w-0">
                                                     <p class="text-xs font-semibold text-on-surface">
-                                                        Tx Submit
+                                                        Tx Pencatatan CPPT
                                                     </p>
 
                                                     <p class="mt-1 break-all font-mono text-xs text-on-surface-variant">
@@ -637,14 +654,14 @@
                                                 </div>
                                             @endif
 
-                                            @if($cppt->blockchain_cppt_index !== null)
-                                                <div>
+                                            @if($cppt->wallet_address_dpjp)
+                                                <div class="min-w-0">
                                                     <p class="text-xs font-semibold text-on-surface">
-                                                        Index Blockchain
+                                                        Wallet DPJP
                                                     </p>
 
-                                                    <p class="mt-1 font-mono text-xs text-on-surface-variant">
-                                                        {{ $cppt->blockchain_cppt_index }}
+                                                    <p class="mt-1 break-all font-mono text-xs text-on-surface-variant">
+                                                        {{ $cppt->wallet_address_dpjp }}
                                                     </p>
                                                 </div>
                                             @endif
@@ -690,6 +707,10 @@
 
                 <x-ui.badge color="green">
                     Resume Aktif
+                </x-ui.badge>
+
+                <x-ui.badge color="gray">
+                    Versi {{ $resumeAktif->versi }}
                 </x-ui.badge>
 
                 <x-ui.badge color="gray">
@@ -838,17 +859,17 @@
             {{-- Bukti integritas Resume aktif --}}
             <section class="mt-8 rounded-xl border border-outline-variant/20 bg-surface-container-low p-5">
                 <p class="text-xs font-bold uppercase tracking-wide text-on-surface-variant">
-                    Bukti Integritas Resume Aktif
+                    Bukti Pencatatan Blockchain Resume Aktif
                 </p>
 
                 <div class="mt-4 grid grid-cols-1 gap-4 lg:grid-cols-3">
-                    <div class="min-w-0">
+                    <div>
                         <p class="text-xs font-semibold text-on-surface">
-                            CID IPFS
+                            Versi Resume
                         </p>
 
-                        <p class="mt-1 break-all font-mono text-xs text-on-surface-variant">
-                            {{ $resumeAktif->cid_ipfs ?? '-' }}
+                        <p class="mt-1 text-sm font-semibold text-on-surface-variant">
+                            Versi {{ $resumeAktif->versi }}
                         </p>
                     </div>
 
@@ -905,9 +926,9 @@
                                 <div class="flex flex-wrap items-center gap-2">
                                     <p class="font-semibold text-on-surface">
                                         @if($resumeItem->is_koreksi)
-                                            Resume Koreksi Sebelumnya
+                                            Resume Versi {{ $resumeItem->versi }} — Koreksi
                                         @else
-                                            Resume Awal
+                                            Resume Versi {{ $resumeItem->versi }} — Awal
                                         @endif
                                     </p>
 
@@ -925,9 +946,20 @@
                                     </p>
                                 @endif
 
-                                <p class="mt-2 break-all font-mono text-xs text-on-surface-variant">
-                                    CID: {{ $resumeItem->cid_ipfs ?? '-' }}
-                                </p>
+                                <div class="mt-2 flex flex-wrap gap-3 text-xs text-on-surface-variant">
+                                    <span>
+                                        Versi
+                                        <span class="font-semibold text-on-surface">
+                                            {{ $resumeItem->versi }}
+                                        </span>
+                                    </span>
+
+                                    @if($resumeItem->tx_hash)
+                                        <span class="break-all font-mono">
+                                            Tx: {{ $resumeItem->tx_hash }}
+                                        </span>
+                                    @endif
+                                </div>
                             </div>
 
                             <svg
@@ -1031,17 +1063,17 @@
 
                             <div class="mt-6 rounded-xl border border-outline-variant/20 bg-surface-container-low p-4">
                                 <p class="text-xs font-bold uppercase tracking-wide text-on-surface-variant">
-                                    Bukti Integritas Versi Ini
+                                    Bukti Blockchain Versi Ini
                                 </p>
 
                                 <div class="mt-3 grid grid-cols-1 gap-4 lg:grid-cols-3">
-                                    <div class="min-w-0">
+                                    <div>
                                         <p class="text-xs font-semibold text-on-surface">
-                                            CID IPFS
+                                            Versi Resume
                                         </p>
 
-                                        <p class="mt-1 break-all font-mono text-xs text-on-surface-variant">
-                                            {{ $resumeItem->cid_ipfs ?? '-' }}
+                                        <p class="mt-1 text-sm font-semibold text-on-surface-variant">
+                                            {{ $resumeItem->versi }}
                                         </p>
                                     </div>
 
@@ -1353,31 +1385,82 @@
 
     @push('scripts')
         <script src="https://cdnjs.cloudflare.com/ajax/libs/ethers/6.7.0/ethers.umd.min.js"></script>
+
         <script>
-            const CONTRACT_ADDRESS = @json(env('SMART_CONTRACT_ADDRESS'));
-            const NO_REGISTRASI = @json($pendaftaran->no_registrasi);
-            const CSRF_TOKEN = document.querySelector('meta[name="csrf-token"]').getAttribute('content');
+            const CONTRACT_ADDRESS =
+                @json(env('SMART_CONTRACT_ADDRESS'));
 
-            const STORE_VERIFIKASI_URL = @json(route('otoritas.verifikasi-resume.store', $pendaftaran->id_pendaftaran));
+            const NO_REGISTRASI =
+                @json($pendaftaran->no_registrasi);
 
-            const REGISTERED_WALLET = @json(Auth::user()->wallet_address ? strtolower(Auth::user()->wallet_address) : '');
-            const USER_ROLE = @json($role);
+            const CSRF_TOKEN = document
+                .querySelector('meta[name="csrf-token"]')
+                .getAttribute('content');
 
-            function showLoading(title, desc) {
-                document.getElementById('loadingTitle').innerText = title;
-                document.getElementById('loadingDesc').innerText = desc;
-                document.getElementById('modalLoading').classList.remove('hidden');
-                document.getElementById('modalLoading').classList.add('flex');
-                document.body.style.overflow = 'hidden';
+            const PREPARE_VERIFIKASI_URL =
+                @json(
+                    route(
+                        'otoritas.verifikasi-resume.prepare-blockchain',
+                        $pendaftaran->id_pendaftaran
+                    )
+                );
+
+            const STORE_VERIFIKASI_URL =
+                @json(
+                    route(
+                        'otoritas.verifikasi-resume.store',
+                        $pendaftaran->id_pendaftaran
+                    )
+                );
+
+            const REGISTERED_WALLET =
+                @json(
+                    Auth::user()->wallet_address
+                        ? strtolower(Auth::user()->wallet_address)
+                        : ''
+                );
+
+            const USER_ROLE =
+                @json($role);
+
+            function showLoading(
+                title,
+                desc
+            ) {
+                document
+                    .getElementById('loadingTitle')
+                    .innerText = title;
+
+                document
+                    .getElementById('loadingDesc')
+                    .innerText = desc;
+
+                document
+                    .getElementById('modalLoading')
+                    .classList.remove('hidden');
+
+                document
+                    .getElementById('modalLoading')
+                    .classList.add('flex');
+
+                document.body.style.overflow =
+                    'hidden';
             }
 
             function hideLoading() {
-                document.getElementById('modalLoading').classList.replace('flex', 'hidden');
+                document
+                    .getElementById('modalLoading')
+                    .classList.replace(
+                        'flex',
+                        'hidden'
+                    );
+
                 document.body.style.overflow = '';
             }
 
             function openModal(id) {
-                const modal = document.getElementById(id);
+                const modal =
+                    document.getElementById(id);
 
                 if (!modal) {
                     return;
@@ -1385,36 +1468,69 @@
 
                 modal.classList.remove('hidden');
                 modal.classList.add('flex');
-                document.body.style.overflow = 'hidden';
+
+                document.body.style.overflow =
+                    'hidden';
             }
 
             function closeModal(id) {
-                const modal = document.getElementById(id);
+                const modal =
+                    document.getElementById(id);
 
                 if (!modal) {
                     return;
                 }
 
-                modal.classList.replace('flex', 'hidden');
+                modal.classList.replace(
+                    'flex',
+                    'hidden'
+                );
+
                 document.body.style.overflow = '';
             }
 
             function showErrorModal(message) {
                 hideLoading();
-                document.getElementById('generalErrorMessage').innerText = message;
-                openModal('modalGeneralError');
+
+                document
+                    .getElementById(
+                        'generalErrorMessage'
+                    )
+                    .innerText = message;
+
+                openModal(
+                    'modalGeneralError'
+                );
             }
 
-            async function validateWalletIdentity(signerAddress) {
+            async function validateWalletIdentity(
+                signerAddress
+            ) {
                 if (!REGISTERED_WALLET) {
-                    showErrorModal(`Akun Anda (${USER_ROLE}) belum memiliki Wallet Address yang terdaftar. Hubungi Admin IT.`);
+                    showErrorModal(
+                        `Akun Anda (${USER_ROLE}) belum memiliki Wallet Address yang terdaftar. Hubungi Admin IT.`
+                    );
+
                     return false;
                 }
 
-                if (signerAddress.toLowerCase() !== REGISTERED_WALLET) {
+                if (
+                    signerAddress.toLowerCase()
+                    !== REGISTERED_WALLET
+                ) {
                     hideLoading();
-                    document.getElementById('mismatchActiveWallet').innerText = signerAddress;
-                    openModal('modalWalletMismatch');
+
+                    document
+                        .getElementById(
+                            'mismatchActiveWallet'
+                        )
+                        .innerText =
+                            signerAddress;
+
+                    openModal(
+                        'modalWalletMismatch'
+                    );
+
                     return false;
                 }
 
@@ -1423,75 +1539,161 @@
 
             async function fetchContractABI() {
                 try {
-                    const response = await fetch('/contracts/RekamMedis.json');
+                    const response =
+                        await fetch(
+                            '/contracts/RekamMedis.json'
+                        );
 
                     if (!response.ok) {
-                        throw new Error('Gagal mengambil ABI dari /contracts/RekamMedis.json');
+                        throw new Error(
+                            'Gagal mengambil ABI Smart Contract.'
+                        );
                     }
 
-                    const data = await response.json();
+                    const data =
+                        await response.json();
+
+                    if (
+                        !data.abi
+                        || !Array.isArray(data.abi)
+                    ) {
+                        throw new Error(
+                            'ABI Smart Contract tidak valid.'
+                        );
+                    }
+
                     return data.abi;
+
                 } catch (error) {
-                    console.error(error);
-                    showErrorModal('Gagal memuat ABI Smart Contract. Pastikan file JSON ada di folder public/contracts.');
+                    console.error(
+                        'ABI Error:',
+                        error
+                    );
+
+                    showErrorModal(
+                        'Gagal memuat ABI Smart Contract. Pastikan RekamMedis.json terbaru tersedia di public/contracts.'
+                    );
+
                     return null;
                 }
             }
 
             function handleBlockchainError(error) {
-                console.error('Blockchain Error:', error);
+                console.error(
+                    'Blockchain Error:',
+                    error
+                );
 
-                let errorMsg = 'Terjadi kesalahan yang tidak terduga.';
+                let errorMsg =
+                    'Terjadi kesalahan yang tidak terduga.';
 
-                if (error.reason) {
-                    errorMsg = error.reason;
-                } else if (error.info && error.info.error && error.info.error.message) {
-                    errorMsg = error.info.error.message;
-                } else if (error.message) {
-                    errorMsg = error.message;
+                if (error?.reason) {
+                    errorMsg =
+                        error.reason;
+
+                } else if (
+                    error?.info?.error?.message
+                ) {
+                    errorMsg =
+                        error.info.error.message;
+
+                } else if (
+                    error?.shortMessage
+                ) {
+                    errorMsg =
+                        error.shortMessage;
+
+                } else if (
+                    error?.message
+                ) {
+                    errorMsg =
+                        error.message;
                 }
 
-                if (error.code === 'ACTION_REJECTED' || error.code === 4001) {
-                    errorMsg = 'Transaksi dibatalkan secara manual oleh Anda melalui MetaMask.';
+                if (
+                    error?.code === 'ACTION_REJECTED'
+                    || error?.code === 4001
+                ) {
+                    errorMsg =
+                        'Transaksi dibatalkan oleh Anda melalui MetaMask.';
                 }
 
                 showErrorModal(errorMsg);
             }
 
-            function pastikanTransaksiBlockchainBerhasil(receipt, pesanGagal) {
-                if (!receipt || Number(receipt.status) !== 1) {
-                    throw new Error(pesanGagal);
+            function pastikanTransaksiBlockchainBerhasil(
+                receipt,
+                pesanGagal
+            ) {
+                if (
+                    !receipt
+                    || Number(receipt.status) !== 1
+                ) {
+                    throw new Error(
+                        pesanGagal
+                    );
                 }
             }
 
+            /**
+             * Membuka koneksi MetaMask sekaligus
+             * memastikan wallet aktif sesuai akun login.
+             */
             async function getBlockchainContract() {
                 if (!window.ethereum) {
-                    showErrorModal('MetaMask tidak terdeteksi di browser Anda.');
+                    showErrorModal(
+                        'MetaMask tidak terdeteksi di browser Anda.'
+                    );
+
                     return null;
                 }
 
                 if (!CONTRACT_ADDRESS) {
-                    showErrorModal('Alamat smart contract belum dikonfigurasi.');
+                    showErrorModal(
+                        'Alamat Smart Contract belum dikonfigurasi.'
+                    );
+
                     return null;
                 }
 
-                showLoading('Menghubungkan MetaMask', 'Memverifikasi identitas wallet Anda...');
+                showLoading(
+                    'Menghubungkan MetaMask',
+                    'Memverifikasi identitas wallet Anda...'
+                );
 
-                const provider = new ethers.BrowserProvider(window.ethereum);
-                const signer = await provider.getSigner();
-                const walletAddress = await signer.getAddress();
+                const provider =
+                    new ethers.BrowserProvider(
+                        window.ethereum
+                    );
 
-                const isWalletValid = await validateWalletIdentity(walletAddress);
+                const signer =
+                    await provider.getSigner();
+
+                const walletAddress =
+                    await signer.getAddress();
+
+                const isWalletValid =
+                    await validateWalletIdentity(
+                        walletAddress
+                    );
+
                 if (!isWalletValid) {
                     return null;
                 }
 
-                const abi = await fetchContractABI();
+                const abi =
+                    await fetchContractABI();
+
                 if (!abi) {
                     return null;
                 }
 
-                const contract = new ethers.Contract(CONTRACT_ADDRESS, abi, signer);
+                const contract =
+                    new ethers.Contract(
+                        CONTRACT_ADDRESS,
+                        abi,
+                        signer
+                    );
 
                 return {
                     contract,
@@ -1499,125 +1701,449 @@
                 };
             }
 
-            async function simpanVerifikasiKeDatabase(tahap, txHash, walletAddress) {
-                const responseDb = await fetch(STORE_VERIFIKASI_URL, {
-                    method: 'POST',
-                    headers: {
-                        'X-CSRF-TOKEN': CSRF_TOKEN,
-                        'Content-Type': 'application/json',
-                        'Accept': 'application/json',
-                    },
-                    body: JSON.stringify({
-                        tahap: tahap,
-                        tx_hash: txHash,
-                        wallet: walletAddress,
-                    }),
-                });
+            /**
+             * Laravel menentukan snapshot dokumen
+             * yang sah untuk tahap Karu / KRM.
+             *
+             * Frontend tidak menyusun snapshot sendiri
+             * dari tabel HTML.
+             */
+            async function prepareVerifikasiBlockchain(
+                tahap,
+                walletAddress
+            ) {
+                const response =
+                    await fetch(
+                        PREPARE_VERIFIKASI_URL,
+                        {
+                            method: 'POST',
 
-                const dataDb = await responseDb.json().catch(() => ({}));
+                            headers: {
+                                'X-CSRF-TOKEN':
+                                    CSRF_TOKEN,
 
-                if (!responseDb.ok || !dataDb.success) {
-                    throw new Error(dataDb.message || dataDb.error || 'Gagal menyimpan riwayat validasi ke database lokal.');
+                                'Content-Type':
+                                    'application/json',
+
+                                'Accept':
+                                    'application/json',
+                            },
+
+                            body: JSON.stringify({
+                                tahap: tahap,
+                                wallet: walletAddress,
+                            }),
+                        }
+                    );
+
+                const data =
+                    await response
+                        .json()
+                        .catch(() => ({}));
+
+                if (
+                    !response.ok
+                    || !data.success
+                ) {
+                    throw new Error(
+                        data.message
+                        || data.error
+                        || 'Gagal menyiapkan dokumen untuk transaksi blockchain.'
+                    );
                 }
 
-                return dataDb;
+                const prepared =
+                    data.data;
+
+                if (
+                    !prepared
+                    || !prepared.no_registrasi
+                    || !Array.isArray(
+                        prepared
+                            .dokumen_cppt_aktif
+                    )
+                    || prepared
+                        .versi_resume_aktif
+                        === undefined
+                ) {
+                    throw new Error(
+                        'Data snapshot verifikasi dari backend tidak lengkap.'
+                    );
+                }
+
+                if (
+                    prepared.no_registrasi
+                    !== NO_REGISTRASI
+                ) {
+                    throw new Error(
+                        'Nomor registrasi hasil prepare tidak sesuai dengan dokumen yang sedang dibuka.'
+                    );
+                }
+
+                if (
+                    prepared
+                        .dokumen_cppt_aktif
+                        .length === 0
+                ) {
+                    throw new Error(
+                        'Snapshot CPPT aktif tidak tersedia.'
+                    );
+                }
+
+                const versiResume =
+                    Number(
+                        prepared
+                            .versi_resume_aktif
+                    );
+
+                if (
+                    !Number.isInteger(
+                        versiResume
+                    )
+                    || versiResume <= 0
+                ) {
+                    throw new Error(
+                        'Versi Resume aktif tidak valid.'
+                    );
+                }
+
+                if (
+                    tahap === 'krm'
+                    && (
+                        !prepared
+                            .tx_hash_verifikasi_karu
+                        || !ethers.isHexString(
+                            prepared
+                                .tx_hash_verifikasi_karu,
+                            32
+                        )
+                    )
+                ) {
+                    throw new Error(
+                        'Transaction hash validasi Kepala Ruangan tidak valid.'
+                    );
+                }
+
+                return prepared;
             }
 
+            /**
+             * ReferensiCppt[] Solidity.
+             *
+             * Format tuple:
+             * [
+             *     [cpptKe, versi],
+             *     [cpptKe, versi],
+             * ]
+             */
+            function buildSnapshotCppt(
+                dokumenCpptAktif
+            ) {
+                return dokumenCpptAktif.map(
+                    function (item) {
+                        const cpptKe =
+                            Number(
+                                item.cppt_ke
+                            );
+
+                        const versi =
+                            Number(
+                                item.versi
+                            );
+
+                        if (
+                            !Number.isInteger(
+                                cpptKe
+                            )
+                            || cpptKe <= 0
+                        ) {
+                            throw new Error(
+                                'Nomor CPPT pada snapshot tidak valid.'
+                            );
+                        }
+
+                        if (
+                            !Number.isInteger(
+                                versi
+                            )
+                            || versi <= 0
+                        ) {
+                            throw new Error(
+                                'Versi CPPT pada snapshot tidak valid.'
+                            );
+                        }
+
+                        return [
+                            BigInt(cpptKe),
+                            BigInt(versi),
+                        ];
+                    }
+                );
+            }
+
+            async function simpanVerifikasiKeDatabase(
+                tahap,
+                txHash,
+                walletAddress
+            ) {
+                const response =
+                    await fetch(
+                        STORE_VERIFIKASI_URL,
+                        {
+                            method: 'POST',
+
+                            headers: {
+                                'X-CSRF-TOKEN':
+                                    CSRF_TOKEN,
+
+                                'Content-Type':
+                                    'application/json',
+
+                                'Accept':
+                                    'application/json',
+                            },
+
+                            body: JSON.stringify({
+                                tahap: tahap,
+                                tx_hash: txHash,
+                                wallet: walletAddress,
+                            }),
+                        }
+                    );
+
+                const data =
+                    await response
+                        .json()
+                        .catch(() => ({}));
+
+                if (
+                    !response.ok
+                    || !data.success
+                ) {
+                    throw new Error(
+                        data.message
+                        || data.error
+                        || 'Transaksi blockchain berhasil, tetapi riwayat verifikasi gagal disimpan ke database.'
+                    );
+                }
+
+                return data;
+            }
+
+            /**
+             * Tahap 1 - Kepala Ruangan
+             */
             async function eksekusiKaru() {
-                const btnKaru = document.getElementById('btnKaru');
+                const btnKaru =
+                    document.getElementById(
+                        'btnKaru'
+                    );
 
                 if (btnKaru) {
                     btnKaru.disabled = true;
                 }
 
                 try {
-                    const blockchain = await getBlockchainContract();
+                    const blockchain =
+                        await getBlockchainContract();
 
                     if (!blockchain) {
                         if (btnKaru) {
-                            btnKaru.disabled = false;
+                            btnKaru.disabled =
+                                false;
                         }
 
                         return;
                     }
 
-                    showLoading('Validasi Tahap 1 Karu', 'Mohon konfirmasi transaksi validasiKaru() di MetaMask...');
+                    /*
+                    * Backend mengambil snapshot CPPT aktif
+                    * dan Resume aktif yang akan divalidasi.
+                    */
+                    showLoading(
+                        'Menyiapkan Validasi Karu',
+                        'Sistem sedang memeriksa snapshot CPPT dan Resume Medis aktif...'
+                    );
 
-                    const tx = await blockchain.contract.validasiKaru(NO_REGISTRASI);
+                    const prepared =
+                        await prepareVerifikasiBlockchain(
+                            'karu',
+                            blockchain.walletAddress
+                        );
 
-                    showLoading('Menunggu Konfirmasi Jaringan', 'Transaksi validasi Karu sedang diproses oleh blockchain...');
+                    const snapshotCppt =
+                        buildSnapshotCppt(
+                            prepared
+                                .dokumen_cppt_aktif
+                        );
 
-                    const receipt = await tx.wait();
+                    /*
+                    * Smart Contract kembali memvalidasi
+                    * bahwa snapshot tersebut memang current.
+                    */
+                    showLoading(
+                        'Validasi Tahap 1 Karu',
+                        'Mohon setujui transaksi validasiKaru() melalui MetaMask...'
+                    );
+
+                    const tx =
+                        await blockchain
+                            .contract
+                            .validasiKaru(
+                                prepared
+                                    .no_registrasi,
+
+                                snapshotCppt,
+
+                                BigInt(
+                                    prepared
+                                        .versi_resume_aktif
+                                )
+                            );
+
+                    showLoading(
+                        'Menunggu Konfirmasi Jaringan',
+                        'Validasi Kepala Ruangan sedang diproses oleh blockchain...'
+                    );
+
+                    const receipt =
+                        await tx.wait();
 
                     pastikanTransaksiBlockchainBerhasil(
                         receipt,
-                        'Transaksi blockchain gagal. Validasi Karu tidak disimpan ke database.'
+                        'Transaksi blockchain gagal. Validasi Kepala Ruangan tidak disimpan ke database.'
                     );
 
-                    showLoading('Sinkronisasi Database', 'Menyimpan transaction hash validasi Karu ke database...');
+                    showLoading(
+                        'Sinkronisasi Database',
+                        'Blockchain berhasil. Sistem sedang menyimpan bukti validasi Kepala Ruangan...'
+                    );
 
                     await simpanVerifikasiKeDatabase(
                         'karu',
-                        receipt.hash || tx.hash,
+                        tx.hash,
                         blockchain.walletAddress
                     );
 
                     window.location.reload();
+
                 } catch (error) {
                     if (btnKaru) {
-                        btnKaru.disabled = false;
+                        btnKaru.disabled =
+                            false;
                     }
 
-                    handleBlockchainError(error);
+                    handleBlockchainError(
+                        error
+                    );
                 }
             }
 
+            /**
+             * Tahap 2 - Kepala Rekam Medis
+             */
             async function eksekusiKRM() {
-                const btnKRM = document.getElementById('btnKRM');
+                const btnKRM =
+                    document.getElementById(
+                        'btnKRM'
+                    );
 
                 if (btnKRM) {
                     btnKRM.disabled = true;
                 }
 
                 try {
-                    const blockchain = await getBlockchainContract();
+                    const blockchain =
+                        await getBlockchainContract();
 
                     if (!blockchain) {
                         if (btnKRM) {
-                            btnKRM.disabled = false;
+                            btnKRM.disabled =
+                                false;
                         }
 
                         return;
                     }
 
-                    showLoading('Finalisasi Tahap 2 KRM', 'Mohon konfirmasi transaksi validasiKRM() di MetaMask...');
+                    /*
+                    * Laravel memberikan snapshot current
+                    * serta tx hash validasi Karu.
+                    */
+                    showLoading(
+                        'Menyiapkan Finalisasi KRM',
+                        'Sistem sedang memeriksa snapshot dokumen dan bukti validasi Kepala Ruangan...'
+                    );
 
-                    const tx = await blockchain.contract.validasiKRM(NO_REGISTRASI);
+                    const prepared =
+                        await prepareVerifikasiBlockchain(
+                            'krm',
+                            blockchain.walletAddress
+                        );
 
-                    showLoading('Menunggu Konfirmasi Jaringan', 'Transaksi finalisasi KRM sedang diproses oleh blockchain...');
+                    const snapshotCppt =
+                        buildSnapshotCppt(
+                            prepared
+                                .dokumen_cppt_aktif
+                        );
 
-                    const receipt = await tx.wait();
+                    showLoading(
+                        'Finalisasi Tahap 2 KRM',
+                        'Mohon setujui transaksi validasiKRM() melalui MetaMask...'
+                    );
+
+                    const tx =
+                        await blockchain
+                            .contract
+                            .validasiKRM(
+                                prepared
+                                    .no_registrasi,
+
+                                snapshotCppt,
+
+                                BigInt(
+                                    prepared
+                                        .versi_resume_aktif
+                                ),
+
+                                prepared
+                                    .tx_hash_verifikasi_karu
+                            );
+
+                    showLoading(
+                        'Menunggu Konfirmasi Jaringan',
+                        'Finalisasi Kepala Rekam Medis sedang diproses oleh blockchain...'
+                    );
+
+                    const receipt =
+                        await tx.wait();
 
                     pastikanTransaksiBlockchainBerhasil(
                         receipt,
-                        'Transaksi blockchain gagal. Finalisasi KRM tidak disimpan ke database.'
+                        'Transaksi blockchain gagal. Finalisasi Kepala Rekam Medis tidak disimpan ke database.'
                     );
 
-                    showLoading('Sinkronisasi Database', 'Menyimpan transaction hash finalisasi KRM ke database...');
+                    showLoading(
+                        'Sinkronisasi Database',
+                        'Blockchain berhasil. Sistem sedang menyimpan bukti finalisasi Kepala Rekam Medis...'
+                    );
 
                     await simpanVerifikasiKeDatabase(
                         'krm',
-                        receipt.hash || tx.hash,
+                        tx.hash,
                         blockchain.walletAddress
                     );
 
                     window.location.reload();
+
                 } catch (error) {
                     if (btnKRM) {
-                        btnKRM.disabled = false;
+                        btnKRM.disabled =
+                            false;
                     }
 
-                    handleBlockchainError(error);
+                    handleBlockchainError(
+                        error
+                    );
                 }
             }
         </script>

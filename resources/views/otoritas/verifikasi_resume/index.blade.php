@@ -7,8 +7,8 @@
         </h1>
 
         <p class="mt-1 text-sm text-on-surface-variant">
-            Periksa Resume Medis pasien pulang dan lakukan verifikasi sesuai
-            kewenangan Anda.
+            Periksa Resume Medis pasien yang telah menyelesaikan rawat inap
+            dan lakukan verifikasi sesuai kewenangan Anda.
         </p>
     </div>
 
@@ -34,7 +34,7 @@
                 ['label' => 'No.', 'classes' => 'w-16 text-center'],
                 'No. Registrasi',
                 'Pasien',
-                'Tanggal Pulang',
+                'Tanggal Keluar',
                 'DPJP',
                 'Status Blockchain',
                 ['label' => 'Aksi', 'classes' => 'w-24 text-center'],
@@ -160,7 +160,7 @@
                             </p>
 
                             <p class="mt-1 text-sm text-on-surface-variant">
-                                Dokumen pasien pulang yang memiliki Resume Medis
+                                Rekam medis pasien yang telah memiliki Resume Medis
                                 akan ditampilkan di sini.
                             </p>
                         @endif
