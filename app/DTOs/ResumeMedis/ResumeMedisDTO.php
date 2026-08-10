@@ -31,20 +31,15 @@ class ResumeMedisDTO
         public readonly bool $is_koreksi = false,
         public readonly ?int $resume_id_asal = null,
 
-        // Data DPJP di MySQL
-        public readonly ?int $verified_by_dpjp = null,
-
-        // Data IPFS dan Blockchain
-        public readonly ?string $cid_ipfs = null,
-        public readonly ?string $tx_hash = null,
-        public readonly ?string $wallet_address_dpjp = null,
+        // DPJP yang membuat/mengesahkan Resume
+        public readonly int $verified_by_dpjp,
     ) {}
 
     /**
-     * Dipakai untuk Resume Medis awal.
+     * Membentuk DTO untuk Resume Medis awal.
      *
-     * Route yang diharapkan:
-     * - pendaftaran
+     * versi dan is_active tidak berasal dari request.
+     * Nilai tersebut ditentukan oleh ResumeMedisService.
      */
     public static function fromRequest(Request $request): self
     {
@@ -56,86 +51,180 @@ class ResumeMedisDTO
             ?? $pendaftaran?->id_pendaftaran;
 
         if (empty($idPendaftaran)) {
-            throw new InvalidArgumentException('ID pendaftaran tidak ditemukan.');
+            throw new InvalidArgumentException(
+                'ID pendaftaran tidak ditemukan.'
+            );
         }
 
-        $idDpjp = $request->input('verified_by_dpjp')
-            ?? $request->user()?->getKey();
+        $idDpjp = $request->user()?->getKey();
 
         if (empty($idDpjp)) {
-            throw new InvalidArgumentException('ID DPJP tidak ditemukan.');
+            throw new InvalidArgumentException(
+                'ID DPJP tidak ditemukan.'
+            );
         }
 
         return new self(
             id_pendaftaran: (int) $idPendaftaran,
 
-            indikasi_dirawat: data_get($validated, 'indikasi_dirawat'),
-            diagnosa_masuk: data_get($validated, 'diagnosa_masuk'),
-            ringkasan_riwayat_penyakit: data_get($validated, 'ringkasan_riwayat_penyakit'),
-            pemeriksaan_fisik: data_get($validated, 'pemeriksaan_fisik'),
-            lab_usg_ekg_ctg: data_get($validated, 'lab_usg_ekg_ctg'),
-            alergi: data_get($validated, 'alergi'),
-            diet: data_get($validated, 'diet'),
-            instruksi_edukasi: data_get($validated, 'instruksi_edukasi'),
-            terapi_selama_dirawat: data_get($validated, 'terapi_selama_dirawat'),
-            cara_pulang: data_get($validated, 'cara_pulang'),
+            indikasi_dirawat: data_get(
+                $validated,
+                'indikasi_dirawat'
+            ),
 
-            diagnosis_ids: data_get($validated, 'diagnosis_ids', []),
-            tindakan_ids: data_get($validated, 'tindakan_ids', []),
+            diagnosa_masuk: data_get(
+                $validated,
+                'diagnosa_masuk'
+            ),
+
+            ringkasan_riwayat_penyakit: data_get(
+                $validated,
+                'ringkasan_riwayat_penyakit'
+            ),
+
+            pemeriksaan_fisik: data_get(
+                $validated,
+                'pemeriksaan_fisik'
+            ),
+
+            lab_usg_ekg_ctg: data_get(
+                $validated,
+                'lab_usg_ekg_ctg'
+            ),
+
+            alergi: data_get(
+                $validated,
+                'alergi'
+            ),
+
+            diet: data_get(
+                $validated,
+                'diet'
+            ),
+
+            instruksi_edukasi: data_get(
+                $validated,
+                'instruksi_edukasi'
+            ),
+
+            terapi_selama_dirawat: data_get(
+                $validated,
+                'terapi_selama_dirawat'
+            ),
+
+            cara_pulang: data_get(
+                $validated,
+                'cara_pulang'
+            ),
+
+            diagnosis_ids: data_get(
+                $validated,
+                'diagnosis_ids',
+                []
+            ),
+
+            tindakan_ids: data_get(
+                $validated,
+                'tindakan_ids',
+                []
+            ),
 
             is_koreksi: false,
             resume_id_asal: null,
 
             verified_by_dpjp: (int) $idDpjp,
-
-            cid_ipfs: $request->input('cid_ipfs'),
-            tx_hash: $request->input('tx_hash'),
-            wallet_address_dpjp: $request->input('wallet_address_dpjp'),
         );
     }
 
     /**
-     * Dipakai untuk Resume Medis koreksi.
+     * Membentuk DTO untuk koreksi Resume Medis.
      *
-     * Resume asal tidak diambil dari input request agar tidak bisa dimanipulasi
-     * oleh client. Resume asal wajib berasal dari route model binding.
+     * Resume asal berasal dari route/model binding,
+     * bukan dari input client.
      */
-    public static function fromKoreksiRequest(Request $request, ResumeMedis $resumeAsal): self
-    {
+    public static function fromKoreksiRequest(
+        Request $request,
+        ResumeMedis $resumeAsal
+    ): self {
         $validated = self::validatedData($request);
 
-        $idDpjp = $request->input('verified_by_dpjp')
-            ?? $request->user()?->getKey();
+        $idDpjp = $request->user()?->getKey();
 
         if (empty($idDpjp)) {
-            throw new InvalidArgumentException('ID DPJP tidak ditemukan.');
+            throw new InvalidArgumentException(
+                'ID DPJP tidak ditemukan.'
+            );
         }
 
         return new self(
             id_pendaftaran: (int) $resumeAsal->id_pendaftaran,
 
-            indikasi_dirawat: data_get($validated, 'indikasi_dirawat'),
-            diagnosa_masuk: data_get($validated, 'diagnosa_masuk'),
-            ringkasan_riwayat_penyakit: data_get($validated, 'ringkasan_riwayat_penyakit'),
-            pemeriksaan_fisik: data_get($validated, 'pemeriksaan_fisik'),
-            lab_usg_ekg_ctg: data_get($validated, 'lab_usg_ekg_ctg'),
-            alergi: data_get($validated, 'alergi'),
-            diet: data_get($validated, 'diet'),
-            instruksi_edukasi: data_get($validated, 'instruksi_edukasi'),
-            terapi_selama_dirawat: data_get($validated, 'terapi_selama_dirawat'),
-            cara_pulang: data_get($validated, 'cara_pulang'),
+            indikasi_dirawat: data_get(
+                $validated,
+                'indikasi_dirawat'
+            ),
 
-            diagnosis_ids: data_get($validated, 'diagnosis_ids', []),
-            tindakan_ids: data_get($validated, 'tindakan_ids', []),
+            diagnosa_masuk: data_get(
+                $validated,
+                'diagnosa_masuk'
+            ),
+
+            ringkasan_riwayat_penyakit: data_get(
+                $validated,
+                'ringkasan_riwayat_penyakit'
+            ),
+
+            pemeriksaan_fisik: data_get(
+                $validated,
+                'pemeriksaan_fisik'
+            ),
+
+            lab_usg_ekg_ctg: data_get(
+                $validated,
+                'lab_usg_ekg_ctg'
+            ),
+
+            alergi: data_get(
+                $validated,
+                'alergi'
+            ),
+
+            diet: data_get(
+                $validated,
+                'diet'
+            ),
+
+            instruksi_edukasi: data_get(
+                $validated,
+                'instruksi_edukasi'
+            ),
+
+            terapi_selama_dirawat: data_get(
+                $validated,
+                'terapi_selama_dirawat'
+            ),
+
+            cara_pulang: data_get(
+                $validated,
+                'cara_pulang'
+            ),
+
+            diagnosis_ids: data_get(
+                $validated,
+                'diagnosis_ids',
+                []
+            ),
+
+            tindakan_ids: data_get(
+                $validated,
+                'tindakan_ids',
+                []
+            ),
 
             is_koreksi: true,
             resume_id_asal: (int) $resumeAsal->id_resume,
 
             verified_by_dpjp: (int) $idDpjp,
-
-            cid_ipfs: $request->input('cid_ipfs'),
-            tx_hash: $request->input('tx_hash'),
-            wallet_address_dpjp: $request->input('wallet_address_dpjp'),
         );
     }
 
@@ -162,10 +251,6 @@ class ResumeMedisDTO
             'resume_id_asal' => $this->resume_id_asal,
 
             'verified_by_dpjp' => $this->verified_by_dpjp,
-
-            'cid_ipfs' => $this->cid_ipfs,
-            'tx_hash' => $this->tx_hash,
-            'wallet_address_dpjp' => $this->wallet_address_dpjp,
         ];
     }
 
