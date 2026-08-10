@@ -2,82 +2,136 @@
 
     @php
         $rmb = $pendaftaran->rekamMedisBlockchain;
-        $resume = $pendaftaran->resumeMedis;
+        $resumeAktif = $pendaftaran->resumeMedis;
         $resumeRiwayat = $pendaftaran->resumeMedisRiwayat ?? collect();
 
         $statusDatabase = $rmb?->status_blockchain;
+        $isFinalizedDatabase = $statusDatabase === 'finalized';
 
-        $isFinalizedDatabase =
-            $statusDatabase === 'finalized'
-            || (
-                empty($statusDatabase)
-                && $rmb
-                && !empty($rmb->tx_hash_karu)
-                && !empty($rmb->tx_hash_krm)
-            );
+        $ringkasanResumeFields = [
+            'indikasi_dirawat' => 'Indikasi Dirawat',
+            'diagnosa_masuk' => 'Diagnosa Masuk',
+            'ringkasan_riwayat_penyakit' => 'Ringkasan Riwayat Penyakit',
+            'pemeriksaan_fisik' => 'Pemeriksaan Fisik',
+        ];
 
-        $resumeItems = $resumeRiwayat->map(function ($resumeItem) use ($resume, $pendaftaran) {
-            $isAktif = $resume
-                && (int) $resumeItem->id_resume === (int) $resume->id_resume;
+        $hasilPerawatanFields = [
+            'lab_usg_ekg_ctg' => 'Hasil Lab / USG / EKG / CTG',
+            'alergi' => 'Riwayat Alergi',
+            'diet' => 'Diet / Nutrisi',
+            'terapi_selama_dirawat' => 'Terapi Selama Dirawat',
+        ];
 
-            return [
-                'id_resume' => $resumeItem->id_resume,
-                'cid_ipfs' => $resumeItem->cid_ipfs,
-                'tx_hash' => $resumeItem->tx_hash,
-                'wallet_address_dpjp' => $resumeItem->wallet_address_dpjp,
-                'is_koreksi' => (bool) $resumeItem->is_koreksi,
-                'is_aktif' => (bool) $isAktif,
-                'resume_id_asal' => $resumeItem->resume_id_asal,
-                'verified_at' => optional($resumeItem->verified_at_dpjp)->format('d M Y, H:i'),
-                'created_at' => optional($resumeItem->created_at)->format('d M Y, H:i'),
-                'dpjp' => optional($pendaftaran->dpjp)->nama_lengkap,
-            ];
-        })->values();
+        $kepulanganFields = [
+            'instruksi_edukasi' => 'Instruksi / Edukasi Saat Pulang',
+            'cara_pulang' => 'Cara Pulang',
+        ];
 
-        $cpptItems = $pendaftaran->cppts->map(function ($cppt) {
-            $isAktif = $cppt->relationLoaded('koreksi')
-                ? $cppt->koreksi === null
-                : (method_exists($cppt, 'isAktif') ? $cppt->isAktif() : true);
+        $resumeRiwayatLama = $resumeRiwayat
+            ->reject(function ($resumeItem) use ($resumeAktif) {
+                return $resumeAktif
+                    && (int) $resumeItem->id_resume === (int) $resumeAktif->id_resume;
+            })
+            ->sortBy('versi')
+            ->values();
 
-            return [
-                'id_cppt' => $cppt->id_cppt,
-                'cid_ipfs' => $cppt->cid_ipfs,
-                'tx_hash_perawat' => $cppt->tx_hash,
-                'wallet_address_perawat' => $cppt->wallet_address_perawat,
-                'blockchain_cppt_index' => $cppt->blockchain_cppt_index,
-                'tx_hash_verif_dpjp' => $cppt->tx_hash_verif_dpjp,
-                'wallet_address_dpjp' => $cppt->wallet_address_dpjp,
-                'is_verified_dpjp' => (bool) $cppt->is_verified_dpjp,
-                'is_koreksi' => (bool) $cppt->is_koreksi,
-                'is_aktif' => (bool) $isAktif,
-                'cppt_id_asal' => $cppt->cppt_id_asal,
-                'verified_at' => optional($cppt->verified_at)->format('d M Y, H:i'),
-                'pembuat' => optional($cppt->pembuat)->nama_lengkap,
-                'verifikator' => optional($cppt->verifikator)->nama_lengkap,
-                'cppt_asal_waktu' => optional($cppt->cpptAsal?->waktu_catatan)->format('d M Y, H:i'),
-                'cppt_asal_pembuat' => optional($cppt->cpptAsal?->pembuat)->nama_lengkap,
-            ];
-        })->values();
+        $allResumeItems = $resumeRiwayat;
+
+        if (
+            $resumeAktif
+            && !$allResumeItems->contains(
+                fn ($item) => (int) $item->id_resume === (int) $resumeAktif->id_resume
+            )
+        ) {
+            $allResumeItems = $allResumeItems->push($resumeAktif);
+        }
+
+        $resumeItems = $allResumeItems
+            ->sortBy('versi')
+            ->map(function ($resumeItem) {
+                return [
+                    'id_resume' => (int) $resumeItem->id_resume,
+                    'versi' => (int) $resumeItem->versi,
+                    'indikasi_dirawat' => (string) ($resumeItem->indikasi_dirawat ?? ''),
+                    'diagnosa_masuk' => (string) ($resumeItem->diagnosa_masuk ?? ''),
+                    'ringkasan_riwayat_penyakit' => (string) ($resumeItem->ringkasan_riwayat_penyakit ?? ''),
+                    'pemeriksaan_fisik' => (string) ($resumeItem->pemeriksaan_fisik ?? ''),
+                    'lab_usg_ekg_ctg' => (string) ($resumeItem->lab_usg_ekg_ctg ?? ''),
+                    'alergi' => (string) ($resumeItem->alergi ?? ''),
+                    'diet' => (string) ($resumeItem->diet ?? ''),
+                    'instruksi_edukasi' => (string) ($resumeItem->instruksi_edukasi ?? ''),
+                    'terapi_selama_dirawat' => (string) ($resumeItem->terapi_selama_dirawat ?? ''),
+                    'cara_pulang' => (string) ($resumeItem->cara_pulang ?? ''),
+                    'diagnosis' => $resumeItem->diagnosis
+                        ->map(fn ($diag) => trim(($diag->kode ?? '') . ' - ' . ($diag->nama_diagnosis ?? '')))
+                        ->values()
+                        ->toArray(),
+                    'tindakan' => $resumeItem->tindakan
+                        ->map(fn ($tindak) => trim(($tindak->kode ?? '') . ' - ' . ($tindak->nama_tindakan ?? '')))
+                        ->values()
+                        ->toArray(),
+                    'wallet_address_dpjp' => (string) ($resumeItem->wallet_address_dpjp ?? ''),
+                    'tx_hash' => (string) ($resumeItem->tx_hash ?? ''),
+                    'is_koreksi' => (bool) $resumeItem->is_koreksi,
+                    'is_active' => (bool) $resumeItem->is_active,
+                    'resume_id_asal' => $resumeItem->resume_id_asal,
+                ];
+            })
+            ->values();
+
+        $cpptItems = $pendaftaran->cppts
+            ->sort(function ($a, $b) {
+                $cmp = ((int) $a->cppt_ke) <=> ((int) $b->cppt_ke);
+
+                return $cmp !== 0
+                    ? $cmp
+                    : ((int) $a->versi) <=> ((int) $b->versi);
+            })
+            ->map(function ($cppt) {
+                return [
+                    'id_cppt' => (int) $cppt->id_cppt,
+                    'cppt_ke' => (int) $cppt->cppt_ke,
+                    'versi' => (int) $cppt->versi,
+                    'waktu_catatan' => optional($cppt->waktu_catatan)->format('Y-m-d H:i:s'),
+                    'subjektif' => (string) ($cppt->subjektif ?? ''),
+                    'objektif' => (string) ($cppt->objektif ?? ''),
+                    'asesmen' => (string) ($cppt->asesmen ?? ''),
+                    'plan' => (string) ($cppt->plan ?? ''),
+                    'instruksi' => (string) ($cppt->instruksi ?? ''),
+                    'wallet_address_perawat' => (string) ($cppt->wallet_address_perawat ?? ''),
+                    'tx_hash' => (string) ($cppt->tx_hash ?? ''),
+                    'wallet_address_dpjp' => (string) ($cppt->wallet_address_dpjp ?? ''),
+                    'tx_hash_verif_dpjp' => (string) ($cppt->tx_hash_verif_dpjp ?? ''),
+                    'is_verified_dpjp' => (bool) $cppt->is_verified_dpjp,
+                    'is_koreksi' => (bool) $cppt->is_koreksi,
+                    'is_active' => (bool) $cppt->is_active,
+                    'cppt_id_asal' => $cppt->cppt_id_asal,
+                    'cppt_asal_ke' => $cppt->cpptAsal?->cppt_ke,
+                    'cppt_asal_versi' => $cppt->cpptAsal?->versi,
+                ];
+            })
+            ->values();
+
+        $cpptAktifDb = $cpptItems
+            ->filter(fn ($item) => (bool) $item['is_active'])
+            ->sortBy('cppt_ke')
+            ->map(fn ($item) => [
+                'cppt_ke' => (int) $item['cppt_ke'],
+                'versi' => (int) $item['versi'],
+            ])
+            ->values();
+
+        $explorerBase = rtrim((string) config('services.blockchain.explorer_url'), '/');
     @endphp
 
+    {{-- Notifikasi --}}
     @if(session('success'))
         <div
             class="mb-6 flex items-start gap-3 rounded-lg border border-primary/20 bg-primary/10 px-4 py-3 text-sm font-medium text-primary"
             role="alert"
         >
-            <svg
-                class="mt-0.5 h-5 w-5 shrink-0"
-                fill="none"
-                stroke="currentColor"
-                viewBox="0 0 24 24"
-                aria-hidden="true"
-            >
-                <path
-                    stroke-linecap="round"
-                    stroke-linejoin="round"
-                    stroke-width="2"
-                    d="M5 13l4 4L19 7"
-                />
+            <svg class="mt-0.5 h-5 w-5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7" />
             </svg>
 
             <p>{{ session('success') }}</p>
@@ -89,19 +143,8 @@
             class="mb-6 flex items-start gap-3 rounded-lg border border-error/20 bg-error-container/30 px-4 py-3 text-sm font-medium text-error"
             role="alert"
         >
-            <svg
-                class="mt-0.5 h-5 w-5 shrink-0"
-                fill="none"
-                stroke="currentColor"
-                viewBox="0 0 24 24"
-                aria-hidden="true"
-            >
-                <path
-                    stroke-linecap="round"
-                    stroke-linejoin="round"
-                    stroke-width="2"
-                    d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"
-                />
+            <svg class="mt-0.5 h-5 w-5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
             </svg>
 
             <p>{{ session('error') }}</p>
@@ -113,19 +156,8 @@
             class="mb-6 flex items-start gap-3 rounded-lg border border-error/20 bg-error-container/30 px-4 py-3 text-sm font-medium text-error"
             role="alert"
         >
-            <svg
-                class="mt-0.5 h-5 w-5 shrink-0"
-                fill="none"
-                stroke="currentColor"
-                viewBox="0 0 24 24"
-                aria-hidden="true"
-            >
-                <path
-                    stroke-linecap="round"
-                    stroke-linejoin="round"
-                    stroke-width="2"
-                    d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"
-                />
+            <svg class="mt-0.5 h-5 w-5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
             </svg>
 
             <p>{{ $errors->first() }}</p>
@@ -140,8 +172,8 @@
             </h1>
 
             <p class="mt-1 max-w-3xl text-sm leading-relaxed text-on-surface-variant">
-                Menampilkan dokumen rekam medis final setelah status dan integritas
-                setiap dokumen diverifikasi melalui smart contract dan IPFS.
+                Menampilkan rekam medis final dari database dan memeriksa kesesuaiannya
+                dengan data serta jejak otorisasi yang tercatat pada blockchain.
             </p>
         </div>
 
@@ -151,19 +183,8 @@
             href="{{ route('otoritas.arsip.riwayat', $pendaftaran->id_pasien) }}"
             class="w-full sm:w-auto"
         >
-            <svg
-                class="mr-2 h-4 w-4"
-                fill="none"
-                stroke="currentColor"
-                viewBox="0 0 24 24"
-                aria-hidden="true"
-            >
-                <path
-                    stroke-linecap="round"
-                    stroke-linejoin="round"
-                    stroke-width="2"
-                    d="M15 19l-7-7 7-7"
-                />
+            <svg class="mr-2 h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7" />
             </svg>
 
             Kembali ke Riwayat
@@ -179,18 +200,8 @@
                         class="flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-primary/20 bg-primary/10 text-primary"
                         aria-hidden="true"
                     >
-                        <svg
-                            class="h-6 w-6"
-                            fill="none"
-                            stroke="currentColor"
-                            viewBox="0 0 24 24"
-                        >
-                            <path
-                                stroke-linecap="round"
-                                stroke-linejoin="round"
-                                stroke-width="2"
-                                d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z"
-                            />
+                        <svg class="h-6 w-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z" />
                         </svg>
                     </div>
 
@@ -220,19 +231,16 @@
                     @endif
 
                     <x-ui.badge color="gray">
-                        {{ strtoupper($rmb?->status_blockchain ?? '-') }}
+                        {{ strtoupper($statusDatabase ?? '-') }}
                     </x-ui.badge>
                 </div>
             </div>
 
-            <div
-                class="grid grid-cols-1 gap-5 border-t border-outline-variant/20 pt-5 sm:grid-cols-2 xl:grid-cols-3"
-            >
+            <div class="grid grid-cols-1 gap-5 border-t border-outline-variant/20 pt-5 sm:grid-cols-2 xl:grid-cols-3">
                 <div>
                     <p class="text-xs font-semibold uppercase tracking-wide text-on-surface-variant">
                         Nomor Registrasi
                     </p>
-
                     <p class="mt-1 font-mono text-sm font-semibold text-on-surface">
                         {{ $pendaftaran->no_registrasi }}
                     </p>
@@ -242,7 +250,6 @@
                     <p class="text-xs font-semibold uppercase tracking-wide text-on-surface-variant">
                         Dokter Penanggung Jawab
                     </p>
-
                     <p class="mt-1 text-sm font-medium text-on-surface">
                         {{ $pendaftaran->dpjp?->nama_lengkap ?? '-' }}
                     </p>
@@ -252,11 +259,9 @@
                     <p class="text-xs font-semibold uppercase tracking-wide text-on-surface-variant">
                         Ruangan / Bed
                     </p>
-
                     <p class="mt-1 text-sm font-medium text-on-surface">
                         {{ $pendaftaran->kasur?->ruangan?->nama_ruangan ?? '-' }}
                     </p>
-
                     <p class="mt-0.5 text-xs text-on-surface-variant">
                         Bed {{ $pendaftaran->kasur?->nomor_kasur ?? '-' }}
                     </p>
@@ -266,11 +271,9 @@
                     <p class="text-xs font-semibold uppercase tracking-wide text-on-surface-variant">
                         Tanggal Masuk
                     </p>
-
                     <p class="mt-1 text-sm font-medium text-on-surface">
                         {{ $pendaftaran->tanggal_masuk?->format('d M Y') ?? '-' }}
                     </p>
-
                     @if($pendaftaran->tanggal_masuk)
                         <p class="mt-0.5 text-xs text-on-surface-variant">
                             {{ $pendaftaran->tanggal_masuk->format('H:i') }} WIB
@@ -282,11 +285,9 @@
                     <p class="text-xs font-semibold uppercase tracking-wide text-on-surface-variant">
                         Tanggal Keluar
                     </p>
-
                     <p class="mt-1 text-sm font-medium text-on-surface">
                         {{ $pendaftaran->tanggal_keluar?->format('d M Y') ?? '-' }}
                     </p>
-
                     @if($pendaftaran->tanggal_keluar)
                         <p class="mt-0.5 text-xs text-on-surface-variant">
                             {{ $pendaftaran->tanggal_keluar->format('H:i') }} WIB
@@ -298,7 +299,6 @@
                     <p class="text-xs font-semibold uppercase tracking-wide text-on-surface-variant">
                         Status Perawatan
                     </p>
-
                     <p class="mt-1 text-sm font-medium text-on-surface">
                         {{ $pendaftaran->status_perawatan ?? '-' }}
                     </p>
@@ -307,526 +307,756 @@
         </div>
     </x-ui.card>
 
-    {{-- Gerbang validasi integritas --}}
+    {{-- Status audit global. Dokumen MySQL tetap dapat dibaca selama audit berjalan/gagal. --}}
     <div
         id="statusForensik"
-        class="mb-6 flex flex-col items-center justify-center rounded-xl border border-outline-variant/30 bg-surface-container-lowest p-6 text-center shadow-sm"
+        class="mb-6 flex items-start gap-4 rounded-xl border border-outline-variant/30 bg-surface-container-lowest p-5 shadow-sm"
     >
-        <div class="mb-4 flex h-14 w-14 items-center justify-center rounded-full bg-primary/10">
-            <svg
-                class="h-8 w-8 animate-spin text-primary"
-                xmlns="http://www.w3.org/2000/svg"
-                fill="none"
-                viewBox="0 0 24 24"
-                aria-hidden="true"
-            >
-                <circle
-                    class="opacity-25"
-                    cx="12"
-                    cy="12"
-                    r="10"
-                    stroke="currentColor"
-                    stroke-width="4"
-                ></circle>
-
-                <path
-                    class="opacity-75"
-                    fill="currentColor"
-                    d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"
-                ></path>
+        <div class="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-surface-container-high text-on-surface-variant">
+            <svg class="h-5 w-5 animate-spin" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" aria-hidden="true">
+                <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+                <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
             </svg>
         </div>
 
-        <h3 class="text-lg font-bold text-on-surface">
-            Memverifikasi Integritas Arsip
-        </h3>
-
-        <p class="mt-2 max-w-xl text-sm leading-relaxed text-on-surface-variant">
-            Sistem sedang mencocokkan status, seluruh versi Resume Medis, dan
-            seluruh CPPT dengan data yang tersimpan pada smart contract.
-        </p>
+        <div class="min-w-0 text-left">
+            <h3 class="text-sm font-bold text-on-surface">
+                Memverifikasi Integritas Arsip
+            </h3>
+            <p class="mt-1 text-sm leading-relaxed text-on-surface-variant">
+                Sistem sedang membandingkan data MySQL dengan catatan pada smart contract.
+            </p>
+        </div>
     </div>
 
-    {{-- Seluruh dokumen tetap tersembunyi sampai validasi berhasil --}}
-    <div id="dokumenContainer" class="hidden space-y-6">
+    {{-- Data utama selalu berasal dari MySQL dan tetap ditampilkan. --}}
+    <div id="dokumenContainer" class="space-y-6">
 
         {{-- Resume Medis aktif --}}
         <x-ui.card
             title="Resume Medis Aktif"
-            description="Dokumen Resume Medis yang saat ini berlaku dan telah dicocokkan dengan riwayat aktif pada smart contract."
+            description="Versi Resume Medis yang berlaku pada arsip final. Isi utama ditampilkan dari database dan diperiksa terhadap blockchain."
         >
-            <div
-                class="mb-6 flex flex-col gap-3 border-b border-outline-variant/20 pb-5 sm:flex-row sm:items-center sm:justify-between"
-            >
-                <div class="flex flex-wrap gap-2">
-                    <span
-                        class="inline-flex rounded-full bg-primary/10 px-3 py-1 text-xs font-semibold text-primary"
-                    >
-                        {{ optional($resume)->is_koreksi ? 'Resume Koreksi' : 'Resume Awal' }}
-                    </span>
-
-                    <span
-                        class="inline-flex rounded-full bg-green-100 px-3 py-1 text-xs font-semibold text-green-700"
-                    >
-                        Aktif
-                    </span>
-
-                    <span
-                        class="inline-flex rounded-full bg-green-100 px-3 py-1 text-xs font-semibold text-green-700"
-                    >
-                        Tervalidasi Blockchain
-                    </span>
-                </div>
-
-                <p class="text-xs text-on-surface-variant">
-                    Diverifikasi DPJP:
-                    <span class="font-medium text-on-surface">
-                        {{ optional($resume?->verified_at_dpjp)->format('d M Y, H:i') ?? '-' }}
-                        WIB
-                    </span>
-                </p>
-            </div>
-
-            <section>
-                <div class="mb-4 flex items-center gap-3">
-                    <div class="h-5 w-1 shrink-0 rounded-full bg-primary"></div>
-
-                    <h3 class="shrink-0 text-sm font-semibold text-on-surface">
-                        Ringkasan Klinis
-                    </h3>
-
-                    <div class="h-px flex-1 bg-outline-variant/20"></div>
-                </div>
-
-                <div class="grid grid-cols-1 gap-4 md:grid-cols-2">
-                    <div
-                        class="rounded-lg border border-outline-variant/20 bg-surface-container-low p-4"
-                    >
-                        <p class="text-xs font-bold uppercase tracking-wide text-primary">
-                            Indikasi Dirawat
-                        </p>
-
-                        <p
-                            id="resIndikasi"
-                            class="mt-2 whitespace-pre-line text-sm leading-6 text-on-surface"
-                        >
-                            -
-                        </p>
-                    </div>
-
-                    <div
-                        class="rounded-lg border border-outline-variant/20 bg-surface-container-low p-4"
-                    >
-                        <p class="text-xs font-bold uppercase tracking-wide text-primary">
-                            Diagnosa Masuk
-                        </p>
-
-                        <p
-                            id="resDiagnosaMasuk"
-                            class="mt-2 whitespace-pre-line text-sm leading-6 text-on-surface"
-                        >
-                            -
-                        </p>
-                    </div>
-
-                    <div
-                        class="rounded-lg border border-outline-variant/20 bg-surface-container-low p-4"
-                    >
-                        <p class="text-xs font-bold uppercase tracking-wide text-primary">
-                            Ringkasan Riwayat Penyakit
-                        </p>
-
-                        <p
-                            id="resRiwayat"
-                            class="mt-2 whitespace-pre-line text-sm leading-6 text-on-surface"
-                        >
-                            -
-                        </p>
-                    </div>
-
-                    <div
-                        class="rounded-lg border border-outline-variant/20 bg-surface-container-low p-4"
-                    >
-                        <p class="text-xs font-bold uppercase tracking-wide text-primary">
-                            Pemeriksaan Fisik
-                        </p>
-
-                        <p
-                            id="resFisik"
-                            class="mt-2 whitespace-pre-line text-sm leading-6 text-on-surface"
-                        >
-                            -
-                        </p>
-                    </div>
-                </div>
-            </section>
-
-            <section class="mt-8">
-                <div class="mb-4 flex items-center gap-3">
-                    <div class="h-5 w-1 shrink-0 rounded-full bg-primary"></div>
-
-                    <h3 class="shrink-0 text-sm font-semibold text-on-surface">
-                        Hasil Perawatan
-                    </h3>
-
-                    <div class="h-px flex-1 bg-outline-variant/20"></div>
-                </div>
-
-                <div class="grid grid-cols-1 gap-4 md:grid-cols-2">
-                    <div
-                        class="rounded-lg border border-outline-variant/20 bg-surface-container-low p-4"
-                    >
-                        <p class="text-xs font-bold uppercase tracking-wide text-primary">
-                            Hasil Lab / USG / EKG
-                        </p>
-
-                        <p
-                            id="resLab"
-                            class="mt-2 whitespace-pre-line text-sm leading-6 text-on-surface"
-                        >
-                            -
-                        </p>
-                    </div>
-
-                    <div
-                        class="rounded-lg border border-outline-variant/20 bg-surface-container-low p-4"
-                    >
-                        <p class="text-xs font-bold uppercase tracking-wide text-primary">
-                            Riwayat Alergi
-                        </p>
-
-                        <p
-                            id="resAlergi"
-                            class="mt-2 whitespace-pre-line text-sm leading-6 text-on-surface"
-                        >
-                            -
-                        </p>
-                    </div>
-
-                    <div
-                        class="rounded-lg border border-outline-variant/20 bg-surface-container-low p-4"
-                    >
-                        <p class="text-xs font-bold uppercase tracking-wide text-primary">
-                            Diet / Nutrisi
-                        </p>
-
-                        <p
-                            id="resDiet"
-                            class="mt-2 whitespace-pre-line text-sm leading-6 text-on-surface"
-                        >
-                            -
-                        </p>
-                    </div>
-
-                    <div
-                        class="rounded-lg border border-outline-variant/20 bg-surface-container-low p-4"
-                    >
-                        <p class="text-xs font-bold uppercase tracking-wide text-primary">
-                            Terapi Selama Dirawat
-                        </p>
-
-                        <p
-                            id="resTerapi"
-                            class="mt-2 whitespace-pre-line text-sm leading-6 text-on-surface"
-                        >
-                            -
-                        </p>
-                    </div>
-                </div>
-            </section>
-
-            <section class="mt-8">
-                <div class="mb-4 flex items-center gap-3">
-                    <div class="h-5 w-1 shrink-0 rounded-full bg-primary"></div>
-
-                    <h3 class="shrink-0 text-sm font-semibold text-on-surface">
-                        Informasi Kepulangan
-                    </h3>
-
-                    <div class="h-px flex-1 bg-outline-variant/20"></div>
-                </div>
-
-                <div class="grid grid-cols-1 gap-4 md:grid-cols-2">
-                    <div
-                        class="rounded-lg border border-outline-variant/20 bg-surface-container-low p-4"
-                    >
-                        <p class="text-xs font-bold uppercase tracking-wide text-primary">
-                            Instruksi / Edukasi Saat Pulang
-                        </p>
-
-                        <p
-                            id="resInstruksi"
-                            class="mt-2 whitespace-pre-line text-sm leading-6 text-on-surface"
-                        >
-                            -
-                        </p>
-                    </div>
-
-                    <div
-                        class="rounded-lg border border-outline-variant/20 bg-surface-container-low p-4"
-                    >
-                        <p class="text-xs font-bold uppercase tracking-wide text-primary">
-                            Cara Pulang
-                        </p>
-
-                        <p
-                            id="resPulang"
-                            class="mt-2 whitespace-pre-line text-sm font-semibold leading-6 text-on-surface"
-                        >
-                            -
-                        </p>
-                    </div>
-                </div>
-            </section>
-
-            <section class="mt-8">
-                <div class="mb-4 flex items-center gap-3">
-                    <div class="h-5 w-1 shrink-0 rounded-full bg-primary"></div>
-
-                    <h3 class="shrink-0 text-sm font-semibold text-on-surface">
-                        Diagnosis dan Tindakan
-                    </h3>
-
-                    <div class="h-px flex-1 bg-outline-variant/20"></div>
-                </div>
-
-                <div class="grid grid-cols-1 gap-5 lg:grid-cols-2">
-                    <div
-                        class="rounded-xl border border-outline-variant/20 bg-surface-container-low p-5"
-                    >
-                        <p class="text-sm font-semibold text-on-surface">
-                            Diagnosis Akhir (ICD-10)
-                        </p>
-
-                        <ul
-                            id="resDiagnosis"
-                            class="mt-4 space-y-2 text-sm text-on-surface"
-                        ></ul>
-                    </div>
-
-                    <div
-                        class="rounded-xl border border-outline-variant/20 bg-surface-container-low p-5"
-                    >
-                        <p class="text-sm font-semibold text-on-surface">
-                            Tindakan Medis (ICD-9)
-                        </p>
-
-                        <ul
-                            id="resTindakan"
-                            class="mt-4 space-y-2 text-sm text-on-surface"
-                        ></ul>
-                    </div>
-                </div>
-            </section>
-
-            <details
-                class="group mt-8 overflow-hidden rounded-xl border border-outline-variant/30 bg-surface-container-lowest"
-            >
-                <summary
-                    class="flex cursor-pointer list-none items-center justify-between gap-4 bg-surface-container-low px-5 py-4 transition-colors hover:bg-primary/5"
+            @if($resumeAktif)
+                <div
+                    id="resume-card-{{ $resumeAktif->versi }}"
+                    data-resume-versi="{{ $resumeAktif->versi }}"
                 >
-                    <div>
-                        <p class="font-semibold text-on-surface">
-                            Bukti Integritas Resume Aktif
-                        </p>
+                    <div class="mb-6 flex flex-col gap-3 border-b border-outline-variant/20 pb-5 sm:flex-row sm:items-center sm:justify-between">
+                        <div class="flex flex-wrap gap-2">
+                            <span class="inline-flex rounded-full bg-primary/10 px-3 py-1 text-xs font-semibold text-primary">
+                                {{ $resumeAktif->is_koreksi ? 'Resume Koreksi' : 'Resume Awal' }}
+                            </span>
 
-                        <p class="mt-1 text-sm text-on-surface-variant">
-                            CID, transaksi, wallet, dan posisi Resume pada riwayat
-                            smart contract.
+                            <span class="inline-flex rounded-full bg-surface-container-high px-3 py-1 text-xs font-semibold text-on-surface-variant">
+                                Versi {{ $resumeAktif->versi }}
+                            </span>
+
+                            <span class="inline-flex rounded-full bg-surface-container-high px-3 py-1 text-xs font-semibold text-on-surface-variant">
+                                Aktif
+                            </span>
+
+                            <span
+                                id="resume-card-warning-badge-{{ $resumeAktif->versi }}"
+                                class="hidden rounded-full bg-error-container/40 px-3 py-1 text-xs font-semibold text-error"
+                            >
+                                Integritas Tidak Sesuai
+                            </span>
+                        </div>
+
+                        <p class="text-xs text-on-surface-variant">
+                            DPJP:
+                            <span class="font-medium text-on-surface">
+                                {{ $pendaftaran->dpjp?->nama_lengkap ?? '-' }}
+                            </span>
                         </p>
                     </div>
 
-                    <svg
-                        class="h-5 w-5 shrink-0 text-on-surface-variant transition-transform group-open:rotate-180"
-                        fill="none"
-                        stroke="currentColor"
-                        viewBox="0 0 24 24"
-                        aria-hidden="true"
-                    >
-                        <path
-                            stroke-linecap="round"
-                            stroke-linejoin="round"
-                            stroke-width="2"
-                            d="M19 9l-7 7-7-7"
-                        />
-                    </svg>
-                </summary>
+                    {{-- Ringkasan klinis --}}
+                    <section>
+                        <div class="mb-4 flex items-center gap-3">
+                            <div class="h-5 w-1 shrink-0 rounded-full bg-primary"></div>
+                            <h3 class="shrink-0 text-sm font-semibold text-on-surface">
+                                Ringkasan Klinis
+                            </h3>
+                            <div class="h-px flex-1 bg-outline-variant/20"></div>
+                        </div>
 
-                <div class="border-t border-outline-variant/20 p-5">
-                    <div class="grid grid-cols-1 gap-4 lg:grid-cols-2">
-                        <div
-                            class="min-w-0 rounded-lg border border-outline-variant/20 bg-surface-container-low p-4"
-                        >
-                            <p class="text-xs font-semibold uppercase tracking-wide text-on-surface-variant">
-                                CID Database
-                            </p>
+                        <div class="grid grid-cols-1 gap-4 md:grid-cols-2">
+                            @foreach($ringkasanResumeFields as $field => $label)
+                                <div
+                                    id="resume-{{ $resumeAktif->versi }}-field-{{ $field }}"
+                                    class="audit-field rounded-lg border border-outline-variant/20 bg-surface-container-low p-4"
+                                >
+                                    <p class="text-xs font-bold uppercase tracking-wide text-primary">
+                                        {{ $label }}
+                                    </p>
+                                    <p class="mt-2 whitespace-pre-line text-sm leading-6 text-on-surface">{{ trim($resumeAktif->{$field} ?: '-') }}</p>
+                                    <p class="audit-field-error mt-2 hidden text-xs font-semibold text-error">
+                                        Tidak sesuai dengan blockchain.
+                                    </p>
+                                </div>
+                            @endforeach
+                        </div>
+                    </section>
 
-                            <p
-                                class="mt-2 break-all font-mono text-xs leading-relaxed text-on-surface"
+                    {{-- Hasil perawatan --}}
+                    <section class="mt-8">
+                        <div class="mb-4 flex items-center gap-3">
+                            <div class="h-5 w-1 shrink-0 rounded-full bg-primary"></div>
+                            <h3 class="shrink-0 text-sm font-semibold text-on-surface">
+                                Hasil Perawatan
+                            </h3>
+                            <div class="h-px flex-1 bg-outline-variant/20"></div>
+                        </div>
+
+                        <div class="grid grid-cols-1 gap-4 md:grid-cols-2">
+                            @foreach($hasilPerawatanFields as $field => $label)
+                                <div
+                                    id="resume-{{ $resumeAktif->versi }}-field-{{ $field }}"
+                                    class="audit-field rounded-lg border border-outline-variant/20 bg-surface-container-low p-4"
+                                >
+                                    <p class="text-xs font-bold uppercase tracking-wide text-primary">
+                                        {{ $label }}
+                                    </p>
+                                    <p class="mt-2 whitespace-pre-line text-sm leading-6 text-on-surface">{{ trim($resumeAktif->{$field} ?: '-') }}</p>
+                                    <p class="audit-field-error mt-2 hidden text-xs font-semibold text-error">
+                                        Tidak sesuai dengan blockchain.
+                                    </p>
+                                </div>
+                            @endforeach
+                        </div>
+                    </section>
+
+                    {{-- Informasi kepulangan --}}
+                    <section class="mt-8">
+                        <div class="mb-4 flex items-center gap-3">
+                            <div class="h-5 w-1 shrink-0 rounded-full bg-primary"></div>
+                            <h3 class="shrink-0 text-sm font-semibold text-on-surface">
+                                Informasi Kepulangan
+                            </h3>
+                            <div class="h-px flex-1 bg-outline-variant/20"></div>
+                        </div>
+
+                        <div class="grid grid-cols-1 gap-4 md:grid-cols-2">
+                            @foreach($kepulanganFields as $field => $label)
+                                <div
+                                    id="resume-{{ $resumeAktif->versi }}-field-{{ $field }}"
+                                    class="audit-field rounded-lg border border-outline-variant/20 bg-surface-container-low p-4"
+                                >
+                                    <p class="text-xs font-bold uppercase tracking-wide text-primary">
+                                        {{ $label }}
+                                    </p>
+                                    <p class="mt-2 whitespace-pre-line text-sm leading-6 text-on-surface">{{ trim($resumeAktif->{$field} ?: '-') }}</p>
+                                    <p class="audit-field-error mt-2 hidden text-xs font-semibold text-error">
+                                        Tidak sesuai dengan blockchain.
+                                    </p>
+                                </div>
+                            @endforeach
+                        </div>
+                    </section>
+
+                    {{-- Diagnosis dan tindakan --}}
+                    <section class="mt-8">
+                        <div class="mb-4 flex items-center gap-3">
+                            <div class="h-5 w-1 shrink-0 rounded-full bg-primary"></div>
+                            <h3 class="shrink-0 text-sm font-semibold text-on-surface">
+                                Diagnosis dan Tindakan
+                            </h3>
+                            <div class="h-px flex-1 bg-outline-variant/20"></div>
+                        </div>
+
+                        <div class="grid grid-cols-1 gap-5 lg:grid-cols-2">
+                            <div
+                                id="resume-{{ $resumeAktif->versi }}-field-diagnosis"
+                                class="audit-field rounded-xl border border-outline-variant/20 bg-surface-container-low p-5"
                             >
-                                {{ optional($resume)->cid_ipfs ?? '-' }}
-                            </p>
-                        </div>
+                                <p class="text-sm font-semibold text-on-surface">
+                                    Diagnosis Akhir (ICD-10)
+                                </p>
 
-                        <div
-                            class="min-w-0 rounded-lg border border-primary/20 bg-primary/5 p-4"
-                        >
-                            <p class="text-xs font-semibold uppercase tracking-wide text-on-surface-variant">
-                                CID Smart Contract
-                            </p>
+                                <div class="mt-4 space-y-2">
+                                    @forelse($resumeAktif->diagnosis as $diag)
+                                        <div class="rounded-lg border border-outline-variant/20 bg-surface-container-lowest p-3">
+                                            <p class="text-xs font-bold text-primary">
+                                                {{ $diag->kode }}
+                                            </p>
+                                            <p class="mt-1 text-sm text-on-surface">
+                                                {{ $diag->nama_diagnosis }}
+                                            </p>
+                                        </div>
+                                    @empty
+                                        <p class="text-sm italic text-on-surface-variant">
+                                            Tidak ada diagnosis.
+                                        </p>
+                                    @endforelse
+                                </div>
 
-                            <p
-                                id="resumeCidBlockchainText"
-                                class="mt-2 break-all font-mono text-xs font-semibold leading-relaxed text-primary"
+                                <p class="audit-field-error mt-3 hidden text-xs font-semibold text-error">
+                                    Tidak sesuai dengan blockchain.
+                                </p>
+                            </div>
+
+                            <div
+                                id="resume-{{ $resumeAktif->versi }}-field-tindakan"
+                                class="audit-field rounded-xl border border-outline-variant/20 bg-surface-container-low p-5"
                             >
-                                -
-                            </p>
+                                <p class="text-sm font-semibold text-on-surface">
+                                    Tindakan Medis (ICD-9-CM)
+                                </p>
+
+                                <div class="mt-4 space-y-2">
+                                    @forelse($resumeAktif->tindakan as $tindak)
+                                        <div class="rounded-lg border border-outline-variant/20 bg-surface-container-lowest p-3">
+                                            <p class="text-xs font-bold text-primary">
+                                                {{ $tindak->kode }}
+                                            </p>
+                                            <p class="mt-1 text-sm text-on-surface">
+                                                {{ $tindak->nama_tindakan }}
+                                            </p>
+                                        </div>
+                                    @empty
+                                        <p class="text-sm italic text-on-surface-variant">
+                                            Tidak ada tindakan.
+                                        </p>
+                                    @endforelse
+                                </div>
+
+                                <p class="audit-field-error mt-3 hidden text-xs font-semibold text-error">
+                                    Tidak sesuai dengan blockchain.
+                                </p>
+                            </div>
                         </div>
+                    </section>
 
-                        <div
-                            class="min-w-0 rounded-lg border border-outline-variant/20 bg-surface-container-low p-4"
-                        >
-                            <p class="text-xs font-semibold uppercase tracking-wide text-on-surface-variant">
-                                Transaction Hash
-                            </p>
+                    {{-- Bukti integritas Resume menyatu dengan card Resume --}}
+                    <details class="group mt-8 overflow-hidden rounded-xl border border-outline-variant/30 bg-surface-container-lowest">
+                        <summary class="flex cursor-pointer list-none items-center justify-between gap-4 bg-surface-container-low px-5 py-4 transition-colors hover:bg-primary/5">
+                            <div>
+                                <p class="font-semibold text-on-surface">
+                                    Bukti Integritas Resume Aktif
+                                </p>
+                                <p class="mt-1 text-sm text-on-surface-variant">
+                                    Bukti pencatatan DPJP dan hasil pemeriksaan terhadap smart contract.
+                                </p>
+                            </div>
 
-                            <p
-                                class="mt-2 break-all font-mono text-xs leading-relaxed text-on-surface"
+                            <svg class="h-5 w-5 shrink-0 text-on-surface-variant transition-transform group-open:rotate-180" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7" />
+                            </svg>
+                        </summary>
+
+                        <div class="border-t border-outline-variant/20 p-5">
+                            <div
+                                id="resume-{{ $resumeAktif->versi }}-audit-warning"
+                                class="mb-4 hidden rounded-lg border border-error/30 bg-error-container/30 p-4"
                             >
-                                {{ optional($resume)->tx_hash ?? '-' }}
-                            </p>
+                                <p class="text-sm font-semibold text-error">
+                                    Integritas Resume tidak sesuai dengan blockchain.
+                                </p>
+                                <ul class="audit-warning-list mt-2 list-disc space-y-1 pl-5 text-xs text-error"></ul>
+                            </div>
+
+                            <div class="grid grid-cols-1 gap-4 lg:grid-cols-3">
+                                <div class="rounded-lg border border-outline-variant/20 bg-surface-container-low p-4">
+                                    <p class="text-xs font-semibold uppercase tracking-wide text-on-surface-variant">
+                                        Versi Resume
+                                    </p>
+                                    <p class="mt-2 text-sm font-semibold text-on-surface">
+                                        {{ $resumeAktif->versi }}
+                                    </p>
+                                </div>
+
+                                <div class="min-w-0 rounded-lg border border-outline-variant/20 bg-surface-container-low p-4">
+                                    <p class="text-xs font-semibold uppercase tracking-wide text-on-surface-variant">
+                                        Wallet DPJP
+                                    </p>
+                                    <p class="mt-2 break-all font-mono text-xs text-on-surface">
+                                        {{ $resumeAktif->wallet_address_dpjp ?? '-' }}
+                                    </p>
+                                </div>
+
+                                <div class="min-w-0 rounded-lg border border-outline-variant/20 bg-surface-container-low p-4">
+                                    <p class="text-xs font-semibold uppercase tracking-wide text-on-surface-variant">
+                                        Transaction Hash
+                                    </p>
+                                    <p class="mt-2 break-all font-mono text-xs text-on-surface">
+                                        {{ $resumeAktif->tx_hash ?? '-' }}
+                                    </p>
+                                </div>
+                            </div>
+
+                            @if($resumeAktif->tx_hash && $explorerBase)
+                                <div class="mt-5 flex justify-end border-t border-outline-variant/20 pt-5">
+                                    <a
+                                        href="{{ $explorerBase }}/{{ $resumeAktif->tx_hash }}"
+                                        target="_blank"
+                                        rel="noopener noreferrer"
+                                        class="inline-flex w-full items-center justify-center gap-2 rounded-lg bg-primary px-4 py-2.5 text-sm font-semibold text-on-primary transition hover:opacity-90 sm:w-auto"
+                                    >
+                                        <svg class="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M14 3h7m0 0v7m0-7L10 14M5 5h5M5 5a2 2 0 00-2 2v12a2 2 0 002 2h12a2 2 0 002-2v-5" />
+                                        </svg>
+                                        Lihat Bukti Blockchain
+                                    </a>
+                                </div>
+                            @endif
                         </div>
-
-                        <div
-                            class="min-w-0 rounded-lg border border-outline-variant/20 bg-surface-container-low p-4"
-                        >
-                            <p class="text-xs font-semibold uppercase tracking-wide text-on-surface-variant">
-                                Wallet DPJP Database
-                            </p>
-
-                            <p
-                                class="mt-2 break-all font-mono text-xs leading-relaxed text-on-surface"
-                            >
-                                {{ optional($resume)->wallet_address_dpjp ?? '-' }}
-                            </p>
-                        </div>
-
-                        <div
-                            class="min-w-0 rounded-lg border border-outline-variant/20 bg-surface-container-low p-4"
-                        >
-                            <p class="text-xs font-semibold uppercase tracking-wide text-on-surface-variant">
-                                Wallet DPJP Smart Contract
-                            </p>
-
-                            <p
-                                id="resumeActiveWalletBlockchainText"
-                                class="mt-2 break-all font-mono text-xs leading-relaxed text-on-surface"
-                            >
-                                -
-                            </p>
-                        </div>
-
-                        <div
-                            class="min-w-0 rounded-lg border border-outline-variant/20 bg-surface-container-low p-4"
-                        >
-                            <p class="text-xs font-semibold uppercase tracking-wide text-on-surface-variant">
-                                Index Blockchain
-                            </p>
-
-                            <p
-                                id="resumeActiveIndexText"
-                                class="mt-2 font-mono text-xs font-semibold text-on-surface"
-                            >
-                                -
-                            </p>
-                        </div>
-
-                        <div
-                            class="min-w-0 rounded-lg border border-outline-variant/20 bg-surface-container-low p-4"
-                        >
-                            <p class="text-xs font-semibold uppercase tracking-wide text-on-surface-variant">
-                                Waktu Submit Blockchain
-                            </p>
-
-                            <p
-                                id="resumeActiveTimestampBlockchainText"
-                                class="mt-2 text-xs font-medium text-on-surface"
-                            >
-                                -
-                            </p>
-                        </div>
-
-                        <div
-                            class="min-w-0 rounded-lg border border-primary/20 bg-primary/5 p-4"
-                        >
-                            <p class="text-xs font-semibold uppercase tracking-wide text-on-surface-variant">
-                                Hasil Pemeriksaan
-                            </p>
-
-                            <p class="mt-2 text-xs font-bold text-primary">
-                                CID Sesuai
-                            </p>
-                        </div>
-                    </div>
-
-                    <div id="resumeActiveEvidenceActions"></div>
+                    </details>
                 </div>
-            </details>
+            @else
+                <div class="rounded-xl border border-amber-200 bg-amber-50 p-4">
+                    <p class="text-sm font-medium text-amber-900">
+                        Resume Medis aktif tidak tersedia.
+                    </p>
+                </div>
+            @endif
         </x-ui.card>
 
         {{-- Riwayat Resume terdahulu --}}
-        <div id="resumeHistorySection" class="hidden">
+        @if($resumeRiwayatLama->isNotEmpty())
             <x-ui.card
                 title="Riwayat Perubahan Resume Medis"
-                description="Versi Resume terdahulu tetap tersimpan, dapat dibaca, dan dicocokkan dengan riwayat smart contract."
+                description="Versi Resume terdahulu tetap ditampilkan sebagai audit trail dan masing-masing diperiksa terhadap blockchain."
             >
-                <div id="resumeHistoryContainer" class="space-y-4"></div>
+                <div class="space-y-4">
+                    @foreach($resumeRiwayatLama as $resumeItem)
+                        <details
+                            id="resume-card-{{ $resumeItem->versi }}"
+                            data-resume-versi="{{ $resumeItem->versi }}"
+                            class="group overflow-hidden rounded-xl border border-outline-variant/30 bg-surface-container-lowest"
+                        >
+                            <summary class="flex cursor-pointer list-none items-center justify-between gap-4 bg-surface-container-low px-5 py-4 transition-colors hover:bg-primary/5">
+                                <div class="min-w-0">
+                                    <div class="flex flex-wrap items-center gap-2">
+                                        <span class="inline-flex rounded-full bg-surface-container-high px-3 py-1 text-xs font-semibold text-on-surface-variant">
+                                            Resume Versi {{ $resumeItem->versi }}
+                                        </span>
+
+                                        <span class="inline-flex rounded-full bg-surface-container-high px-3 py-1 text-xs font-semibold text-on-surface-variant">
+                                            Riwayat
+                                        </span>
+
+                                        @if($resumeItem->is_koreksi)
+                                            <span class="inline-flex rounded-full bg-primary/10 px-3 py-1 text-xs font-semibold text-primary">
+                                                Koreksi
+                                            </span>
+                                        @endif
+
+                                        <span
+                                            id="resume-card-warning-badge-{{ $resumeItem->versi }}"
+                                            class="hidden rounded-full bg-error-container/40 px-3 py-1 text-xs font-semibold text-error"
+                                        >
+                                            Integritas Tidak Sesuai
+                                        </span>
+                                    </div>
+
+                                    <p class="mt-2 text-xs text-on-surface-variant">
+                                        Dibuat {{ $resumeItem->created_at?->format('d M Y, H:i') ?? '-' }} WIB
+                                    </p>
+                                </div>
+
+                                <svg class="h-5 w-5 shrink-0 text-on-surface-variant transition-transform group-open:rotate-180" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7" />
+                                </svg>
+                            </summary>
+
+                            <div class="border-t border-outline-variant/20 p-5">
+                                <div class="grid grid-cols-1 gap-4 md:grid-cols-2">
+                                    @foreach($ringkasanResumeFields + $hasilPerawatanFields + $kepulanganFields as $field => $label)
+                                        <div
+                                            id="resume-{{ $resumeItem->versi }}-field-{{ $field }}"
+                                            class="audit-field rounded-lg border border-outline-variant/20 bg-surface-container-low p-4"
+                                        >
+                                            <p class="text-xs font-bold uppercase tracking-wide text-primary">
+                                                {{ $label }}
+                                            </p>
+                                            <p class="mt-2 whitespace-pre-line text-sm leading-6 text-on-surface">{{ trim($resumeItem->{$field} ?: '-') }}</p>
+                                            <p class="audit-field-error mt-2 hidden text-xs font-semibold text-error">
+                                                Tidak sesuai dengan blockchain.
+                                            </p>
+                                        </div>
+                                    @endforeach
+                                </div>
+
+                                <div class="mt-6 grid grid-cols-1 gap-5 lg:grid-cols-2">
+                                    <div
+                                        id="resume-{{ $resumeItem->versi }}-field-diagnosis"
+                                        class="audit-field rounded-xl border border-outline-variant/20 bg-surface-container-low p-4"
+                                    >
+                                        <p class="text-sm font-semibold text-on-surface">
+                                            Diagnosis Akhir (ICD-10)
+                                        </p>
+                                        <div class="mt-3 space-y-2">
+                                            @forelse($resumeItem->diagnosis as $diag)
+                                                <div class="rounded-lg bg-surface-container-lowest p-3">
+                                                    <p class="text-xs font-bold text-primary">{{ $diag->kode }}</p>
+                                                    <p class="mt-1 text-sm text-on-surface">{{ $diag->nama_diagnosis }}</p>
+                                                </div>
+                                            @empty
+                                                <p class="text-sm italic text-on-surface-variant">Tidak ada diagnosis.</p>
+                                            @endforelse
+                                        </div>
+                                        <p class="audit-field-error mt-3 hidden text-xs font-semibold text-error">
+                                            Tidak sesuai dengan blockchain.
+                                        </p>
+                                    </div>
+
+                                    <div
+                                        id="resume-{{ $resumeItem->versi }}-field-tindakan"
+                                        class="audit-field rounded-xl border border-outline-variant/20 bg-surface-container-low p-4"
+                                    >
+                                        <p class="text-sm font-semibold text-on-surface">
+                                            Tindakan Medis (ICD-9-CM)
+                                        </p>
+                                        <div class="mt-3 space-y-2">
+                                            @forelse($resumeItem->tindakan as $tindak)
+                                                <div class="rounded-lg bg-surface-container-lowest p-3">
+                                                    <p class="text-xs font-bold text-primary">{{ $tindak->kode }}</p>
+                                                    <p class="mt-1 text-sm text-on-surface">{{ $tindak->nama_tindakan }}</p>
+                                                </div>
+                                            @empty
+                                                <p class="text-sm italic text-on-surface-variant">Tidak ada tindakan.</p>
+                                            @endforelse
+                                        </div>
+                                        <p class="audit-field-error mt-3 hidden text-xs font-semibold text-error">
+                                            Tidak sesuai dengan blockchain.
+                                        </p>
+                                    </div>
+                                </div>
+
+                                <details class="group/proof mt-6 overflow-hidden rounded-xl border border-outline-variant/30 bg-surface-container-low">
+                                    <summary class="flex cursor-pointer list-none items-center justify-between gap-4 px-4 py-3 transition-colors hover:bg-primary/5">
+                                        <div>
+                                            <p class="text-sm font-semibold text-on-surface">
+                                                Bukti Integritas Resume
+                                            </p>
+                                            <p class="mt-1 text-xs text-on-surface-variant">
+                                                Bukti pencatatan DPJP untuk versi ini.
+                                            </p>
+                                        </div>
+
+                                        <svg class="h-5 w-5 shrink-0 text-on-surface-variant transition-transform group-open/proof:rotate-180" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7" />
+                                        </svg>
+                                    </summary>
+
+                                    <div class="border-t border-outline-variant/20 p-4">
+                                        <div
+                                            id="resume-{{ $resumeItem->versi }}-audit-warning"
+                                            class="mb-4 hidden rounded-lg border border-error/30 bg-error-container/30 p-4"
+                                        >
+                                            <p class="text-sm font-semibold text-error">
+                                                Integritas Resume tidak sesuai dengan blockchain.
+                                            </p>
+                                            <ul class="audit-warning-list mt-2 list-disc space-y-1 pl-5 text-xs text-error"></ul>
+                                        </div>
+
+                                        <div class="grid grid-cols-1 gap-4 lg:grid-cols-3">
+                                            <div class="rounded-lg border border-outline-variant/20 bg-surface-container-lowest p-4">
+                                                <p class="text-xs font-semibold uppercase tracking-wide text-on-surface-variant">Versi</p>
+                                                <p class="mt-2 text-sm font-semibold text-on-surface">{{ $resumeItem->versi }}</p>
+                                            </div>
+
+                                            <div class="min-w-0 rounded-lg border border-outline-variant/20 bg-surface-container-lowest p-4">
+                                                <p class="text-xs font-semibold uppercase tracking-wide text-on-surface-variant">Wallet DPJP</p>
+                                                <p class="mt-2 break-all font-mono text-xs text-on-surface">{{ $resumeItem->wallet_address_dpjp ?? '-' }}</p>
+                                            </div>
+
+                                            <div class="min-w-0 rounded-lg border border-outline-variant/20 bg-surface-container-lowest p-4">
+                                                <p class="text-xs font-semibold uppercase tracking-wide text-on-surface-variant">Transaction Hash</p>
+                                                <p class="mt-2 break-all font-mono text-xs text-on-surface">{{ $resumeItem->tx_hash ?? '-' }}</p>
+                                            </div>
+                                        </div>
+
+                                        @if($resumeItem->tx_hash && $explorerBase)
+                                            <div class="mt-5 flex justify-end border-t border-outline-variant/20 pt-5">
+                                                <a
+                                                    href="{{ $explorerBase }}/{{ $resumeItem->tx_hash }}"
+                                                    target="_blank"
+                                                    rel="noopener noreferrer"
+                                                    class="inline-flex w-full items-center justify-center rounded-lg bg-primary px-4 py-2.5 text-sm font-semibold text-on-primary transition hover:opacity-90 sm:w-auto"
+                                                >
+                                                    Lihat Bukti Blockchain
+                                                </a>
+                                            </div>
+                                        @endif
+                                    </div>
+                                </details>
+                            </div>
+                        </details>
+                    @endforeach
+                </div>
             </x-ui.card>
-        </div>
+        @endif
 
         {{-- Riwayat CPPT --}}
         <x-ui.card
             title="Riwayat Catatan Perkembangan Pasien Terintegrasi (CPPT)"
-            description="Seluruh CPPT asli dan koreksi telah divalidasi. Klik setiap catatan untuk melihat isi SOAP dan bukti integritasnya."
+            description="Seluruh CPPT asli dan koreksi ditampilkan dari database. Setiap versi diperiksa terhadap smart contract."
             :noPadding="true"
         >
             <div class="bg-surface-container-lowest p-5 sm:p-6">
-                <div id="cpptContainer" class="space-y-4"></div>
+                <div class="space-y-4">
+                    @forelse($pendaftaran->cppts->sort(function ($a, $b) {
+                        $cmp = ((int) $a->cppt_ke) <=> ((int) $b->cppt_ke);
+                        return $cmp !== 0 ? $cmp : ((int) $a->versi) <=> ((int) $b->versi);
+                    }) as $cppt)
+                        @php
+                            $cpptKey = $cppt->cppt_ke . '-' . $cppt->versi;
+                        @endphp
+
+                        <details
+                            id="cppt-card-{{ $cpptKey }}"
+                            data-cppt-ke="{{ $cppt->cppt_ke }}"
+                            data-cppt-versi="{{ $cppt->versi }}"
+                            class="group/cppt overflow-hidden rounded-xl border border-outline-variant/30 bg-surface-container-lowest"
+                        >
+                            <summary class="cursor-pointer list-none px-5 py-4 transition-colors hover:bg-primary/5">
+                                <div class="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
+                                    <div class="min-w-0">
+                                        <div class="flex flex-wrap gap-2">
+                                            <span class="inline-flex rounded-full bg-primary/10 px-3 py-1 text-xs font-semibold text-primary">
+                                                CPPT {{ $cppt->cppt_ke }}
+                                            </span>
+
+                                            <span class="inline-flex rounded-full bg-surface-container-high px-3 py-1 text-xs font-semibold text-on-surface-variant">
+                                                Versi {{ $cppt->versi }}
+                                            </span>
+
+                                            @if($cppt->is_koreksi)
+                                                <span class="inline-flex rounded-full bg-primary/10 px-3 py-1 text-xs font-semibold text-primary">
+                                                    Koreksi
+                                                </span>
+                                            @endif
+
+                                            <span class="inline-flex rounded-full bg-surface-container-high px-3 py-1 text-xs font-semibold text-on-surface-variant">
+                                                {{ $cppt->is_active ? 'Aktif' : 'Riwayat' }}
+                                            </span>
+
+                                            @if($cppt->is_verified_dpjp)
+                                                <span class="inline-flex rounded-full bg-surface-container-high px-3 py-1 text-xs font-semibold text-on-surface-variant">
+                                                    Terverifikasi DPJP
+                                                </span>
+                                            @endif
+
+                                            <span
+                                                id="cppt-card-warning-badge-{{ $cpptKey }}"
+                                                class="hidden rounded-full bg-error-container/40 px-3 py-1 text-xs font-semibold text-error"
+                                            >
+                                                Integritas Tidak Sesuai
+                                            </span>
+                                        </div>
+
+                                        <p class="mt-3 text-sm font-semibold text-on-surface">
+                                            {{ $cppt->waktu_catatan?->format('d M Y, H:i') ?? '-' }} WIB
+                                        </p>
+
+                                        <p class="mt-1 text-xs text-on-surface-variant">
+                                            Pembuat:
+                                            <span class="font-medium text-on-surface">
+                                                {{ $cppt->pembuat?->nama_lengkap ?? '-' }}
+                                            </span>
+                                        </p>
+
+                                        @if($cppt->is_koreksi && $cppt->cpptAsal)
+                                            <p class="mt-2 text-xs text-on-surface-variant">
+                                                Koreksi dari
+                                                <span class="font-semibold text-on-surface">
+                                                    CPPT {{ $cppt->cpptAsal->cppt_ke }} Versi {{ $cppt->cpptAsal->versi }}
+                                                </span>
+                                            </p>
+                                        @endif
+                                    </div>
+
+                                    <svg class="h-5 w-5 shrink-0 text-on-surface-variant transition-transform group-open/cppt:rotate-180" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7" />
+                                    </svg>
+                                </div>
+                            </summary>
+
+                            <div class="border-t border-outline-variant/20 p-5">
+                                <div class="grid grid-cols-1 gap-4 lg:grid-cols-2">
+                                    @foreach([
+                                        'subjektif' => 'Subjektif',
+                                        'objektif' => 'Objektif',
+                                        'asesmen' => 'Asesmen',
+                                        'plan' => 'Plan',
+                                    ] as $field => $label)
+                                        <div
+                                            id="cppt-{{ $cpptKey }}-field-{{ $field }}"
+                                            class="audit-field rounded-lg border border-outline-variant/20 bg-surface-container-low p-4"
+                                        >
+                                            <p class="text-xs font-bold uppercase tracking-wide text-primary">
+                                                {{ $label }}
+                                            </p>
+                                            <p class="mt-2 whitespace-pre-line text-sm leading-6 text-on-surface">{{ trim($cppt->{$field} ?: '-') }}</p>
+                                            <p class="audit-field-error mt-2 hidden text-xs font-semibold text-error">
+                                                Tidak sesuai dengan blockchain.
+                                            </p>
+                                        </div>
+                                    @endforeach
+
+                                    @if($cppt->instruksi)
+                                        <div
+                                            id="cppt-{{ $cpptKey }}-field-instruksi"
+                                            class="audit-field rounded-lg border border-amber-200 bg-amber-50 p-4 lg:col-span-2"
+                                        >
+                                            <p class="text-xs font-bold uppercase tracking-wide text-amber-800">
+                                                Instruksi Medis
+                                            </p>
+                                            <p class="mt-2 whitespace-pre-line text-sm leading-6 text-amber-900">{{ trim($cppt->instruksi) }}</p>
+                                            <p class="audit-field-error mt-2 hidden text-xs font-semibold text-error">
+                                                Tidak sesuai dengan blockchain.
+                                            </p>
+                                        </div>
+                                    @else
+                                        <div
+                                            id="cppt-{{ $cpptKey }}-field-instruksi"
+                                            class="audit-field hidden"
+                                        >
+                                            <p class="audit-field-error hidden"></p>
+                                        </div>
+                                    @endif
+                                </div>
+
+                                {{-- Audit pencatatan Perawat + verifikasi DPJP menyatu dengan CPPT --}}
+                                <details class="group/proof mt-5 overflow-hidden rounded-xl border border-outline-variant/30 bg-surface-container-low">
+                                    <summary class="flex cursor-pointer list-none items-center justify-between gap-4 px-4 py-3 transition-colors hover:bg-primary/5">
+                                        <div>
+                                            <p class="text-sm font-semibold text-on-surface">
+                                                Bukti Integritas CPPT
+                                            </p>
+                                            <p class="mt-1 text-xs text-on-surface-variant">
+                                                Bukti pencatatan Perawat dan verifikasi DPJP pada CPPT ini.
+                                            </p>
+                                        </div>
+
+                                        <svg class="h-5 w-5 shrink-0 text-on-surface-variant transition-transform group-open/proof:rotate-180" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7" />
+                                        </svg>
+                                    </summary>
+
+                                    <div class="border-t border-outline-variant/20 p-4">
+                                        <div
+                                            id="cppt-{{ $cpptKey }}-audit-warning"
+                                            class="mb-4 hidden rounded-lg border border-error/30 bg-error-container/30 p-4"
+                                        >
+                                            <p class="text-sm font-semibold text-error">
+                                                Integritas CPPT tidak sesuai dengan blockchain.
+                                            </p>
+                                            <ul class="audit-warning-list mt-2 list-disc space-y-1 pl-5 text-xs text-error"></ul>
+                                        </div>
+
+                                        <div class="grid grid-cols-1 gap-5 lg:grid-cols-2">
+                                            <div
+                                                id="cppt-{{ $cpptKey }}-audit-perawat"
+                                                class="audit-section rounded-xl border border-outline-variant/20 bg-surface-container-lowest p-4"
+                                            >
+                                                <p class="text-sm font-semibold text-on-surface">
+                                                    Pencatatan Perawat
+                                                </p>
+                                                <p class="audit-section-error mt-2 hidden text-xs font-semibold text-error">
+                                                    Tidak sesuai dengan blockchain.
+                                                </p>
+
+                                                <div class="mt-4 space-y-3">
+                                                    <div>
+                                                        <p class="text-xs font-semibold uppercase tracking-wide text-on-surface-variant">Wallet</p>
+                                                        <p class="mt-1 break-all font-mono text-xs text-on-surface">{{ $cppt->wallet_address_perawat ?? '-' }}</p>
+                                                    </div>
+                                                    <div>
+                                                        <p class="text-xs font-semibold uppercase tracking-wide text-on-surface-variant">Transaction Hash</p>
+                                                        <p class="mt-1 break-all font-mono text-xs text-on-surface">{{ $cppt->tx_hash ?? '-' }}</p>
+                                                    </div>
+                                                </div>
+
+                                                @if($cppt->tx_hash && $explorerBase)
+                                                    <div class="mt-4 border-t border-outline-variant/20 pt-4">
+                                                        <a
+                                                            href="{{ $explorerBase }}/{{ $cppt->tx_hash }}"
+                                                            target="_blank"
+                                                            rel="noopener noreferrer"
+                                                            class="inline-flex w-full items-center justify-center rounded-lg bg-primary px-4 py-2.5 text-sm font-semibold text-on-primary transition hover:opacity-90"
+                                                        >
+                                                            Lihat Bukti Blockchain
+                                                        </a>
+                                                    </div>
+                                                @endif
+                                            </div>
+
+                                            <div
+                                                id="cppt-{{ $cpptKey }}-audit-dpjp"
+                                                class="audit-section rounded-xl border border-outline-variant/20 bg-surface-container-lowest p-4"
+                                            >
+                                                <p class="text-sm font-semibold text-on-surface">
+                                                    Verifikasi DPJP
+                                                </p>
+                                                <p class="audit-section-error mt-2 hidden text-xs font-semibold text-error">
+                                                    Tidak sesuai dengan blockchain.
+                                                </p>
+
+                                                <div class="mt-4 space-y-3">
+                                                    <div>
+                                                        <p class="text-xs font-semibold uppercase tracking-wide text-on-surface-variant">Status</p>
+                                                        <p class="mt-1 text-sm text-on-surface">
+                                                            {{ $cppt->is_verified_dpjp ? 'Terverifikasi' : 'Belum Terverifikasi' }}
+                                                        </p>
+                                                    </div>
+                                                    <div>
+                                                        <p class="text-xs font-semibold uppercase tracking-wide text-on-surface-variant">Wallet</p>
+                                                        <p class="mt-1 break-all font-mono text-xs text-on-surface">{{ $cppt->wallet_address_dpjp ?? '-' }}</p>
+                                                    </div>
+                                                    <div>
+                                                        <p class="text-xs font-semibold uppercase tracking-wide text-on-surface-variant">Transaction Hash</p>
+                                                        <p class="mt-1 break-all font-mono text-xs text-on-surface">{{ $cppt->tx_hash_verif_dpjp ?? '-' }}</p>
+                                                    </div>
+                                                </div>
+
+                                                @if($cppt->tx_hash_verif_dpjp && $explorerBase)
+                                                    <div class="mt-4 border-t border-outline-variant/20 pt-4">
+                                                        <a
+                                                            href="{{ $explorerBase }}/{{ $cppt->tx_hash_verif_dpjp }}"
+                                                            target="_blank"
+                                                            rel="noopener noreferrer"
+                                                            class="inline-flex w-full items-center justify-center rounded-lg bg-primary px-4 py-2.5 text-sm font-semibold text-on-primary transition hover:opacity-90"
+                                                        >
+                                                            Lihat Bukti Blockchain
+                                                        </a>
+                                                    </div>
+                                                @endif
+                                            </div>
+                                        </div>
+                                    </div>
+                                </details>
+                            </div>
+                        </details>
+                    @empty
+                        <div class="rounded-xl border border-outline-variant/20 bg-surface-container-low p-5 text-center">
+                            <p class="text-sm italic text-on-surface-variant">
+                                Tidak ada data CPPT yang dapat ditampilkan.
+                            </p>
+                        </div>
+                    @endforelse
+                </div>
             </div>
         </x-ui.card>
 
-        {{-- Audit tingkat pendaftaran --}}
+        {{-- Audit tingkat pendaftaran: Karu dan KRM tetap terpisah karena mengesahkan snapshot keseluruhan --}}
         <x-ui.card>
-            <details
-                class="group overflow-hidden rounded-xl border border-outline-variant/30 bg-surface-container-lowest"
-            >
-                <summary
-                    class="flex cursor-pointer list-none items-center justify-between gap-4 bg-surface-container-low px-5 py-4 transition-colors hover:bg-primary/5"
-                >
+            <details class="group overflow-hidden rounded-xl border border-outline-variant/30 bg-surface-container-lowest">
+                <summary class="flex cursor-pointer list-none items-center justify-between gap-4 bg-surface-container-low px-5 py-4 transition-colors hover:bg-primary/5">
                     <div>
                         <p class="font-semibold text-on-surface">
                             Detail Audit Blockchain
                         </p>
-
                         <p class="mt-1 text-sm text-on-surface-variant">
-                            Status kontrak serta jejak validasi Kepala Ruangan dan
-                            Kepala Rekam Medis.
+                            Status kontrak serta jejak validasi Kepala Ruangan dan Kepala Rekam Medis.
                         </p>
                     </div>
 
-                    <svg
-                        class="h-5 w-5 shrink-0 text-on-surface-variant transition-transform group-open:rotate-180"
-                        fill="none"
-                        stroke="currentColor"
-                        viewBox="0 0 24 24"
-                        aria-hidden="true"
-                    >
-                        <path
-                            stroke-linecap="round"
-                            stroke-linejoin="round"
-                            stroke-width="2"
-                            d="M19 9l-7 7-7-7"
-                        />
+                    <svg class="h-5 w-5 shrink-0 text-on-surface-variant transition-transform group-open:rotate-180" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7" />
                     </svg>
                 </summary>
 
@@ -834,83 +1064,65 @@
                     <section>
                         <div class="mb-4 flex items-center gap-3">
                             <div class="h-5 w-1 shrink-0 rounded-full bg-primary"></div>
-
                             <h3 class="shrink-0 text-sm font-semibold text-on-surface">
                                 Ringkasan Kontrak
                             </h3>
-
                             <div class="h-px flex-1 bg-outline-variant/20"></div>
                         </div>
 
+                        <div
+                            id="audit-summary-warning"
+                            class="mb-4 hidden rounded-lg border border-error/30 bg-error-container/30 p-4"
+                        >
+                            <p class="text-sm font-semibold text-error">
+                                Ditemukan ketidaksesuaian pada state rekam medis.
+                            </p>
+                            <ul class="audit-warning-list mt-2 list-disc space-y-1 pl-5 text-xs text-error"></ul>
+                        </div>
+
                         <div class="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
-                            <div
-                                class="rounded-lg border border-outline-variant/20 bg-surface-container-low p-4 sm:col-span-2 xl:col-span-4"
-                            >
+                            <div class="rounded-lg border border-outline-variant/20 bg-surface-container-low p-4 sm:col-span-2 xl:col-span-4">
                                 <p class="text-xs font-semibold uppercase tracking-wide text-on-surface-variant">
                                     Alamat Smart Contract
                                 </p>
-
-                                <p
-                                    class="mt-2 break-all font-mono text-xs leading-relaxed text-on-surface"
-                                >
+                                <p class="mt-2 break-all font-mono text-xs leading-relaxed text-on-surface">
                                     {{ env('SMART_CONTRACT_ADDRESS') }}
                                 </p>
                             </div>
 
-                            <div
-                                class="rounded-lg border border-outline-variant/20 bg-surface-container-low p-4"
-                            >
+                            <div class="rounded-lg border border-outline-variant/20 bg-surface-container-low p-4">
                                 <p class="text-xs font-semibold uppercase tracking-wide text-on-surface-variant">
                                     Status Database
                                 </p>
-
-                                <p class="mt-2 text-sm font-bold uppercase text-primary">
-                                    {{ strtoupper($rmb?->status_blockchain ?? '-') }}
+                                <p class="mt-2 text-sm font-bold uppercase text-on-surface">
+                                    {{ strtoupper($statusDatabase ?? '-') }}
                                 </p>
                             </div>
 
-                            <div
-                                class="rounded-lg border border-outline-variant/20 bg-surface-container-low p-4"
-                            >
+                            <div class="rounded-lg border border-outline-variant/20 bg-surface-container-low p-4">
                                 <p class="text-xs font-semibold uppercase tracking-wide text-on-surface-variant">
                                     Status Smart Contract
                                 </p>
-
-                                <p
-                                    id="statusBlockchainText"
-                                    class="mt-2 text-sm font-bold uppercase text-primary"
-                                >
+                                <p id="statusBlockchainText" class="mt-2 text-sm font-bold uppercase text-on-surface">
                                     -
                                 </p>
                             </div>
 
-                            <div
-                                class="rounded-lg border border-outline-variant/20 bg-surface-container-low p-4"
-                            >
+                            <div class="rounded-lg border border-outline-variant/20 bg-surface-container-low p-4">
                                 <p class="text-xs font-semibold uppercase tracking-wide text-on-surface-variant">
                                     Jumlah Versi Resume
                                 </p>
-
-                                <p
-                                    id="auditResumeCountText"
-                                    class="mt-2 text-sm font-bold text-on-surface"
-                                >
-                                    -
+                                <p id="auditResumeCountText" class="mt-2 text-sm font-bold text-on-surface">
+                                    {{ $resumeItems->count() }} versi
                                 </p>
                             </div>
 
-                            <div
-                                class="rounded-lg border border-outline-variant/20 bg-surface-container-low p-4"
-                            >
+                            <div class="rounded-lg border border-outline-variant/20 bg-surface-container-low p-4">
                                 <p class="text-xs font-semibold uppercase tracking-wide text-on-surface-variant">
-                                    Jumlah CPPT
+                                    Jumlah Versi CPPT
                                 </p>
-
-                                <p
-                                    id="auditCpptCountText"
-                                    class="mt-2 text-sm font-bold text-on-surface"
-                                >
-                                    -
+                                <p id="auditCpptCountText" class="mt-2 text-sm font-bold text-on-surface">
+                                    {{ $cpptItems->count() }} versi
                                 </p>
                             </div>
                         </div>
@@ -919,95 +1131,91 @@
                     <section class="mt-8">
                         <div class="mb-4 flex items-center gap-3">
                             <div class="h-5 w-1 shrink-0 rounded-full bg-primary"></div>
-
                             <h3 class="shrink-0 text-sm font-semibold text-on-surface">
                                 Validasi Otoritas
                             </h3>
-
                             <div class="h-px flex-1 bg-outline-variant/20"></div>
                         </div>
 
                         <div class="grid grid-cols-1 gap-5 lg:grid-cols-2">
                             <div
-                                class="rounded-xl border border-outline-variant/20 bg-surface-container-low p-5"
+                                id="audit-karu-card"
+                                class="audit-section rounded-xl border border-outline-variant/20 bg-surface-container-low p-5"
                             >
                                 <p class="text-sm font-semibold text-on-surface">
                                     Validasi Kepala Ruangan
                                 </p>
-
-                                <div class="mt-4 space-y-4">
-                                    <div>
-                                        <p class="text-xs font-semibold uppercase tracking-wide text-on-surface-variant">
-                                            Wallet
-                                        </p>
-
-                                        <p class="mt-1 break-all font-mono text-xs text-on-surface">
-                                            {{ $rmb?->wallet_karu ?? '-' }}
-                                        </p>
-                                    </div>
-
-                                    <div>
-                                        <p class="text-xs font-semibold uppercase tracking-wide text-on-surface-variant">
-                                            Transaction Hash
-                                        </p>
-
-                                        <p class="mt-1 break-all font-mono text-xs text-on-surface">
-                                            {{ $rmb?->tx_hash_karu ?? '-' }}
-                                        </p>
-                                    </div>
-
-                                    <div>
-                                        <p class="text-xs font-semibold uppercase tracking-wide text-on-surface-variant">
-                                            Waktu Validasi
-                                        </p>
-
-                                        <p class="mt-1 text-sm text-on-surface">
-                                            {{ optional($rmb?->verified_at_karu)->format('d M Y, H:i') ?? '-' }}
-                                            WIB
-                                        </p>
-                                    </div>
-                                </div>
-                            </div>
-
-                            <div
-                                class="rounded-xl border border-outline-variant/20 bg-surface-container-low p-5"
-                            >
-                                <p class="text-sm font-semibold text-on-surface">
-                                    Finalisasi Kepala Rekam Medis
+                                <p class="audit-section-error mt-2 hidden text-xs font-semibold text-error">
+                                    Tidak sesuai dengan blockchain.
                                 </p>
 
                                 <div class="mt-4 space-y-4">
                                     <div>
-                                        <p class="text-xs font-semibold uppercase tracking-wide text-on-surface-variant">
-                                            Wallet
-                                        </p>
-
-                                        <p class="mt-1 break-all font-mono text-xs text-on-surface">
-                                            {{ $rmb?->wallet_krm ?? '-' }}
-                                        </p>
+                                        <p class="text-xs font-semibold uppercase tracking-wide text-on-surface-variant">Wallet</p>
+                                        <p class="mt-1 break-all font-mono text-xs text-on-surface">{{ $rmb?->wallet_karu ?? '-' }}</p>
                                     </div>
-
                                     <div>
-                                        <p class="text-xs font-semibold uppercase tracking-wide text-on-surface-variant">
-                                            Transaction Hash
-                                        </p>
-
-                                        <p class="mt-1 break-all font-mono text-xs text-on-surface">
-                                            {{ $rmb?->tx_hash_krm ?? '-' }}
-                                        </p>
+                                        <p class="text-xs font-semibold uppercase tracking-wide text-on-surface-variant">Transaction Hash</p>
+                                        <p class="mt-1 break-all font-mono text-xs text-on-surface">{{ $rmb?->tx_hash_karu ?? '-' }}</p>
                                     </div>
-
                                     <div>
-                                        <p class="text-xs font-semibold uppercase tracking-wide text-on-surface-variant">
-                                            Waktu Finalisasi
-                                        </p>
-
-                                        <p class="mt-1 text-sm text-on-surface">
-                                            {{ optional($rmb?->verified_at_krm)->format('d M Y, H:i') ?? '-' }}
-                                            WIB
-                                        </p>
+                                        <p class="text-xs font-semibold uppercase tracking-wide text-on-surface-variant">Waktu Validasi</p>
+                                        <p class="mt-1 text-sm text-on-surface">{{ optional($rmb?->verified_at_karu)->format('d M Y, H:i') ?? '-' }} WIB</p>
                                     </div>
                                 </div>
+
+                                @if($rmb?->tx_hash_karu && $explorerBase)
+                                    <div class="mt-4 border-t border-outline-variant/20 pt-4">
+                                        <a
+                                            href="{{ $explorerBase }}/{{ $rmb->tx_hash_karu }}"
+                                            target="_blank"
+                                            rel="noopener noreferrer"
+                                            class="inline-flex w-full items-center justify-center rounded-lg bg-primary px-4 py-2.5 text-sm font-semibold text-on-primary transition hover:opacity-90"
+                                        >
+                                            Lihat Bukti Blockchain
+                                        </a>
+                                    </div>
+                                @endif
+                            </div>
+
+                            <div
+                                id="audit-krm-card"
+                                class="audit-section rounded-xl border border-outline-variant/20 bg-surface-container-low p-5"
+                            >
+                                <p class="text-sm font-semibold text-on-surface">
+                                    Finalisasi Kepala Rekam Medis
+                                </p>
+                                <p class="audit-section-error mt-2 hidden text-xs font-semibold text-error">
+                                    Tidak sesuai dengan blockchain.
+                                </p>
+
+                                <div class="mt-4 space-y-4">
+                                    <div>
+                                        <p class="text-xs font-semibold uppercase tracking-wide text-on-surface-variant">Wallet</p>
+                                        <p class="mt-1 break-all font-mono text-xs text-on-surface">{{ $rmb?->wallet_krm ?? '-' }}</p>
+                                    </div>
+                                    <div>
+                                        <p class="text-xs font-semibold uppercase tracking-wide text-on-surface-variant">Transaction Hash</p>
+                                        <p class="mt-1 break-all font-mono text-xs text-on-surface">{{ $rmb?->tx_hash_krm ?? '-' }}</p>
+                                    </div>
+                                    <div>
+                                        <p class="text-xs font-semibold uppercase tracking-wide text-on-surface-variant">Waktu Finalisasi</p>
+                                        <p class="mt-1 text-sm text-on-surface">{{ optional($rmb?->verified_at_krm)->format('d M Y, H:i') ?? '-' }} WIB</p>
+                                    </div>
+                                </div>
+
+                                @if($rmb?->tx_hash_krm && $explorerBase)
+                                    <div class="mt-4 border-t border-outline-variant/20 pt-4">
+                                        <a
+                                            href="{{ $explorerBase }}/{{ $rmb->tx_hash_krm }}"
+                                            target="_blank"
+                                            rel="noopener noreferrer"
+                                            class="inline-flex w-full items-center justify-center rounded-lg bg-primary px-4 py-2.5 text-sm font-semibold text-on-primary transition hover:opacity-90"
+                                        >
+                                            Lihat Bukti Blockchain
+                                        </a>
+                                    </div>
+                                @endif
                             </div>
                         </div>
                     </section>
@@ -1020,21 +1228,20 @@
         <script src="https://cdnjs.cloudflare.com/ajax/libs/ethers/6.7.0/ethers.umd.min.js"></script>
 
         <script>
-            const IPFS_GATEWAY = @json(
-                rtrim((string) config('services.ipfs.gateway_url'), '/') . '/'
-            );
-
-            const BLOCKCHAIN_EXPLORER_URL = @json(
-                rtrim((string) config('services.blockchain.explorer_url'), '/')
-            );
-
             const CONTRACT_ADDRESS = @json(env('SMART_CONTRACT_ADDRESS'));
             const NO_REGISTRASI = @json($pendaftaran->no_registrasi);
-
-            const RESUME_CID_DB = @json(optional($resume)->cid_ipfs);
-            const RESUME_ACTIVE_ID_DB = @json(optional($resume)->id_resume);
+            const STATUS_DATABASE = @json($statusDatabase);
+            const RESUME_ACTIVE_VERSION_DB = @json($resumeAktif?->versi);
             const RESUME_ITEMS_DB = @json($resumeItems);
             const CPPT_ITEMS_DB = @json($cpptItems);
+            const CPPT_ACTIVE_DB = @json($cpptAktifDb);
+
+            const RMB_DB = {
+                wallet_karu: @json($rmb?->wallet_karu),
+                tx_hash_karu: @json($rmb?->tx_hash_karu),
+                wallet_krm: @json($rmb?->wallet_krm),
+                tx_hash_krm: @json($rmb?->tx_hash_krm),
+            };
 
             const STATUS_MAP = [
                 'ACTIVE',
@@ -1042,282 +1249,127 @@
                 'FINALIZED',
             ];
 
-            document.addEventListener('DOMContentLoaded', async () => {
-                const statusDiv = document.getElementById('statusForensik');
-                const dokumenDiv = document.getElementById('dokumenContainer');
+            const auditState = {
+                mismatchCount: 0,
+                mismatchMessages: [],
+            };
 
+            document.addEventListener('DOMContentLoaded', async function () {
                 try {
                     if (!window.ethereum) {
-                        throw new Error(
-                            'MetaMask tidak terdeteksi. Sistem membutuhkan MetaMask untuk membaca data dari smart contract.'
+                        renderAuditUnavailable(
+                            'MetaMask tidak terdeteksi. Data arsip dari MySQL tetap dapat dibaca, tetapi pemeriksaan blockchain belum dapat dilakukan.'
                         );
+                        return;
                     }
 
-                    showStatusProgress(
-                        'Menghubungkan ke Smart Contract...',
-                        'Sistem sedang membaca status arsip, riwayat Resume Medis, dan CID CPPT dari blockchain.'
+                    if (!CONTRACT_ADDRESS) {
+                        renderAuditUnavailable(
+                            'Alamat smart contract belum dikonfigurasi. Data arsip dari MySQL tetap dapat dibaca.'
+                        );
+                        return;
+                    }
+
+                    const provider = new ethers.BrowserProvider(window.ethereum);
+                    const abi = await fetchContractABI();
+                    const contract = new ethers.Contract(CONTRACT_ADDRESS, abi, provider);
+
+                    setAuditProgress(
+                        'Memeriksa state rekam medis',
+                        'Sistem sedang membaca status, snapshot aktif, Resume, CPPT, dan bukti transaksi dari blockchain.'
                     );
 
-                    const contract = await getReadOnlyContract();
+                    const [
+                        statusRaw,
+                        pendaftaranRaw,
+                        resumeHistoryCountRaw,
+                        cpptHistoryCountRaw,
+                        activeCpptRefsRaw,
+                    ] = await Promise.all([
+                        contract.getStatus(NO_REGISTRASI),
+                        contract.pendaftarans(NO_REGISTRASI),
+                        contract.getResumeHistoryCount(NO_REGISTRASI),
+                        contract.getCpptHistoryCount(NO_REGISTRASI),
+                        contract.getDokumenCpptAktif(NO_REGISTRASI),
+                    ]);
 
-                    const statusRaw = await contract.getStatus(NO_REGISTRASI);
                     const statusNumber = Number(statusRaw);
                     const statusText = STATUS_MAP[statusNumber] || 'UNKNOWN';
+                    const chainState = parsePendaftaran(pendaftaranRaw);
 
-                    if (!RESUME_CID_DB) {
-                        throw new Error(
-                            'CID Resume Medis di database tidak ditemukan.'
+                    setText('statusBlockchainText', statusText);
+
+                    compareCurrentState(
+                        statusNumber,
+                        chainState,
+                        Array.from(activeCpptRefsRaw).map(parseCpptRef)
+                    );
+
+                    const resumeHistoryCount = Number(resumeHistoryCountRaw);
+                    const cpptHistoryCount = Number(cpptHistoryCountRaw);
+
+                    if (resumeHistoryCount !== RESUME_ITEMS_DB.length) {
+                        addGlobalMismatch(
+                            `Jumlah versi Resume berbeda. Database ${RESUME_ITEMS_DB.length}, blockchain ${resumeHistoryCount}.`
                         );
                     }
 
-                    if (!RESUME_ITEMS_DB.length) {
-                        throw new Error(
-                            'Riwayat Resume Medis di database tidak ditemukan.'
+                    if (cpptHistoryCount !== CPPT_ITEMS_DB.length) {
+                        addGlobalMismatch(
+                            `Jumlah versi CPPT berbeda. Database ${CPPT_ITEMS_DB.length}, blockchain ${cpptHistoryCount}.`
                         );
                     }
 
-                    if (!CPPT_ITEMS_DB.length) {
-                        throw new Error(
-                            'Data CPPT di database tidak ditemukan.'
-                        );
-                    }
-
-                    if (statusNumber !== 2) {
-                        throw new Error(
-                            `Status smart contract belum FINALIZED. Status saat ini: ${statusText}.`
-                        );
-                    }
-
-                    const resumeCidBlockchain =
-                        await contract.getResumeCid(NO_REGISTRASI);
-
-                    const cpptCidsBlockchain =
-                        await contract.getAllCpptCids(NO_REGISTRASI);
-
-                    document.getElementById('statusBlockchainText').innerText =
-                        statusText;
-
-                    document.getElementById('resumeCidBlockchainText').innerText =
-                        resumeCidBlockchain;
-
-                    validateResumeCid(
-                        RESUME_CID_DB,
-                        resumeCidBlockchain
+                    setAuditProgress(
+                        'Memeriksa Resume Medis',
+                        'Sistem sedang mencocokkan setiap versi Resume Medis.'
                     );
 
-                    const validatedResumeItems =
-                        await validateAndMergeResumeHistory(
-                            contract,
-                            RESUME_ITEMS_DB
-                        );
-
-                    const activeResumeItem = validatedResumeItems.find(
-                        item => item.is_active_blockchain
+                    const resumeChainRows = await Promise.all(
+                        Array.from(
+                            { length: resumeHistoryCount },
+                            (_, index) => contract.getResumeHistoryByIndex(NO_REGISTRASI, index)
+                        )
                     );
 
-                    if (!activeResumeItem) {
-                        throw new Error(
-                            'Resume Medis aktif tidak ditemukan pada riwayat smart contract.'
-                        );
-                    }
+                    compareResumeHistory(resumeChainRows.map(parseResume));
 
-                    if (
-                        Number(activeResumeItem.id_resume)
-                        !== Number(RESUME_ACTIVE_ID_DB)
-                    ) {
-                        throw new Error(
-                            'PERINGATAN FORENSIK: Resume Medis aktif di database tidak sesuai dengan Resume aktif pada smart contract.'
-                        );
-                    }
-
-                    if (
-                        normalizeCid(activeResumeItem.cid_ipfs_blockchain)
-                        !== normalizeCid(resumeCidBlockchain)
-                    ) {
-                        throw new Error(
-                            'PERINGATAN FORENSIK: CID Resume aktif tidak sesuai dengan CID aktif pada smart contract.'
-                        );
-                    }
-
-                    const validatedCpptItems = validateAndMergeCpptCids(
-                        CPPT_ITEMS_DB,
-                        cpptCidsBlockchain
+                    setAuditProgress(
+                        'Memeriksa CPPT',
+                        'Sistem sedang mencocokkan setiap versi CPPT beserta pencatatan Perawat dan verifikasi DPJP.'
                     );
 
-                    showStatusProgress(
-                        'Integritas Dokumen Sesuai',
-                        'Seluruh CID database cocok dengan riwayat smart contract. Sistem mulai mengambil dokumen dari IPFS.'
+                    const cpptChainRows = await Promise.all(
+                        Array.from(
+                            { length: cpptHistoryCount },
+                            (_, index) => contract.getCpptHistoryByIndex(NO_REGISTRASI, index)
+                        )
                     );
 
-                    const resumeJson =
-                        await fetchIpfsJson(resumeCidBlockchain);
+                    compareCpptHistory(cpptChainRows.map(parseCppt));
 
-                    const historicalResumePayloads = await Promise.all(
-                        validatedResumeItems
-                            .filter(item => !item.is_active_blockchain)
-                            .map(async item => ({
-                                meta: item,
-                                data: await fetchIpfsJson(
-                                    item.cid_ipfs_blockchain
-                                ),
-                            }))
+                    setAuditProgress(
+                        'Memeriksa bukti transaksi',
+                        'Sistem sedang memastikan transaction hash mengarah ke smart contract, fungsi, identitas dokumen, dan wallet yang sesuai.'
                     );
 
-                    const cpptPayloads = await Promise.all(
-                        validatedCpptItems.map(async item => ({
-                            meta: item,
-                            data: await fetchIpfsJson(
-                                item.cid_ipfs_blockchain
-                            ),
-                        }))
-                    );
+                    await validateAllTransactions(provider, contract);
 
-                    renderResume(resumeJson);
-                    renderActiveResumeAudit(activeResumeItem);
-
-                    renderResumeHistory(
-                        historicalResumePayloads,
-                        validatedResumeItems
-                    );
-
-                    renderCppts(cpptPayloads);
-
-                    renderAuditSummary(
-                        validatedResumeItems,
-                        validatedCpptItems
-                    );
-
-                    statusDiv.className =
-                        'mb-6 flex items-start gap-4 rounded-xl border border-primary/20 bg-primary/10 p-5 shadow-sm';
-
-                    statusDiv.innerHTML = `
-                        <div class="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-primary/15 text-primary">
-                            <svg
-                                class="h-6 w-6"
-                                fill="none"
-                                stroke="currentColor"
-                                viewBox="0 0 24 24"
-                                aria-hidden="true"
-                            >
-                                <path
-                                    stroke-linecap="round"
-                                    stroke-linejoin="round"
-                                    stroke-width="2"
-                                    d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"
-                                ></path>
-                            </svg>
-                        </div>
-
-                        <div class="min-w-0 text-left">
-                            <h3 class="text-sm font-bold text-primary">
-                                Integritas Arsip Tervalidasi
-                            </h3>
-
-                            <p class="mt-1 text-sm leading-relaxed text-on-surface-variant">
-                                Status smart contract FINALIZED.
-                                ${validatedResumeItems.length} versi Resume Medis
-                                dan ${validatedCpptItems.length} CPPT sesuai dengan
-                                blockchain. Dokumen ditampilkan dari IPFS.
-                            </p>
-                        </div>
-                    `;
-
-                    dokumenDiv.classList.remove('hidden');
+                    renderFinalAuditStatus();
                 } catch (error) {
-                    console.error(error);
+                    console.error('Archive audit error:', error);
 
-                    statusDiv.className =
-                        'mb-6 rounded-xl border border-error/20 bg-error-container/30 p-6 text-center shadow-sm';
-
-                    statusDiv.innerHTML = `
-                        <div class="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-error-container/60 text-error">
-                            <svg
-                                class="h-7 w-7"
-                                fill="none"
-                                stroke="currentColor"
-                                viewBox="0 0 24 24"
-                                aria-hidden="true"
-                            >
-                                <path
-                                    stroke-linecap="round"
-                                    stroke-linejoin="round"
-                                    stroke-width="2"
-                                    d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"
-                                ></path>
-                            </svg>
-                        </div>
-
-                        <h3 class="mt-4 text-lg font-bold text-error">
-                            Arsip Tidak Dapat Ditampilkan
-                        </h3>
-
-                        <p class="mt-2 text-sm font-medium text-error">
-                            ${escapeHtml(error.message)}
-                        </p>
-
-                        <p class="mt-2 text-xs leading-relaxed text-on-surface-variant">
-                            Seluruh dokumen tetap ditutup karena validasi smart
-                            contract, kecocokan CID, atau pengambilan IPFS tidak
-                            terpenuhi.
-                        </p>
-                    `;
+                    renderAuditUnavailable(
+                        error?.shortMessage
+                        || error?.reason
+                        || error?.message
+                        || 'Pemeriksaan blockchain tidak dapat diselesaikan.'
+                    );
                 }
             });
 
-            function showStatusProgress(title, description) {
-                const statusDiv = document.getElementById('statusForensik');
-
-                statusDiv.innerHTML = `
-                    <div class="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-full bg-primary/10">
-                        <svg
-                            class="h-8 w-8 animate-spin text-primary"
-                            xmlns="http://www.w3.org/2000/svg"
-                            fill="none"
-                            viewBox="0 0 24 24"
-                            aria-hidden="true"
-                        >
-                            <circle
-                                class="opacity-25"
-                                cx="12"
-                                cy="12"
-                                r="10"
-                                stroke="currentColor"
-                                stroke-width="4"
-                            ></circle>
-
-                            <path
-                                class="opacity-75"
-                                fill="currentColor"
-                                d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"
-                            ></path>
-                        </svg>
-                    </div>
-
-                    <h3 class="text-lg font-bold text-on-surface">
-                        ${escapeHtml(title)}
-                    </h3>
-
-                    <p class="mx-auto mt-2 max-w-xl text-sm leading-relaxed text-on-surface-variant">
-                        ${escapeHtml(description)}
-                    </p>
-                `;
-            }
-
-            async function getReadOnlyContract() {
-                const provider = new ethers.BrowserProvider(window.ethereum);
-                const abi = await fetchContractABI();
-
-                return new ethers.Contract(
-                    CONTRACT_ADDRESS,
-                    abi,
-                    provider
-                );
-            }
-
             async function fetchContractABI() {
-                const response = await fetch(
-                    '/contracts/RekamMedis.json'
-                );
+                const response = await fetch('/contracts/RekamMedis.json');
 
                 if (!response.ok) {
                     throw new Error(
@@ -1325,1567 +1377,828 @@
                     );
                 }
 
-                const contractData = await response.json();
+                const data = await response.json();
 
-                return contractData.abi;
-            }
-
-            function normalizeCid(cid) {
-                return String(cid ?? '').trim();
-            }
-
-            function validateResumeCid(cidDatabase, cidBlockchain) {
-                if (
-                    normalizeCid(cidDatabase)
-                    !== normalizeCid(cidBlockchain)
-                ) {
-                    throw new Error(
-                        'PERINGATAN FORENSIK: CID Resume Medis di database tidak cocok dengan CID di smart contract.'
-                    );
-                }
-            }
-
-            async function validateAndMergeResumeHistory(
-                contract,
-                resumeItemsDatabase
-            ) {
-                const historyCountRaw =
-                    await contract.getResumeHistoryCount(NO_REGISTRASI);
-
-                const historyCount = Number(historyCountRaw);
-
-                if (resumeItemsDatabase.length !== historyCount) {
-                    throw new Error(
-                        `Jumlah riwayat Resume database (${resumeItemsDatabase.length}) tidak cocok dengan jumlah riwayat Resume smart contract (${historyCount}).`
-                    );
+                if (!data.abi || !Array.isArray(data.abi)) {
+                    throw new Error('ABI Smart Contract tidak valid.');
                 }
 
-                const blockchainHistories = await Promise.all(
-                    Array.from(
-                        { length: historyCount },
-                        (_, index) =>
-                            contract.getResumeHistoryDetails(
-                                NO_REGISTRASI,
-                                index
-                            )
-                    )
-                );
-
-                return blockchainHistories.map((detail, index) => {
-                    const dbItem = resumeItemsDatabase[index];
-
-                    const cidBlockchain = String(
-                        detail.cidIPFS
-                        ?? detail[0]
-                        ?? ''
-                    );
-
-                    if (!dbItem) {
-                        throw new Error(
-                            `Resume index ${index} ada di smart contract, tetapi tidak ditemukan di database.`
-                        );
-                    }
-
-                    if (
-                        normalizeCid(dbItem.cid_ipfs)
-                        !== normalizeCid(cidBlockchain)
-                    ) {
-                        throw new Error(
-                            `PERINGATAN FORENSIK: CID Resume index ${index} di database tidak cocok dengan smart contract.`
-                        );
-                    }
-
-                    return {
-                        ...dbItem,
-                        blockchain_resume_index: index,
-                        cid_ipfs_blockchain: cidBlockchain,
-                        wallet_dpjp_blockchain: String(
-                            detail.walletDPJP
-                            ?? detail[1]
-                            ?? ''
-                        ),
-                        timestamp_dpjp_blockchain:
-                            detail.timestampDPJP
-                            ?? detail[2]
-                            ?? 0,
-                        is_submitted_blockchain: Boolean(
-                            detail.isSubmitted
-                            ?? detail[3]
-                        ),
-                        is_correction_blockchain: Boolean(
-                            detail.isCorrection
-                            ?? detail[4]
-                        ),
-                        is_active_blockchain: Boolean(
-                            detail.isActive
-                            ?? detail[5]
-                        ),
-                        has_correction_blockchain: Boolean(
-                            detail.hasCorrection
-                            ?? detail[6]
-                        ),
-                        original_resume_index_blockchain: Number(
-                            detail.originalResumeIndex
-                            ?? detail[7]
-                            ?? 0
-                        ),
-                        corrected_by_index_blockchain: Number(
-                            detail.correctedByIndex
-                            ?? detail[8]
-                            ?? 0
-                        ),
-                        corrected_from_cid_blockchain: String(
-                            detail.correctedFromCid
-                            ?? detail[9]
-                            ?? ''
-                        ),
-                    };
-                });
+                return data.abi;
             }
 
-            function validateAndMergeCpptCids(
-                cpptItemsDatabase,
-                cpptCidsBlockchain
-            ) {
-                const blockchainCids = Array.from(
-                    cpptCidsBlockchain
-                ).map(cid => String(cid));
-
-                if (
-                    cpptItemsDatabase.length
-                    !== blockchainCids.length
-                ) {
-                    throw new Error(
-                        `Jumlah CPPT database (${cpptItemsDatabase.length}) tidak cocok dengan jumlah CPPT smart contract (${blockchainCids.length}).`
-                    );
-                }
-
-                const dbByIndex = new Map();
-
-                cpptItemsDatabase.forEach(item => {
-                    const index = Number(
-                        item.blockchain_cppt_index
-                    );
-
-                    if (
-                        !Number.isInteger(index)
-                        || index < 0
-                    ) {
-                        throw new Error(
-                            `Index blockchain CPPT tidak valid pada data CPPT ID ${item.id_cppt}.`
-                        );
-                    }
-
-                    if (dbByIndex.has(index)) {
-                        throw new Error(
-                            `Index blockchain CPPT ${index} digunakan oleh lebih dari satu data CPPT di database.`
-                        );
-                    }
-
-                    dbByIndex.set(index, item);
-                });
-
-                const merged = [];
-
-                blockchainCids.forEach(
-                    (cidBlockchain, index) => {
-                        const dbItem = dbByIndex.get(index);
-
-                        if (!dbItem) {
-                            throw new Error(
-                                `CPPT index ${index} ada di smart contract, tetapi tidak ditemukan di database.`
-                            );
-                        }
-
-                        if (
-                            normalizeCid(dbItem.cid_ipfs)
-                            !== normalizeCid(cidBlockchain)
-                        ) {
-                            throw new Error(
-                                `PERINGATAN FORENSIK: CID CPPT index ${index} di database tidak cocok dengan smart contract.`
-                            );
-                        }
-
-                        merged.push({
-                            ...dbItem,
-                            cid_ipfs_blockchain:
-                                cidBlockchain,
-                        });
-                    }
-                );
-
-                return merged;
-            }
-
-            async function fetchIpfsJson(cid) {
-                const normalizedCid = normalizeCid(cid);
-
-                if (!normalizedCid) {
-                    throw new Error(
-                        'CID IPFS tidak tersedia.'
-                    );
-                }
-
-                const response = await fetch(
-                    `${IPFS_GATEWAY}${encodeURIComponent(normalizedCid)}`
-                );
-
-                if (!response.ok) {
-                    throw new Error(
-                        `Gagal mengambil data IPFS untuk CID: ${normalizedCid}`
-                    );
-                }
-
-                return await response.json();
-            }
-
-            function renderResume(data) {
-                const content = extractResumeContent(data);
-                const res = content.resume;
-
-                setText(
-                    'resIndikasi',
-                    res.indikasi_dirawat
-                );
-
-                setText(
-                    'resDiagnosaMasuk',
-                    res.diagnosa_masuk
-                );
-
-                setText(
-                    'resRiwayat',
-                    res.ringkasan_riwayat_penyakit
-                );
-
-                setText(
-                    'resFisik',
-                    res.pemeriksaan_fisik
-                );
-
-                setText(
-                    'resLab',
-                    res.lab_usg_ekg_ctg
-                );
-
-                setText(
-                    'resAlergi',
-                    res.alergi
-                );
-
-                setText(
-                    'resDiet',
-                    res.diet
-                );
-
-                setText(
-                    'resTerapi',
-                    res.terapi_selama_dirawat
-                );
-
-                setText(
-                    'resInstruksi',
-                    res.instruksi_edukasi
-                );
-
-                setText(
-                    'resPulang',
-                    res.cara_pulang
-                );
-
-                renderList(
-                    'resDiagnosis',
-                    content.diagnosis,
-                    'nama'
-                );
-
-                renderList(
-                    'resTindakan',
-                    content.tindakan,
-                    'nama'
-                );
-            }
-
-            function renderActiveResumeAudit(item) {
-                document.getElementById(
-                    'resumeActiveWalletBlockchainText'
-                ).innerText =
-                    item.wallet_dpjp_blockchain || '-';
-
-                document.getElementById(
-                    'resumeActiveIndexText'
-                ).innerText =
-                    String(
-                        item.blockchain_resume_index
-                        ?? '-'
-                    );
-
-                document.getElementById(
-                    'resumeActiveTimestampBlockchainText'
-                ).innerText =
-                    formatBlockchainTimestamp(
-                        item.timestamp_dpjp_blockchain
-                    );
-
-                document.getElementById(
-                    'resumeActiveEvidenceActions'
-                ).innerHTML =
-                    buildEvidenceActionsHtml(
-                        item.tx_hash,
-                        item.cid_ipfs_blockchain
-                    );
-            }
-
-            function renderResumeHistory(
-                payloads,
-                allResumeItems
-            ) {
-                const section = document.getElementById(
-                    'resumeHistorySection'
-                );
-
-                const container = document.getElementById(
-                    'resumeHistoryContainer'
-                );
-
-                container.innerHTML = '';
-
-                if (!payloads.length) {
-                    section.classList.add('hidden');
-                    return;
-                }
-
-                payloads.forEach(({ meta, data }) => {
-                    const content =
-                        extractResumeContent(data);
-
-                    const res = content.resume;
-
-                    const jenis = meta.is_koreksi
-                        ? 'Resume Koreksi Sebelumnya'
-                        : 'Resume Awal';
-
-                    const parent = meta.resume_id_asal
-                        ? allResumeItems.find(
-                            item =>
-                                Number(item.id_resume)
-                                === Number(meta.resume_id_asal)
-                        )
-                        : null;
-
-                    const hubungan = parent
-                        ? `Mengoreksi versi yang dibuat pada ${escapeHtml(
-                            parent.verified_at
-                            || parent.created_at
-                            || '-'
-                        )}`
-                        : 'Versi awal Resume Medis';
-
-                    container.innerHTML += `
-                        <details class="group overflow-hidden rounded-xl border border-outline-variant/30 bg-surface-container-lowest">
-                            <summary class="flex cursor-pointer list-none flex-col gap-4 px-5 py-4 transition-colors hover:bg-primary/5 sm:flex-row sm:items-start sm:justify-between">
-                                <div class="min-w-0">
-                                    <div class="flex flex-wrap gap-2">
-                                        <span class="inline-flex rounded-full bg-surface-container-high px-3 py-1 text-xs font-semibold text-on-surface-variant">
-                                            ${escapeHtml(jenis)}
-                                        </span>
-
-                                        <span class="inline-flex rounded-full bg-yellow-100 px-3 py-1 text-xs font-semibold text-yellow-700">
-                                            Riwayat
-                                        </span>
-
-                                        <span class="inline-flex rounded-full bg-green-100 px-3 py-1 text-xs font-semibold text-green-700">
-                                            CID Tervalidasi
-                                        </span>
-                                    </div>
-
-                                    <p class="mt-3 text-sm font-semibold text-on-surface">
-                                        ${escapeHtml(
-                                            meta.verified_at
-                                            || meta.created_at
-                                            || '-'
-                                        )}
-                                        ${
-                                            meta.verified_at
-                                            || meta.created_at
-                                                ? ' WIB'
-                                                : ''
-                                        }
-                                    </p>
-
-                                    <p class="mt-1 text-sm text-on-surface-variant">
-                                        DPJP:
-                                        <span class="font-medium text-on-surface">
-                                            ${escapeHtml(meta.dpjp || '-')}
-                                        </span>
-                                    </p>
-
-                                    <p class="mt-1 text-xs text-on-surface-variant">
-                                        ${hubungan}
-                                    </p>
-                                </div>
-
-                                <svg
-                                    class="h-5 w-5 shrink-0 text-on-surface-variant transition-transform group-open:rotate-180"
-                                    fill="none"
-                                    stroke="currentColor"
-                                    viewBox="0 0 24 24"
-                                    aria-hidden="true"
-                                >
-                                    <path
-                                        stroke-linecap="round"
-                                        stroke-linejoin="round"
-                                        stroke-width="2"
-                                        d="M19 9l-7 7-7-7"
-                                    ></path>
-                                </svg>
-                            </summary>
-
-                            <div class="border-t border-outline-variant/20 p-5">
-                                ${buildResumeClinicalHtml(
-                                    res,
-                                    content.diagnosis,
-                                    content.tindakan
-                                )}
-
-                                <details class="group/proof mt-6 overflow-hidden rounded-xl border border-outline-variant/30 bg-surface-container-low">
-                                    <summary class="flex cursor-pointer list-none items-center justify-between gap-4 px-4 py-3 transition-colors hover:bg-primary/5">
-                                        <div>
-                                            <p class="text-sm font-semibold text-on-surface">
-                                                Bukti Integritas Resume
-                                            </p>
-
-                                            <p class="mt-1 text-xs text-on-surface-variant">
-                                                Data teknis versi Resume ini.
-                                            </p>
-                                        </div>
-
-                                        <svg
-                                            class="h-5 w-5 shrink-0 text-on-surface-variant transition-transform group-open/proof:rotate-180"
-                                            fill="none"
-                                            stroke="currentColor"
-                                            viewBox="0 0 24 24"
-                                            aria-hidden="true"
-                                        >
-                                            <path
-                                                stroke-linecap="round"
-                                                stroke-linejoin="round"
-                                                stroke-width="2"
-                                                d="M19 9l-7 7-7-7"
-                                            ></path>
-                                        </svg>
-                                    </summary>
-
-                                    <div class="border-t border-outline-variant/20 p-4">
-                                        <div class="grid grid-cols-1 gap-4 lg:grid-cols-2">
-                                            ${buildAuditFieldHtml(
-                                                'CID Database',
-                                                meta.cid_ipfs,
-                                                true
-                                            )}
-
-                                            ${buildAuditFieldHtml(
-                                                'CID Smart Contract',
-                                                meta.cid_ipfs_blockchain,
-                                                true,
-                                                true
-                                            )}
-
-                                            ${buildAuditFieldHtml(
-                                                'Transaction Hash',
-                                                meta.tx_hash,
-                                                true
-                                            )}
-
-                                            ${buildAuditFieldHtml(
-                                                'Wallet DPJP Database',
-                                                meta.wallet_address_dpjp,
-                                                true
-                                            )}
-
-                                            ${buildAuditFieldHtml(
-                                                'Wallet DPJP Smart Contract',
-                                                meta.wallet_dpjp_blockchain,
-                                                true
-                                            )}
-
-                                            ${buildAuditFieldHtml(
-                                                'Index Blockchain',
-                                                String(
-                                                    meta.blockchain_resume_index
-                                                    ?? '-'
-                                                )
-                                            )}
-
-                                            ${buildAuditFieldHtml(
-                                                'Waktu Submit Blockchain',
-                                                formatBlockchainTimestamp(
-                                                    meta.timestamp_dpjp_blockchain
-                                                )
-                                            )}
-
-                                            ${buildAuditFieldHtml(
-                                                'Hasil Pemeriksaan',
-                                                'CID Sesuai',
-                                                false,
-                                                true
-                                            )}
-                                        </div>
-
-                                        ${buildEvidenceActionsHtml(
-                                            meta.tx_hash,
-                                            meta.cid_ipfs_blockchain
-                                        )}
-                                    </div>
-                                </details>
-                            </div>
-                        </details>
-                    `;
-                });
-
-                section.classList.remove('hidden');
-            }
-
-            function renderCppts(payloads) {
-                const cpptDiv = document.getElementById(
-                    'cpptContainer'
-                );
-
-                cpptDiv.innerHTML = '';
-
-                if (
-                    !Array.isArray(payloads)
-                    || !payloads.length
-                ) {
-                    cpptDiv.innerHTML = `
-                        <div class="rounded-xl border border-outline-variant/20 bg-surface-container-lowest p-5 text-center">
-                            <p class="text-sm italic text-on-surface-variant">
-                                Tidak ada data CPPT yang dapat ditampilkan.
-                            </p>
-                        </div>
-                    `;
-
-                    return;
-                }
-
-                payloads.forEach(({ meta, data }) => {
-                    const c = data.cppt || {};
-
-                    const waktu = formatDateTimeWib(
-                        c.waktu_catatan
-                    );
-
-                    const jenisClass = meta.is_koreksi
-                        ? 'bg-primary/10 text-primary'
-                        : 'bg-surface-container-high text-on-surface-variant';
-
-                    const jenisText = meta.is_koreksi
-                        ? 'CPPT Koreksi'
-                        : 'CPPT Asli';
-
-                    const aktifClass = meta.is_aktif
-                        ? 'bg-green-100 text-green-700'
-                        : 'bg-yellow-100 text-yellow-700';
-
-                    const aktifText = meta.is_aktif
-                        ? 'Aktif'
-                        : 'Riwayat';
-
-                    const koreksiHtml =
-                        meta.is_koreksi
-                        && meta.cppt_asal_waktu
-                            ? `
-                                <div class="mt-4 rounded-lg border border-primary/15 bg-primary/5 px-4 py-3">
-                                    <p class="text-xs leading-relaxed text-on-surface-variant">
-                                        Mengoreksi catatan
-                                        <span class="font-semibold text-on-surface">
-                                            ${escapeHtml(
-                                                meta.cppt_asal_waktu
-                                            )} WIB
-                                        </span>
-                                        ${
-                                            meta.cppt_asal_pembuat
-                                                ? `yang dibuat oleh <span class="font-medium text-on-surface">${escapeHtml(
-                                                    String(
-                                                        meta.cppt_asal_pembuat
-                                                    ).trim()
-                                                )}</span>.`
-                                                : '.'
-                                        }
-                                    </p>
-                                </div>
-                            `
-                            : '';
-
-                    const instruksiHtml = c.instruksi
-                        ? `
-                            <div class="rounded-lg border border-amber-200 bg-amber-50 p-4 lg:col-span-2">
-                                <p class="text-xs font-bold uppercase tracking-wide text-amber-800">
-                                    Instruksi Medis
-                                </p>
-
-                                <p class="mt-2 whitespace-pre-line text-sm leading-6 text-amber-900">
-                                    ${escapeHtml(c.instruksi)}
-                                </p>
-                            </div>
-                        `
-                        : '';
-
-                    cpptDiv.innerHTML += `
-                        <details class="group/cppt overflow-hidden rounded-xl border border-outline-variant/30 bg-surface-container-lowest">
-                            <summary class="cursor-pointer list-none px-5 py-4 transition-colors hover:bg-primary/5">
-                                <div class="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
-                                    <div class="min-w-0">
-                                        <p class="text-sm font-semibold text-on-surface">
-                                            ${escapeHtml(waktu)}
-                                        </p>
-
-                                        <p class="mt-1 text-xs text-on-surface-variant">
-                                            Pembuat:
-                                            <span class="font-medium text-on-surface">
-                                                ${escapeHtml(
-                                                    meta.pembuat || '-'
-                                                )}
-                                            </span>
-                                        </p>
-
-                                        <p class="mt-2 text-xs text-on-surface-variant">
-                                            Klik untuk melihat detail SOAP dan
-                                            bukti integritas.
-                                        </p>
-                                    </div>
-
-                                    <div class="flex items-start justify-between gap-3 sm:justify-end">
-                                        <div class="flex flex-wrap gap-2 sm:justify-end">
-                                            <span class="inline-flex rounded-full px-3 py-1 text-xs font-semibold ${jenisClass}">
-                                                ${escapeHtml(jenisText)}
-                                            </span>
-
-                                            <span class="inline-flex rounded-full px-3 py-1 text-xs font-semibold ${aktifClass}">
-                                                ${escapeHtml(aktifText)}
-                                            </span>
-
-                                            ${
-                                                meta.is_verified_dpjp
-                                                    ? `
-                                                        <span class="inline-flex rounded-full bg-green-100 px-3 py-1 text-xs font-semibold text-green-700">
-                                                            Terverifikasi DPJP
-                                                        </span>
-                                                    `
-                                                    : ''
-                                            }
-
-                                            <span class="inline-flex rounded-full bg-green-100 px-3 py-1 text-xs font-semibold text-green-700">
-                                                CID Tervalidasi
-                                            </span>
-                                        </div>
-
-                                        <svg
-                                            class="mt-0.5 h-5 w-5 shrink-0 text-on-surface-variant transition-transform group-open/cppt:rotate-180"
-                                            fill="none"
-                                            stroke="currentColor"
-                                            viewBox="0 0 24 24"
-                                            aria-hidden="true"
-                                        >
-                                            <path
-                                                stroke-linecap="round"
-                                                stroke-linejoin="round"
-                                                stroke-width="2"
-                                                d="M19 9l-7 7-7-7"
-                                            ></path>
-                                        </svg>
-                                    </div>
-                                </div>
-
-                                ${koreksiHtml}
-                            </summary>
-
-                            <div class="border-t border-outline-variant/20 p-5">
-                                <div class="grid grid-cols-1 gap-4 lg:grid-cols-2">
-                                    ${buildClinicalFieldHtml(
-                                        'Subjektif',
-                                        c.subjektif
-                                    )}
-
-                                    ${buildClinicalFieldHtml(
-                                        'Objektif',
-                                        c.objektif
-                                    )}
-
-                                    ${buildClinicalFieldHtml(
-                                        'Asesmen',
-                                        c.asesmen
-                                    )}
-
-                                    ${buildClinicalFieldHtml(
-                                        'Plan',
-                                        c.plan
-                                    )}
-
-                                    ${instruksiHtml}
-                                </div>
-
-                                <details class="group/proof mt-5 overflow-hidden rounded-xl border border-outline-variant/30 bg-surface-container-low">
-                                    <summary class="flex cursor-pointer list-none items-center justify-between gap-4 px-4 py-3 transition-colors hover:bg-primary/5">
-                                        <div>
-                                            <p class="text-sm font-semibold text-on-surface">
-                                                Bukti Integritas CPPT
-                                            </p>
-
-                                            <p class="mt-1 text-xs text-on-surface-variant">
-                                                CID, transaksi, wallet, dan
-                                                index blockchain catatan ini.
-                                            </p>
-                                        </div>
-
-                                        <svg
-                                            class="h-5 w-5 shrink-0 text-on-surface-variant transition-transform group-open/proof:rotate-180"
-                                            fill="none"
-                                            stroke="currentColor"
-                                            viewBox="0 0 24 24"
-                                            aria-hidden="true"
-                                        >
-                                            <path
-                                                stroke-linecap="round"
-                                                stroke-linejoin="round"
-                                                stroke-width="2"
-                                                d="M19 9l-7 7-7-7"
-                                            ></path>
-                                        </svg>
-                                    </summary>
-
-                                    <div class="border-t border-outline-variant/20 p-4">
-                                        <div class="grid grid-cols-1 gap-4 lg:grid-cols-2">
-                                            ${buildAuditFieldHtml(
-                                                'CID Database',
-                                                meta.cid_ipfs,
-                                                true
-                                            )}
-
-                                            ${buildAuditFieldHtml(
-                                                'CID Smart Contract',
-                                                meta.cid_ipfs_blockchain,
-                                                true,
-                                                true
-                                            )}
-
-                                            ${buildAuditFieldHtml(
-                                                'Tx Submit Perawat',
-                                                meta.tx_hash_perawat,
-                                                true
-                                            )}
-
-                                            ${buildAuditFieldHtml(
-                                                'Tx Verifikasi DPJP',
-                                                meta.tx_hash_verif_dpjp,
-                                                true
-                                            )}
-
-                                            ${buildAuditFieldHtml(
-                                                'Wallet Perawat',
-                                                meta.wallet_address_perawat,
-                                                true
-                                            )}
-
-                                            ${buildAuditFieldHtml(
-                                                'Wallet DPJP',
-                                                meta.wallet_address_dpjp,
-                                                true
-                                            )}
-
-                                            ${buildAuditFieldHtml(
-                                                'Index Blockchain',
-                                                String(
-                                                    meta.blockchain_cppt_index
-                                                    ?? '-'
-                                                )
-                                            )}
-
-                                            ${buildAuditFieldHtml(
-                                                'Hasil Pemeriksaan',
-                                                'CID Sesuai',
-                                                false,
-                                                true
-                                            )}
-                                        </div>
-
-                                        ${buildEvidenceActionsHtml(
-                                            meta.tx_hash_perawat,
-                                            meta.cid_ipfs_blockchain
-                                        )}
-                                    </div>
-                                </details>
-                            </div>
-                        </details>
-                    `;
-                });
-            }
-
-            function renderAuditSummary(
-                resumeItems,
-                cpptItems
-            ) {
-                document.getElementById(
-                    'auditResumeCountText'
-                ).innerText =
-                    `${resumeItems.length} versi`;
-
-                document.getElementById(
-                    'auditCpptCountText'
-                ).innerText =
-                    `${cpptItems.length} catatan`;
-            }
-
-            function extractResumeContent(data) {
-                const resume = findResumeObjectDeep(data);
-
-                const diagnosis = findArrayDeep(
-                    resume,
-                    [
-                        'diagnosis_akhir',
-                        'diagnosis',
-                        'diagnoses',
-                        'icd10',
-                    ]
-                );
-
-                const tindakan = findArrayDeep(
-                    resume,
-                    [
-                        'tindakan_medis',
-                        'tindakan',
-                        'tindakans',
-                        'icd9',
-                    ]
-                );
-
+            function parsePendaftaran(raw) {
                 return {
-                    resume,
-                    diagnosis: diagnosis.length
-                        ? diagnosis
-                        : findArrayDeep(
-                            data,
-                            [
-                                'diagnosis_akhir',
-                                'diagnosis',
-                                'diagnoses',
-                                'icd10',
-                            ]
-                        ),
-                    tindakan: tindakan.length
-                        ? tindakan
-                        : findArrayDeep(
-                            data,
-                            [
-                                'tindakan_medis',
-                                'tindakan',
-                                'tindakans',
-                                'icd9',
-                            ]
-                        ),
+                    noRegistrasi: String(raw.noRegistrasi ?? raw[0] ?? ''),
+                    jumlahCppt: Number(raw.jumlahCppt ?? raw[1] ?? 0),
+                    hasResume: Boolean(raw.hasResume ?? raw[2]),
+                    activeResumeVersion: Number(raw.activeResumeVersion ?? raw[3] ?? 0),
+                    walletKaru: String(raw.walletKaru ?? raw[4] ?? ''),
+                    timestampKaru: raw.timestampKaru ?? raw[5] ?? 0,
+                    walletKRM: String(raw.walletKRM ?? raw[6] ?? ''),
+                    timestampKRM: raw.timestampKRM ?? raw[7] ?? 0,
+                    status: Number(raw.status ?? raw[8] ?? 0),
+                    isInitialized: Boolean(raw.isInitialized ?? raw[9]),
                 };
             }
 
-            function buildResumeClinicalHtml(
-                res,
-                diagnosisItems,
-                tindakanItems
-            ) {
-                return `
-                    <div class="space-y-7">
-                        <section>
-                            <div class="mb-4 flex items-center gap-3">
-                                <div class="h-5 w-1 shrink-0 rounded-full bg-primary"></div>
-
-                                <h4 class="shrink-0 text-sm font-semibold text-on-surface">
-                                    Ringkasan Klinis
-                                </h4>
-
-                                <div class="h-px flex-1 bg-outline-variant/20"></div>
-                            </div>
-
-                            <div class="grid grid-cols-1 gap-4 md:grid-cols-2">
-                                ${buildClinicalFieldHtml(
-                                    'Indikasi Dirawat',
-                                    res.indikasi_dirawat
-                                )}
-
-                                ${buildClinicalFieldHtml(
-                                    'Diagnosa Masuk',
-                                    res.diagnosa_masuk
-                                )}
-
-                                ${buildClinicalFieldHtml(
-                                    'Ringkasan Riwayat Penyakit',
-                                    res.ringkasan_riwayat_penyakit
-                                )}
-
-                                ${buildClinicalFieldHtml(
-                                    'Pemeriksaan Fisik',
-                                    res.pemeriksaan_fisik
-                                )}
-                            </div>
-                        </section>
-
-                        <section>
-                            <div class="mb-4 flex items-center gap-3">
-                                <div class="h-5 w-1 shrink-0 rounded-full bg-primary"></div>
-
-                                <h4 class="shrink-0 text-sm font-semibold text-on-surface">
-                                    Hasil Perawatan
-                                </h4>
-
-                                <div class="h-px flex-1 bg-outline-variant/20"></div>
-                            </div>
-
-                            <div class="grid grid-cols-1 gap-4 md:grid-cols-2">
-                                ${buildClinicalFieldHtml(
-                                    'Hasil Lab / USG / EKG',
-                                    res.lab_usg_ekg_ctg
-                                )}
-
-                                ${buildClinicalFieldHtml(
-                                    'Riwayat Alergi',
-                                    res.alergi
-                                )}
-
-                                ${buildClinicalFieldHtml(
-                                    'Diet / Nutrisi',
-                                    res.diet
-                                )}
-
-                                ${buildClinicalFieldHtml(
-                                    'Terapi Selama Dirawat',
-                                    res.terapi_selama_dirawat
-                                )}
-                            </div>
-                        </section>
-
-                        <section>
-                            <div class="mb-4 flex items-center gap-3">
-                                <div class="h-5 w-1 shrink-0 rounded-full bg-primary"></div>
-
-                                <h4 class="shrink-0 text-sm font-semibold text-on-surface">
-                                    Informasi Kepulangan
-                                </h4>
-
-                                <div class="h-px flex-1 bg-outline-variant/20"></div>
-                            </div>
-
-                            <div class="grid grid-cols-1 gap-4 md:grid-cols-2">
-                                ${buildClinicalFieldHtml(
-                                    'Instruksi / Edukasi Saat Pulang',
-                                    res.instruksi_edukasi
-                                )}
-
-                                ${buildClinicalFieldHtml(
-                                    'Cara Pulang',
-                                    res.cara_pulang
-                                )}
-                            </div>
-                        </section>
-
-                        <section>
-                            <div class="mb-4 flex items-center gap-3">
-                                <div class="h-5 w-1 shrink-0 rounded-full bg-primary"></div>
-
-                                <h4 class="shrink-0 text-sm font-semibold text-on-surface">
-                                    Diagnosis dan Tindakan
-                                </h4>
-
-                                <div class="h-px flex-1 bg-outline-variant/20"></div>
-                            </div>
-
-                            <div class="grid grid-cols-1 gap-5 lg:grid-cols-2">
-                                ${buildListSectionHtml(
-                                    'Diagnosis Akhir (ICD-10)',
-                                    diagnosisItems,
-                                    'nama'
-                                )}
-
-                                ${buildListSectionHtml(
-                                    'Tindakan Medis (ICD-9)',
-                                    tindakanItems,
-                                    'nama'
-                                )}
-                            </div>
-                        </section>
-                    </div>
-                `;
+            function parseCpptRef(raw) {
+                return {
+                    cpptKe: Number(raw.cpptKe ?? raw[0] ?? 0),
+                    versi: Number(raw.versi ?? raw[1] ?? 0),
+                };
             }
 
-            function buildClinicalFieldHtml(
-                label,
-                value
-            ) {
-                return `
-                    <div class="rounded-lg border border-outline-variant/20 bg-surface-container-low p-4">
-                        <p class="text-xs font-bold uppercase tracking-wide text-primary">
-                            ${escapeHtml(label)}
-                        </p>
-
-                        <p class="mt-2 whitespace-pre-line text-sm leading-6 text-on-surface">
-                            ${escapeHtml(value || '-')}
-                        </p>
-                    </div>
-                `;
+            function parseResume(raw) {
+                return {
+                    versi: Number(raw.versi ?? raw[0] ?? 0),
+                    indikasiDirawat: String(raw.indikasiDirawat ?? raw[1] ?? ''),
+                    diagnosaMasuk: String(raw.diagnosaMasuk ?? raw[2] ?? ''),
+                    ringkasanRiwayatPenyakit: String(raw.ringkasanRiwayatPenyakit ?? raw[3] ?? ''),
+                    pemeriksaanFisik: String(raw.pemeriksaanFisik ?? raw[4] ?? ''),
+                    labUsgEkgCtg: String(raw.labUsgEkgCtg ?? raw[5] ?? ''),
+                    alergi: String(raw.alergi ?? raw[6] ?? ''),
+                    diet: String(raw.diet ?? raw[7] ?? ''),
+                    instruksiEdukasi: String(raw.instruksiEdukasi ?? raw[8] ?? ''),
+                    terapiSelamaDirawat: String(raw.terapiSelamaDirawat ?? raw[9] ?? ''),
+                    caraPulang: String(raw.caraPulang ?? raw[10] ?? ''),
+                    diagnosis: Array.from(raw.diagnosis ?? raw[11] ?? []).map(String),
+                    tindakan: Array.from(raw.tindakan ?? raw[12] ?? []).map(String),
+                    walletDPJP: String(raw.walletDPJP ?? raw[13] ?? ''),
+                    timestampDPJP: raw.timestampDPJP ?? raw[14] ?? 0,
+                    isActive: Boolean(raw.isActive ?? raw[15]),
+                };
             }
 
-            function buildListSectionHtml(
-                title,
-                items,
-                nameKey
-            ) {
-                const content = buildListItemsHtml(
-                    items,
-                    nameKey
-                );
-
-                return `
-                    <div class="rounded-xl border border-outline-variant/20 bg-surface-container-low p-5">
-                        <p class="text-sm font-semibold text-on-surface">
-                            ${escapeHtml(title)}
-                        </p>
-
-                        <div class="mt-4 space-y-2">
-                            ${content}
-                        </div>
-                    </div>
-                `;
+            function parseCppt(raw) {
+                return {
+                    cpptKe: Number(raw.cpptKe ?? raw[0] ?? 0),
+                    versi: Number(raw.versi ?? raw[1] ?? 0),
+                    waktuCatatan: String(raw.waktuCatatan ?? raw[2] ?? ''),
+                    subjektif: String(raw.subjektif ?? raw[3] ?? ''),
+                    objektif: String(raw.objektif ?? raw[4] ?? ''),
+                    asesmen: String(raw.asesmen ?? raw[5] ?? ''),
+                    plan: String(raw.plan ?? raw[6] ?? ''),
+                    instruksi: String(raw.instruksi ?? raw[7] ?? ''),
+                    walletPerawat: String(raw.walletPerawat ?? raw[8] ?? ''),
+                    timestampPerawat: raw.timestampPerawat ?? raw[9] ?? 0,
+                    walletDPJP: String(raw.walletDPJP ?? raw[10] ?? ''),
+                    timestampDPJP: raw.timestampDPJP ?? raw[11] ?? 0,
+                    isVerified: Boolean(raw.isVerified ?? raw[12]),
+                    isActive: Boolean(raw.isActive ?? raw[13]),
+                };
             }
 
-            function buildListItemsHtml(
-                items,
-                nameKey
-            ) {
-                if (
-                    !Array.isArray(items)
-                    || !items.length
-                ) {
-                    return `
-                        <p class="text-sm italic text-on-surface-variant">
-                            Tidak ada data
-                        </p>
-                    `;
+            function compareCurrentState(statusNumber, chainState, activeRefs) {
+                if (!chainState.isInitialized) {
+                    addGlobalMismatch('Pendaftaran tidak terinisialisasi pada smart contract.');
                 }
 
-                return items.map(item => {
-                    if (typeof item === 'string') {
-                        return `
-                            <div class="rounded-lg border border-outline-variant/20 bg-surface-container-lowest px-3 py-3 text-sm text-on-surface">
-                                ${escapeHtml(item)}
-                            </div>
-                        `;
-                    }
+                if (normalizeText(chainState.noRegistrasi) !== normalizeText(NO_REGISTRASI)) {
+                    addGlobalMismatch('Nomor registrasi database berbeda dengan smart contract.');
+                }
 
-                    const kode =
-                        item.kode
-                        || item.kode_diagnosis
-                        || item.kode_tindakan
-                        || item.code
-                        || '-';
+                if (STATUS_DATABASE !== 'finalized' || statusNumber !== 2 || chainState.status !== 2) {
+                    addGlobalMismatch('Status FINALIZED database dan smart contract tidak sesuai.');
+                }
 
-                    const nama =
-                        item[nameKey]
-                        || item.nama
-                        || item.nama_diagnosis
-                        || item.nama_tindakan
-                        || item.name
-                        || item.deskripsi
-                        || '-';
-
-                    return `
-                        <div class="rounded-lg border border-outline-variant/20 bg-surface-container-lowest px-3 py-3">
-                            <p class="font-mono text-xs font-bold text-primary">
-                                ${escapeHtml(kode)}
-                            </p>
-
-                            <p class="mt-1 text-sm leading-relaxed text-on-surface">
-                                ${escapeHtml(nama)}
-                            </p>
-                        </div>
-                    `;
-                }).join('');
-            }
-
-            function buildAuditFieldHtml(
-                label,
-                value,
-                monospace = false,
-                highlighted = false
-            ) {
-                const wrapperClass = highlighted
-                    ? 'border-primary/20 bg-primary/5'
-                    : 'border-outline-variant/20 bg-surface-container-lowest';
-
-                const valueClass = highlighted
-                    ? 'text-primary font-semibold'
-                    : 'text-on-surface';
-
-                const fontClass = monospace
-                    ? 'font-mono break-all'
-                    : '';
-
-                return `
-                    <div class="min-w-0 rounded-lg border p-4 ${wrapperClass}">
-                        <p class="text-xs font-semibold uppercase tracking-wide text-on-surface-variant">
-                            ${escapeHtml(label)}
-                        </p>
-
-                        <p class="mt-2 text-xs leading-relaxed ${fontClass} ${valueClass}">
-                            ${escapeHtml(value || '-')}
-                        </p>
-                    </div>
-                `;
-            }
-
-            function buildEvidenceActionsHtml(
-                txHash,
-                cid
-            ) {
-                const normalizedTxHash =
-                    String(txHash ?? '').trim();
-
-                const normalizedCid =
-                    normalizeCid(cid);
+                if (!chainState.hasResume) {
+                    addGlobalMismatch('Smart contract tidak memiliki Resume Medis aktif.');
+                    markResumeVersionMismatch(RESUME_ACTIVE_VERSION_DB, 'Status Resume aktif tidak sesuai.');
+                }
 
                 if (
-                    !normalizedTxHash
-                    && !normalizedCid
+                    Number(RESUME_ACTIVE_VERSION_DB || 0)
+                    !== Number(chainState.activeResumeVersion || 0)
                 ) {
-                    return '';
-                }
-
-                const blockchainUrl =
-                    normalizedTxHash
-                        ? `${BLOCKCHAIN_EXPLORER_URL}/${encodeURIComponent(
-                            normalizedTxHash
-                        )}`
-                        : '';
-
-                const ipfsUrl =
-                    normalizedCid
-                        ? `${IPFS_GATEWAY}${encodeURIComponent(
-                            normalizedCid
-                        )}`
-                        : '';
-
-                const blockchainButton =
-                    normalizedTxHash
-                        ? `
-                            <a
-                                href="${escapeHtml(blockchainUrl)}"
-                                target="_blank"
-                                rel="noopener noreferrer"
-                                class="inline-flex w-full items-center justify-center gap-2 rounded-lg bg-primary px-4 py-2.5 text-sm font-semibold text-on-primary transition hover:opacity-90 focus:outline-none focus:ring-2 focus:ring-primary/30 sm:w-auto"
-                            >
-                                <svg
-                                    class="h-4 w-4 shrink-0"
-                                    fill="none"
-                                    stroke="currentColor"
-                                    viewBox="0 0 24 24"
-                                    aria-hidden="true"
-                                >
-                                    <path
-                                        stroke-linecap="round"
-                                        stroke-linejoin="round"
-                                        stroke-width="2"
-                                        d="M14 3h7m0 0v7m0-7L10 14M5 5h5M5 5a2 2 0 00-2 2v12a2 2 0 002 2h12a2 2 0 002-2v-5"
-                                    ></path>
-                                </svg>
-
-                                Lihat Bukti Blockchain
-                            </a>
-                        `
-                        : '';
-
-                const ipfsButton =
-                    normalizedCid
-                        ? `
-                            <a
-                                href="${escapeHtml(ipfsUrl)}"
-                                target="_blank"
-                                rel="noopener noreferrer"
-                                class="inline-flex w-full items-center justify-center gap-2 rounded-lg border border-primary/30 bg-surface-container-lowest px-4 py-2.5 text-sm font-semibold text-primary transition hover:bg-primary/5 focus:outline-none focus:ring-2 focus:ring-primary/20 sm:w-auto"
-                            >
-                                <svg
-                                    class="h-4 w-4 shrink-0"
-                                    fill="none"
-                                    stroke="currentColor"
-                                    viewBox="0 0 24 24"
-                                    aria-hidden="true"
-                                >
-                                    <path
-                                        stroke-linecap="round"
-                                        stroke-linejoin="round"
-                                        stroke-width="2"
-                                        d="M12 3l8 4.5v9L12 21l-8-4.5v-9L12 3zm0 0v9m8-4.5l-8 4.5m-8-4.5l8 4.5"
-                                    ></path>
-                                </svg>
-
-                                Lihat Bukti IPFS
-                            </a>
-                        `
-                        : '';
-
-                return `
-                    <div class="mt-5 flex flex-col gap-3 border-t border-outline-variant/20 pt-5 sm:flex-row sm:flex-wrap sm:justify-end">
-                        ${blockchainButton}
-                        ${ipfsButton}
-                    </div>
-                `;
-            }
-
-            function findResumeObjectDeep(payload) {
-                if (
-                    !payload
-                    || typeof payload !== 'object'
-                ) {
-                    return {};
-                }
-
-                const found = deepFindObject(
-                    payload,
-                    isResumeObject
-                );
-
-                return found || {};
-            }
-
-            function deepFindObject(
-                value,
-                predicate,
-                visited = new WeakSet()
-            ) {
-                if (
-                    !value
-                    || typeof value !== 'object'
-                ) {
-                    return null;
-                }
-
-                if (visited.has(value)) {
-                    return null;
-                }
-
-                visited.add(value);
-
-                if (
-                    !Array.isArray(value)
-                    && predicate(value)
-                ) {
-                    return value;
-                }
-
-                if (Array.isArray(value)) {
-                    for (const item of value) {
-                        const found = deepFindObject(
-                            item,
-                            predicate,
-                            visited
-                        );
-
-                        if (found) {
-                            return found;
-                        }
-                    }
-
-                    return null;
-                }
-
-                const priorityKeys = [
-                    'resume_medis',
-                    'resume',
-                    'resume_data',
-                    'resumeData',
-                    'resume_medis_baru',
-                    'resume_baru',
-                    'data_resume',
-                    'data_resume_medis',
-                    'data_koreksi',
-                    'data_baru',
-                    'dokumen_koreksi',
-                    'dokumen_baru',
-                    'data',
-                    'dokumen',
-                ];
-
-                for (const key of priorityKeys) {
-                    if (
-                        Object.prototype.hasOwnProperty.call(
-                            value,
-                            key
-                        )
-                    ) {
-                        const found = deepFindObject(
-                            value[key],
-                            predicate,
-                            visited
-                        );
-
-                        if (found) {
-                            return found;
-                        }
-                    }
-                }
-
-                for (const key of Object.keys(value)) {
-                    if (priorityKeys.includes(key)) {
-                        continue;
-                    }
-
-                    const found = deepFindObject(
-                        value[key],
-                        predicate,
-                        visited
+                    addGlobalMismatch('Versi Resume aktif database berbeda dengan smart contract.');
+                    markResumeVersionMismatch(
+                        RESUME_ACTIVE_VERSION_DB,
+                        'Versi aktif berbeda dengan current state blockchain.'
                     );
-
-                    if (found) {
-                        return found;
-                    }
                 }
 
-                return null;
-            }
-
-            function isResumeObject(value) {
-                if (
-                    !value
-                    || typeof value !== 'object'
-                    || Array.isArray(value)
-                ) {
-                    return false;
+                if (normalizeAddress(RMB_DB.wallet_karu) !== normalizeAddress(chainState.walletKaru)) {
+                    markAuthorityMismatch(
+                        'karu',
+                        'Wallet Kepala Ruangan pada database berbeda dengan blockchain.'
+                    );
                 }
 
-                const resumeKeys = [
-                    'indikasi_dirawat',
-                    'diagnosa_masuk',
-                    'ringkasan_riwayat_penyakit',
-                    'pemeriksaan_fisik',
-                    'lab_usg_ekg_ctg',
-                    'alergi',
-                    'diet',
-                    'terapi_selama_dirawat',
-                    'instruksi_edukasi',
-                    'cara_pulang',
-                ];
+                if (normalizeAddress(RMB_DB.wallet_krm) !== normalizeAddress(chainState.walletKRM)) {
+                    markAuthorityMismatch(
+                        'krm',
+                        'Wallet Kepala Rekam Medis pada database berbeda dengan blockchain.'
+                    );
+                }
 
-                return resumeKeys.some(
-                    key =>
-                        Object.prototype.hasOwnProperty.call(
-                            value,
-                            key
-                        )
-                );
+                const dbRefs = [...CPPT_ACTIVE_DB]
+                    .map(item => ({
+                        cpptKe: Number(item.cppt_ke),
+                        versi: Number(item.versi),
+                    }))
+                    .sort((a, b) => a.cpptKe - b.cpptKe);
+
+                const chainRefs = [...activeRefs].sort((a, b) => a.cpptKe - b.cpptKe);
+
+                if (JSON.stringify(dbRefs) !== JSON.stringify(chainRefs)) {
+                    addGlobalMismatch('Snapshot CPPT aktif database berbeda dengan smart contract.');
+                }
             }
 
-            function findArrayDeep(
-                payload,
-                possibleKeys
-            ) {
-                const found = deepFindArrayByKeys(
-                    payload,
-                    possibleKeys
+            function compareResumeHistory(chainRows) {
+                const chainByVersion = new Map(
+                    chainRows.map(item => [Number(item.versi), item])
                 );
 
-                return Array.isArray(found)
-                    ? found
-                    : [];
-            }
+                RESUME_ITEMS_DB.forEach(db => {
+                    const version = Number(db.versi);
+                    const chain = chainByVersion.get(version);
 
-            function deepFindArrayByKeys(
-                value,
-                possibleKeys,
-                visited = new WeakSet()
-            ) {
-                if (
-                    !value
-                    || typeof value !== 'object'
-                ) {
-                    return null;
-                }
-
-                if (visited.has(value)) {
-                    return null;
-                }
-
-                visited.add(value);
-
-                if (!Array.isArray(value)) {
-                    for (const key of possibleKeys) {
-                        if (
-                            Object.prototype.hasOwnProperty.call(
-                                value,
-                                key
-                            )
-                            && Array.isArray(value[key])
-                        ) {
-                            return value[key];
-                        }
+                    if (!chain) {
+                        markResumeVersionMismatch(
+                            version,
+                            `Resume Versi ${version} tidak ditemukan pada blockchain.`
+                        );
+                        return;
                     }
-                }
 
-                if (Array.isArray(value)) {
-                    for (const item of value) {
-                        const found =
-                            deepFindArrayByKeys(
-                                item,
-                                possibleKeys,
-                                visited
+                    const fieldMap = {
+                        indikasi_dirawat: 'indikasiDirawat',
+                        diagnosa_masuk: 'diagnosaMasuk',
+                        ringkasan_riwayat_penyakit: 'ringkasanRiwayatPenyakit',
+                        pemeriksaan_fisik: 'pemeriksaanFisik',
+                        lab_usg_ekg_ctg: 'labUsgEkgCtg',
+                        alergi: 'alergi',
+                        diet: 'diet',
+                        instruksi_edukasi: 'instruksiEdukasi',
+                        terapi_selama_dirawat: 'terapiSelamaDirawat',
+                        cara_pulang: 'caraPulang',
+                    };
+
+                    Object.entries(fieldMap).forEach(([dbField, chainField]) => {
+                        if (!textEqual(db[dbField], chain[chainField])) {
+                            markResumeFieldMismatch(version, dbField);
+                            addResumeWarning(
+                                version,
+                                `Field ${resumeFieldLabel(dbField)} berbeda dengan blockchain.`
                             );
-
-                        if (found) {
-                            return found;
                         }
+                    });
+
+                    if (!unorderedArrayEqual(db.diagnosis, chain.diagnosis)) {
+                        markResumeFieldMismatch(version, 'diagnosis');
+                        addResumeWarning(version, 'Daftar diagnosis berbeda dengan blockchain.');
                     }
 
-                    return null;
-                }
-
-                for (const key of Object.keys(value)) {
-                    const found = deepFindArrayByKeys(
-                        value[key],
-                        possibleKeys,
-                        visited
-                    );
-
-                    if (found) {
-                        return found;
-                    }
-                }
-
-                return null;
-            }
-
-            function renderList(
-                elementId,
-                items,
-                nameKey
-            ) {
-                const list = document.getElementById(
-                    elementId
-                );
-
-                list.innerHTML = '';
-
-                if (
-                    !Array.isArray(items)
-                    || !items.length
-                ) {
-                    list.innerHTML = `
-                        <li class="list-none text-sm italic text-on-surface-variant">
-                            Tidak ada data
-                        </li>
-                    `;
-
-                    return;
-                }
-
-                items.forEach(item => {
-                    const li = document.createElement('li');
-
-                    li.className =
-                        'rounded-lg border border-outline-variant/20 bg-surface-container-lowest px-3 py-3';
-
-                    if (typeof item === 'string') {
-                        li.innerHTML = `
-                            <p class="text-sm text-on-surface">
-                                ${escapeHtml(item)}
-                            </p>
-                        `;
-                    } else {
-                        const kode =
-                            item.kode
-                            || item.kode_diagnosis
-                            || item.kode_tindakan
-                            || item.code
-                            || '-';
-
-                        const nama =
-                            item[nameKey]
-                            || item.nama
-                            || item.nama_diagnosis
-                            || item.nama_tindakan
-                            || item.name
-                            || item.deskripsi
-                            || '-';
-
-                        li.innerHTML = `
-                            <p class="font-mono text-xs font-bold text-primary">
-                                ${escapeHtml(kode)}
-                            </p>
-
-                            <p class="mt-1 text-sm leading-relaxed text-on-surface">
-                                ${escapeHtml(nama)}
-                            </p>
-                        `;
+                    if (!unorderedArrayEqual(db.tindakan, chain.tindakan)) {
+                        markResumeFieldMismatch(version, 'tindakan');
+                        addResumeWarning(version, 'Daftar tindakan berbeda dengan blockchain.');
                     }
 
-                    list.appendChild(li);
+                    if (normalizeAddress(db.wallet_address_dpjp) !== normalizeAddress(chain.walletDPJP)) {
+                        addResumeWarning(version, 'Wallet DPJP berbeda dengan blockchain.');
+                    }
+
+                    if (Boolean(db.is_active) !== Boolean(chain.isActive)) {
+                        addResumeWarning(version, 'Status aktif Resume berbeda dengan blockchain.');
+                    }
                 });
             }
 
-            function formatDateTimeWib(value) {
-                if (!value) {
-                    return '-';
-                }
+            function compareCpptHistory(chainRows) {
+                const chainByKey = new Map(
+                    chainRows.map(item => [cpptKey(item.cpptKe, item.versi), item])
+                );
 
-                const date = new Date(value);
+                CPPT_ITEMS_DB.forEach(db => {
+                    const key = cpptKey(db.cppt_ke, db.versi);
+                    const chain = chainByKey.get(key);
 
-                if (Number.isNaN(date.getTime())) {
-                    return '-';
-                }
-
-                return date.toLocaleString(
-                    'id-ID',
-                    {
-                        timeZone: 'Asia/Jakarta',
-                        day: '2-digit',
-                        month: '2-digit',
-                        year: 'numeric',
-                        hour: '2-digit',
-                        minute: '2-digit',
-                        second: '2-digit',
-                        hour12: false,
+                    if (!chain) {
+                        addCpptWarning(
+                            db.cppt_ke,
+                            db.versi,
+                            `CPPT ${db.cppt_ke} Versi ${db.versi} tidak ditemukan pada blockchain.`
+                        );
+                        return;
                     }
+
+                    ['subjektif', 'objektif', 'asesmen', 'plan', 'instruksi'].forEach(field => {
+                        if (!textEqual(db[field], chain[field])) {
+                            markCpptFieldMismatch(db.cppt_ke, db.versi, field);
+                            addCpptWarning(
+                                db.cppt_ke,
+                                db.versi,
+                                `Field ${cpptFieldLabel(field)} berbeda dengan blockchain.`
+                            );
+                        }
+                    });
+
+                    if (normalizeAddress(db.wallet_address_perawat) !== normalizeAddress(chain.walletPerawat)) {
+                        markCpptAuditSectionMismatch(
+                            db.cppt_ke,
+                            db.versi,
+                            'perawat',
+                            'Wallet Perawat berbeda dengan blockchain.'
+                        );
+                    }
+
+                    if (Boolean(db.is_verified_dpjp) !== Boolean(chain.isVerified)) {
+                        markCpptAuditSectionMismatch(
+                            db.cppt_ke,
+                            db.versi,
+                            'dpjp',
+                            'Status verifikasi DPJP berbeda dengan blockchain.'
+                        );
+                    }
+
+                    if (
+                        Boolean(chain.isVerified)
+                        && normalizeAddress(db.wallet_address_dpjp) !== normalizeAddress(chain.walletDPJP)
+                    ) {
+                        markCpptAuditSectionMismatch(
+                            db.cppt_ke,
+                            db.versi,
+                            'dpjp',
+                            'Wallet DPJP berbeda dengan blockchain.'
+                        );
+                    }
+
+                    if (Boolean(db.is_active) !== Boolean(chain.isActive)) {
+                        addCpptWarning(
+                            db.cppt_ke,
+                            db.versi,
+                            'Status aktif CPPT berbeda dengan blockchain.'
+                        );
+                    }
+                });
+            }
+
+            async function validateAllTransactions(provider, contract) {
+                const tasks = [];
+
+                RESUME_ITEMS_DB.forEach(db => {
+                    tasks.push(
+                        validateResumeTransaction(provider, contract, db)
+                    );
+                });
+
+                CPPT_ITEMS_DB.forEach(db => {
+                    tasks.push(
+                        validateCpptSubmitTransaction(provider, contract, db)
+                    );
+
+                    if (db.tx_hash_verif_dpjp) {
+                        tasks.push(
+                            validateCpptDpjpTransaction(provider, contract, db)
+                        );
+                    }
+                });
+
+                tasks.push(validateKaruTransaction(provider, contract));
+                tasks.push(validateKrmTransaction(provider, contract));
+
+                await Promise.all(tasks);
+            }
+
+            async function validateResumeTransaction(provider, contract, db) {
+                const version = Number(db.versi);
+                const expectedFunction = version === 1 ? 'submitResume' : 'koreksiResume';
+
+                const result = await inspectTransaction(
+                    provider,
+                    contract,
+                    db.tx_hash,
+                    db.wallet_address_dpjp,
+                    expectedFunction
+                );
+
+                const issues = [...result.issues];
+
+                if (result.parsed) {
+                    const args = result.parsed.args;
+
+                    if (normalizeText(args[0]) !== normalizeText(NO_REGISTRASI)) {
+                        issues.push('Nomor registrasi pada transaksi Resume berbeda.');
+                    }
+
+                    if (expectedFunction === 'submitResume') {
+                        if (Number(args[1]) !== version) {
+                            issues.push('Versi Resume pada transaksi berbeda.');
+                        }
+                    } else {
+                        if (Number(args[2]) !== version) {
+                            issues.push('Versi koreksi Resume pada transaksi berbeda.');
+                        }
+                    }
+                }
+
+                issues.forEach(issue => addResumeWarning(version, issue));
+            }
+
+            async function validateCpptSubmitTransaction(provider, contract, db) {
+                const cpptKe = Number(db.cppt_ke);
+                const version = Number(db.versi);
+                const expectedFunction = version === 1 ? 'catatCPPT' : 'koreksiCPPT';
+
+                const result = await inspectTransaction(
+                    provider,
+                    contract,
+                    db.tx_hash,
+                    db.wallet_address_perawat,
+                    expectedFunction
+                );
+
+                const issues = [...result.issues];
+
+                if (result.parsed) {
+                    const args = result.parsed.args;
+
+                    if (normalizeText(args[0]) !== normalizeText(NO_REGISTRASI)) {
+                        issues.push('Nomor registrasi pada transaksi pencatatan CPPT berbeda.');
+                    }
+
+                    if (Number(args[1]) !== cpptKe) {
+                        issues.push('Nomor CPPT pada transaksi pencatatan berbeda.');
+                    }
+
+                    if (expectedFunction === 'catatCPPT') {
+                        if (Number(args[2]) !== version) {
+                            issues.push('Versi CPPT pada transaksi pencatatan berbeda.');
+                        }
+                    } else {
+                        if (Number(args[3]) !== version) {
+                            issues.push('Versi koreksi CPPT pada transaksi berbeda.');
+                        }
+                    }
+                }
+
+                issues.forEach(issue => {
+                    markCpptAuditSectionMismatch(cpptKe, version, 'perawat', issue);
+                });
+            }
+
+            async function validateCpptDpjpTransaction(provider, contract, db) {
+                const cpptKe = Number(db.cppt_ke);
+                const version = Number(db.versi);
+
+                const result = await inspectTransaction(
+                    provider,
+                    contract,
+                    db.tx_hash_verif_dpjp,
+                    db.wallet_address_dpjp,
+                    'verifyCPPTByDPJP'
+                );
+
+                const issues = [...result.issues];
+
+                if (result.parsed) {
+                    const args = result.parsed.args;
+
+                    if (normalizeText(args[0]) !== normalizeText(NO_REGISTRASI)) {
+                        issues.push('Nomor registrasi pada transaksi verifikasi DPJP berbeda.');
+                    }
+
+                    if (Number(args[1]) !== cpptKe || Number(args[2]) !== version) {
+                        issues.push('Identitas CPPT pada transaksi verifikasi DPJP berbeda.');
+                    }
+
+                    if (
+                        db.tx_hash
+                        && normalizeHash(args[3]) !== normalizeHash(db.tx_hash)
+                    ) {
+                        issues.push('Referensi transaction hash pencatatan CPPT berbeda.');
+                    }
+                }
+
+                issues.forEach(issue => {
+                    markCpptAuditSectionMismatch(cpptKe, version, 'dpjp', issue);
+                });
+            }
+
+            async function validateKaruTransaction(provider, contract) {
+                const result = await inspectTransaction(
+                    provider,
+                    contract,
+                    RMB_DB.tx_hash_karu,
+                    RMB_DB.wallet_karu,
+                    'validasiKaru'
+                );
+
+                const issues = [...result.issues];
+
+                if (result.parsed) {
+                    const args = result.parsed.args;
+
+                    if (normalizeText(args[0]) !== normalizeText(NO_REGISTRASI)) {
+                        issues.push('Nomor registrasi pada transaksi Karu berbeda.');
+                    }
+
+                    const refs = Array.from(args[1] ?? []).map(parseCpptRef);
+
+                    if (!cpptRefArrayEqual(refs, CPPT_ACTIVE_DB)) {
+                        issues.push('Snapshot CPPT pada transaksi Karu berbeda dengan database.');
+                    }
+
+                    if (Number(args[2]) !== Number(RESUME_ACTIVE_VERSION_DB || 0)) {
+                        issues.push('Versi Resume aktif pada transaksi Karu berbeda.');
+                    }
+                }
+
+                issues.forEach(issue => markAuthorityMismatch('karu', issue));
+            }
+
+            async function validateKrmTransaction(provider, contract) {
+                const result = await inspectTransaction(
+                    provider,
+                    contract,
+                    RMB_DB.tx_hash_krm,
+                    RMB_DB.wallet_krm,
+                    'validasiKRM'
+                );
+
+                const issues = [...result.issues];
+
+                if (result.parsed) {
+                    const args = result.parsed.args;
+
+                    if (normalizeText(args[0]) !== normalizeText(NO_REGISTRASI)) {
+                        issues.push('Nomor registrasi pada transaksi KRM berbeda.');
+                    }
+
+                    const refs = Array.from(args[1] ?? []).map(parseCpptRef);
+
+                    if (!cpptRefArrayEqual(refs, CPPT_ACTIVE_DB)) {
+                        issues.push('Snapshot CPPT pada transaksi KRM berbeda dengan database.');
+                    }
+
+                    if (Number(args[2]) !== Number(RESUME_ACTIVE_VERSION_DB || 0)) {
+                        issues.push('Versi Resume aktif pada transaksi KRM berbeda.');
+                    }
+
+                    if (
+                        RMB_DB.tx_hash_karu
+                        && normalizeHash(args[3]) !== normalizeHash(RMB_DB.tx_hash_karu)
+                    ) {
+                        issues.push('Referensi transaction hash Karu pada transaksi KRM berbeda.');
+                    }
+                }
+
+                issues.forEach(issue => markAuthorityMismatch('krm', issue));
+            }
+
+            async function inspectTransaction(
+                provider,
+                contract,
+                txHash,
+                expectedWallet,
+                expectedFunction
+            ) {
+                const issues = [];
+                const normalizedHash = String(txHash ?? '').trim();
+
+                if (!normalizedHash) {
+                    issues.push('Transaction hash tidak tersedia di database.');
+                    return { issues, parsed: null };
+                }
+
+                if (!ethers.isHexString(normalizedHash, 32)) {
+                    issues.push('Format transaction hash tidak valid.');
+                    return { issues, parsed: null };
+                }
+
+                const tx = await provider.getTransaction(normalizedHash);
+
+                if (!tx) {
+                    issues.push('Transaction hash tidak ditemukan pada jaringan blockchain.');
+                    return { issues, parsed: null };
+                }
+
+                if (normalizeAddress(tx.to) !== normalizeAddress(CONTRACT_ADDRESS)) {
+                    issues.push('Transaksi tidak ditujukan ke smart contract rekam medis.');
+                }
+
+                if (
+                    expectedWallet
+                    && normalizeAddress(tx.from) !== normalizeAddress(expectedWallet)
+                ) {
+                    issues.push('Wallet pengirim transaksi berbeda dengan database.');
+                }
+
+                let parsed = null;
+
+                try {
+                    parsed = contract.interface.parseTransaction({
+                        data: tx.data,
+                        value: tx.value,
+                    });
+                } catch (error) {
+                    issues.push('Input transaksi tidak dapat didekode menggunakan ABI smart contract.');
+                }
+
+                if (parsed && parsed.name !== expectedFunction) {
+                    issues.push(
+                        `Fungsi transaksi seharusnya ${expectedFunction}(), tetapi ditemukan ${parsed.name}().`
+                    );
+                }
+
+                return { issues, parsed };
+            }
+
+            function markResumeFieldMismatch(version, field) {
+                markFieldMismatch(`resume-${version}-field-${field}`);
+                showWarningBadge(`resume-card-warning-badge-${version}`);
+            }
+
+            function markResumeVersionMismatch(version, message) {
+                if (version) {
+                    addResumeWarning(version, message);
+                } else {
+                    addGlobalMismatch(message);
+                }
+            }
+
+            function addResumeWarning(version, message) {
+                addWarningToBox(`resume-${version}-audit-warning`, message);
+                showWarningBadge(`resume-card-warning-badge-${version}`);
+                registerMismatch(`Resume V${version}: ${message}`);
+            }
+
+            function markCpptFieldMismatch(cpptKe, version, field) {
+                markFieldMismatch(`cppt-${cpptKe}-${version}-field-${field}`);
+                showWarningBadge(`cppt-card-warning-badge-${cpptKe}-${version}`);
+            }
+
+            function addCpptWarning(cpptKe, version, message) {
+                addWarningToBox(`cppt-${cpptKe}-${version}-audit-warning`, message);
+                showWarningBadge(`cppt-card-warning-badge-${cpptKe}-${version}`);
+                registerMismatch(`CPPT ${cpptKe} V${version}: ${message}`);
+            }
+
+            function markCpptAuditSectionMismatch(cpptKe, version, section, message) {
+                markSectionMismatch(`cppt-${cpptKe}-${version}-audit-${section}`);
+                addCpptWarning(cpptKe, version, message);
+            }
+
+            function markAuthorityMismatch(type, message) {
+                markSectionMismatch(`audit-${type}-card`);
+                addGlobalMismatch(
+                    `${type === 'karu' ? 'Kepala Ruangan' : 'Kepala Rekam Medis'}: ${message}`
                 );
             }
 
-            function formatBlockchainTimestamp(value) {
-                const timestamp = Number(value ?? 0);
+            function addGlobalMismatch(message) {
+                addWarningToBox('audit-summary-warning', message);
+                registerMismatch(message);
+            }
 
-                if (
-                    !Number.isFinite(timestamp)
-                    || timestamp <= 0
-                ) {
-                    return '-';
+            function registerMismatch(message) {
+                if (auditState.mismatchMessages.includes(message)) {
+                    return;
                 }
 
-                return new Date(
-                    timestamp * 1000
-                ).toLocaleString(
-                    'id-ID',
-                    {
-                        timeZone: 'Asia/Jakarta',
-                        day: '2-digit',
-                        month: '2-digit',
-                        year: 'numeric',
-                        hour: '2-digit',
-                        minute: '2-digit',
-                        second: '2-digit',
-                        hour12: false,
-                    }
-                ) + ' WIB';
+                auditState.mismatchMessages.push(message);
+                auditState.mismatchCount = auditState.mismatchMessages.length;
+            }
+
+            function markFieldMismatch(id) {
+                const element = document.getElementById(id);
+                if (!element) return;
+
+                element.classList.remove(
+                    'border-outline-variant/20',
+                    'bg-surface-container-low',
+                    'border-amber-200',
+                    'bg-amber-50'
+                );
+                element.classList.add('border-error/40', 'bg-error-container/20');
+
+                const error = element.querySelector('.audit-field-error');
+                if (error) error.classList.remove('hidden');
+            }
+
+            function markSectionMismatch(id) {
+                const element = document.getElementById(id);
+                if (!element) return;
+
+                element.classList.remove(
+                    'border-outline-variant/20',
+                    'bg-surface-container-low',
+                    'bg-surface-container-lowest'
+                );
+                element.classList.add('border-error/40', 'bg-error-container/20');
+
+                const error = element.querySelector('.audit-section-error');
+                if (error) error.classList.remove('hidden');
+            }
+
+            function addWarningToBox(id, message) {
+                const box = document.getElementById(id);
+                if (!box) return;
+
+                box.classList.remove('hidden');
+
+                const list = box.querySelector('.audit-warning-list');
+                if (!list) return;
+
+                const alreadyExists = Array.from(list.children).some(
+                    item => item.textContent === message
+                );
+
+                if (!alreadyExists) {
+                    const li = document.createElement('li');
+                    li.textContent = message;
+                    list.appendChild(li);
+                }
+            }
+
+            function showWarningBadge(id) {
+                const badge = document.getElementById(id);
+                if (badge) badge.classList.remove('hidden');
+            }
+
+            function renderFinalAuditStatus() {
+                const statusDiv = document.getElementById('statusForensik');
+
+                if (auditState.mismatchCount === 0) {
+                    statusDiv.className =
+                        'mb-6 flex items-start gap-4 rounded-xl border border-outline-variant/30 bg-surface-container-lowest p-5 shadow-sm';
+
+                    statusDiv.innerHTML = `
+                        <div class="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-surface-container-high text-on-surface-variant">
+                            <svg class="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"></path>
+                            </svg>
+                        </div>
+
+                        <div class="min-w-0 text-left">
+                            <h3 class="text-sm font-bold text-on-surface">
+                                Integritas Arsip Terverifikasi
+                            </h3>
+                            <p class="mt-1 text-sm leading-relaxed text-on-surface-variant">
+                                Data CPPT, Resume Medis, dan current state otorisasi pada MySQL sesuai dengan catatan blockchain.
+                            </p>
+                        </div>
+                    `;
+                    return;
+                }
+
+                statusDiv.className =
+                    'mb-6 flex items-start gap-4 rounded-xl border border-error/30 bg-error-container/30 p-5 shadow-sm';
+
+                statusDiv.innerHTML = `
+                    <div class="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-error-container/60 text-error">
+                        <svg class="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"></path>
+                        </svg>
+                    </div>
+
+                    <div class="min-w-0 text-left">
+                        <h3 class="text-sm font-bold text-error">
+                            Integritas Data Tidak Sesuai
+                        </h3>
+                        <p class="mt-1 text-sm leading-relaxed text-error">
+                            Ditemukan ${auditState.mismatchCount} ketidaksesuaian. Bagian yang berbeda ditandai merah pada dokumen di bawah.
+                        </p>
+                    </div>
+                `;
+            }
+
+            function renderAuditUnavailable(message) {
+                const statusDiv = document.getElementById('statusForensik');
+
+                statusDiv.className =
+                    'mb-6 flex items-start gap-4 rounded-xl border border-amber-200 bg-amber-50 p-5 shadow-sm';
+
+                statusDiv.innerHTML = `
+                    <div class="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-amber-100 text-amber-700">
+                        <svg class="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01M5.07 19h13.86c1.54 0 2.5-1.67 1.73-3L13.73 4c-.77-1.33-2.69-1.33-3.46 0L3.34 16c-.77 1.33.19 3 1.73 3z"></path>
+                        </svg>
+                    </div>
+
+                    <div class="min-w-0 text-left">
+                        <h3 class="text-sm font-bold text-amber-900">
+                            Integritas Belum Dapat Diverifikasi
+                        </h3>
+                        <p class="mt-1 text-sm leading-relaxed text-amber-800">
+                            ${escapeHtml(message)}
+                        </p>
+                    </div>
+                `;
+            }
+
+            function setAuditProgress(title, description) {
+                const statusDiv = document.getElementById('statusForensik');
+
+                statusDiv.className =
+                    'mb-6 flex items-start gap-4 rounded-xl border border-outline-variant/30 bg-surface-container-lowest p-5 shadow-sm';
+
+                statusDiv.innerHTML = `
+                    <div class="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-surface-container-high text-on-surface-variant">
+                        <svg class="h-5 w-5 animate-spin" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" aria-hidden="true">
+                            <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+                            <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
+                        </svg>
+                    </div>
+
+                    <div class="min-w-0 text-left">
+                        <h3 class="text-sm font-bold text-on-surface">
+                            ${escapeHtml(title)}
+                        </h3>
+                        <p class="mt-1 text-sm leading-relaxed text-on-surface-variant">
+                            ${escapeHtml(description)}
+                        </p>
+                    </div>
+                `;
+            }
+
+            function cpptRefArrayEqual(chainRefs, dbRefs) {
+                const left = [...chainRefs]
+                    .map(item => ({
+                        cpptKe: Number(item.cpptKe ?? item.cppt_ke),
+                        versi: Number(item.versi),
+                    }))
+                    .sort((a, b) => a.cpptKe - b.cpptKe);
+
+                const right = [...dbRefs]
+                    .map(item => ({
+                        cpptKe: Number(item.cpptKe ?? item.cppt_ke),
+                        versi: Number(item.versi),
+                    }))
+                    .sort((a, b) => a.cpptKe - b.cpptKe);
+
+                return JSON.stringify(left) === JSON.stringify(right);
+            }
+
+            function unorderedArrayEqual(left, right) {
+                const a = Array.from(left ?? [])
+                    .map(normalizeText)
+                    .filter(Boolean)
+                    .sort();
+
+                const b = Array.from(right ?? [])
+                    .map(normalizeText)
+                    .filter(Boolean)
+                    .sort();
+
+                return JSON.stringify(a) === JSON.stringify(b);
+            }
+
+            function cpptKey(cpptKe, versi) {
+                return `${Number(cpptKe)}:${Number(versi)}`;
+            }
+
+            function textEqual(left, right) {
+                return normalizeText(left) === normalizeText(right);
+            }
+
+            function normalizeText(value) {
+                return String(value ?? '')
+                    .replaceAll('\r\n', '\n')
+                    .trim();
+            }
+
+            function normalizeAddress(value) {
+                return String(value ?? '').trim().toLowerCase();
+            }
+
+            function normalizeHash(value) {
+                return String(value ?? '').trim().toLowerCase();
+            }
+
+            function resumeFieldLabel(field) {
+                const labels = {
+                    indikasi_dirawat: 'Indikasi Dirawat',
+                    diagnosa_masuk: 'Diagnosa Masuk',
+                    ringkasan_riwayat_penyakit: 'Ringkasan Riwayat Penyakit',
+                    pemeriksaan_fisik: 'Pemeriksaan Fisik',
+                    lab_usg_ekg_ctg: 'Hasil Lab / USG / EKG / CTG',
+                    alergi: 'Riwayat Alergi',
+                    diet: 'Diet / Nutrisi',
+                    instruksi_edukasi: 'Instruksi / Edukasi',
+                    terapi_selama_dirawat: 'Terapi Selama Dirawat',
+                    cara_pulang: 'Cara Pulang',
+                };
+
+                return labels[field] || field;
+            }
+
+            function cpptFieldLabel(field) {
+                const labels = {
+                    subjektif: 'Subjektif',
+                    objektif: 'Objektif',
+                    asesmen: 'Asesmen',
+                    plan: 'Plan',
+                    instruksi: 'Instruksi',
+                };
+
+                return labels[field] || field;
             }
 
             function setText(id, value) {
                 const element = document.getElementById(id);
-
-                if (!element) {
-                    return;
-                }
-
-                element.innerText = value || '-';
+                if (element) element.innerText = value || '-';
             }
 
             function escapeHtml(value) {

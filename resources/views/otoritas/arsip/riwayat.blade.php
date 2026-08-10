@@ -9,7 +9,7 @@
 
             <p class="mt-1 text-sm text-on-surface-variant">
                 Pilih riwayat perawatan untuk membuka dokumen rekam medis
-                final dan bukti keamanan blockchain.
+                final dan bukti finalisasi blockchain.
             </p>
         </div>
 
@@ -63,7 +63,7 @@
                     </div>
 
                     <div class="min-w-0">
-                        <h2 class="break-words text-xl font-bold text-on-surface">
+                        <h2 class="wrap-break-words text-xl font-bold text-on-surface">
                             {{ $pasien->nama_lengkap }}
                         </h2>
 
@@ -130,8 +130,8 @@
             </h2>
 
             <p class="mt-1 text-sm text-on-surface-variant">
-                Menampilkan riwayat pendaftaran yang telah selesai
-                difinalisasi.
+                Menampilkan riwayat rawat inap yang telah difinalisasi
+                di blockchain.
             </p>
         </div>
 

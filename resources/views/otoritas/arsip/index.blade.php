@@ -7,8 +7,8 @@
         </h1>
 
         <p class="mt-1 text-sm text-on-surface-variant">
-            Telusuri pasien yang memiliki rekam medis berstatus final dan
-            telah diamankan di blockchain.
+            Telusuri pasien yang memiliki rekam medis rawat inap
+            yang telah difinalisasi di blockchain.
         </p>
     </div>
 
