@@ -2,12 +2,13 @@
 
 namespace App\Models;
 
+use App\Models\RiwayatVerifikasiRekamMedis;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
-use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
-use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasOne;
+use Illuminate\Database\Eloquent\SoftDeletes;
 
 class Pendaftaran extends Model
 {
@@ -31,62 +32,127 @@ class Pendaftaran extends Model
         'tanggal_keluar' => 'datetime',
     ];
 
+    /**
+     * Pasien pada pendaftaran rawat inap.
+     */
     public function pasien(): BelongsTo
     {
-        return $this->belongsTo(Pasien::class, 'id_pasien', 'id_pasien');
-    }
-
-    public function kasur(): BelongsTo
-    {
-        return $this->belongsTo(Kasur::class, 'id_kasur', 'id_kasur');
-    }
-
-    public function dpjp(): BelongsTo
-    {
-        return $this->belongsTo(User::class, 'id_dpjp', 'id_user');
+        return $this->belongsTo(
+            Pasien::class,
+            'id_pasien',
+            'id_pasien'
+        );
     }
 
     /**
-     * Resume Medis aktif.
+     * Kasur yang digunakan pada pendaftaran rawat inap.
+     */
+    public function kasur(): BelongsTo
+    {
+        return $this->belongsTo(
+            Kasur::class,
+            'id_kasur',
+            'id_kasur'
+        );
+    }
+
+    /**
+     * DPJP yang bertanggung jawab pada pendaftaran rawat inap.
+     */
+    public function dpjp(): BelongsTo
+    {
+        return $this->belongsTo(
+            User::class,
+            'id_dpjp',
+            'id_user'
+        );
+    }
+
+    /**
+     * Resume Medis aktif pada pendaftaran.
      *
-     * Jika Resume Medis sudah dikoreksi, maka resume lama tidak dianggap aktif.
-     * Relasi ini mengambil Resume Medis yang belum memiliki koreksi lanjutan.
+     * Hanya Resume dengan is_active = true
+     * yang dianggap sebagai versi saat ini.
      */
     public function resumeMedis(): HasOne
     {
-        return $this->hasOne(ResumeMedis::class, 'id_pendaftaran', 'id_pendaftaran')
-            ->whereDoesntHave('koreksi')
+        return $this->hasOne(
+            ResumeMedis::class,
+            'id_pendaftaran',
+            'id_pendaftaran'
+        )
+            ->where('is_active', true)
             ->latestOfMany('id_resume');
     }
 
     /**
-     * Seluruh riwayat Resume Medis, termasuk resume awal dan seluruh koreksinya.
+     * Seluruh versi Resume Medis pada pendaftaran,
+     * termasuk versi asli dan seluruh koreksinya.
      */
     public function resumeMedisRiwayat(): HasMany
     {
-        return $this->hasMany(ResumeMedis::class, 'id_pendaftaran', 'id_pendaftaran')
-            ->orderBy('id_resume');
-    }
-
-    public function cppts(): HasMany
-    {
-        return $this->hasMany(Cppt::class, 'id_pendaftaran', 'id_pendaftaran');
+        return $this->hasMany(
+            ResumeMedis::class,
+            'id_pendaftaran',
+            'id_pendaftaran'
+        )
+            ->orderBy('versi');
     }
 
     /**
-     * CPPT aktif.
+     * Seluruh CPPT pada pendaftaran,
+     * termasuk versi aktif maupun versi lama.
+     */
+    public function cppts(): HasMany
+    {
+        return $this->hasMany(
+            Cppt::class,
+            'id_pendaftaran',
+            'id_pendaftaran'
+        );
+    }
+
+    /**
+     * Seluruh CPPT aktif pada pendaftaran.
      *
-     * CPPT lama yang sudah memiliki koreksi tidak ditampilkan sebagai CPPT aktif.
+     * Setiap nomor CPPT hanya menggunakan
+     * versi yang memiliki is_active = true.
      */
     public function cpptsAktif(): HasMany
     {
-        return $this->hasMany(Cppt::class, 'id_pendaftaran', 'id_pendaftaran')
-            ->whereDoesntHave('koreksi')
-            ->orderBy('waktu_catatan');
+        return $this->hasMany(
+            Cppt::class,
+            'id_pendaftaran',
+            'id_pendaftaran'
+        )
+            ->where('is_active', true)
+            ->orderBy('cppt_ke');
     }
 
+    /**
+     * Current state verifikasi blockchain
+     * pada satu pendaftaran.
+     */
     public function rekamMedisBlockchain(): HasOne
     {
-        return $this->hasOne(RekamMedisBlockchain::class, 'id_pendaftaran', 'id_pendaftaran');
+        return $this->hasOne(
+            RekamMedisBlockchain::class,
+            'id_pendaftaran',
+            'id_pendaftaran'
+        );
+    }
+
+    /**
+     * Seluruh histori verifikasi Karu dan KRM
+     * pada pendaftaran.
+     */
+    public function riwayatVerifikasiRekamMedis(): HasMany
+    {
+        return $this->hasMany(
+            RiwayatVerifikasiRekamMedis::class,
+            'id_pendaftaran',
+            'id_pendaftaran'
+        )
+            ->orderBy('verified_at');
     }
 }

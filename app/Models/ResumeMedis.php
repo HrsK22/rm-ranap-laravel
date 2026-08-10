@@ -19,6 +19,10 @@ class ResumeMedis extends Model
     protected $fillable = [
         'id_pendaftaran',
 
+        // Identitas versi Resume Medis
+        'versi',
+        'is_active',
+
         // Data Resume Medis
         'indikasi_dirawat',
         'diagnosa_masuk',
@@ -31,65 +35,106 @@ class ResumeMedis extends Model
         'terapi_selama_dirawat',
         'cara_pulang',
 
-        // Penanda lokal koreksi Resume Medis
-        // Sumber validasi utama tetap smart contract dan transaction hash blockchain
+        // Penanda koreksi Resume Medis
         'is_koreksi',
         'resume_id_asal',
 
-        // Data DPJP di MySQL
+        // Data pengesahan DPJP di MySQL
         'verified_by_dpjp',
         'verified_at_dpjp',
 
-        // Data IPFS dan Blockchain saat DPJP submit Resume Medis
-        // Untuk Resume koreksi, tx_hash menyimpan transaction hash dari fungsi koreksiResume()
-        'cid_ipfs',
+        // Bukti transaksi blockchain
         'tx_hash',
         'wallet_address_dpjp',
     ];
 
     protected $casts = [
-        'verified_at_dpjp' => 'datetime',
+        'versi' => 'integer',
+        'is_active' => 'boolean',
+
         'is_koreksi' => 'boolean',
         'resume_id_asal' => 'integer',
+
+        'verified_at_dpjp' => 'datetime',
     ];
 
     public function pendaftaran(): BelongsTo
     {
-        return $this->belongsTo(Pendaftaran::class, 'id_pendaftaran', 'id_pendaftaran');
+        return $this->belongsTo(
+            Pendaftaran::class,
+            'id_pendaftaran',
+            'id_pendaftaran'
+        );
     }
 
+    /**
+     * DPJP yang membuat/mengesahkan Resume Medis.
+     */
     public function dpjp(): BelongsTo
     {
-        return $this->belongsTo(User::class, 'verified_by_dpjp', 'id_user');
+        return $this->belongsTo(
+            User::class,
+            'verified_by_dpjp',
+            'id_user'
+        );
     }
 
+    /**
+     * Versi Resume sebelumnya yang menjadi asal koreksi.
+     *
+     * Contoh:
+     * Resume V2 -> resume_id_asal menunjuk Resume V1.
+     */
     public function resumeAsal(): BelongsTo
     {
-        return $this->belongsTo(ResumeMedis::class, 'resume_id_asal', 'id_resume');
+        return $this->belongsTo(
+            ResumeMedis::class,
+            'resume_id_asal',
+            'id_resume'
+        );
     }
 
+    /**
+     * Versi koreksi langsung dari Resume ini.
+     *
+     * Contoh:
+     * Resume V1 -> memiliki koreksi Resume V2.
+     */
     public function koreksi(): HasOne
     {
-        return $this->hasOne(ResumeMedis::class, 'resume_id_asal', 'id_resume');
+        return $this->hasOne(
+            ResumeMedis::class,
+            'resume_id_asal',
+            'id_resume'
+        );
     }
 
+    /**
+     * Mengecek apakah Resume Medis ini merupakan versi aktif.
+     *
+     * Sumber status aktif menggunakan kolom is_active.
+     */
     public function isAktif(): bool
     {
-        return !$this->koreksi()->exists();
+        return (bool) $this->is_active;
     }
 
-    // Relasi Many-to-Many ke Diagnosis via tabel pivot custom
+    /**
+     * Diagnosis yang tercatat pada versi Resume Medis ini.
+     */
     public function diagnosis(): BelongsToMany
     {
         return $this->belongsToMany(
             Diagnosis::class,
-            'resume_medis_dianosis', // Sesuai ejaan dbdiagram
+            'resume_medis_dianosis',
             'id_resume',
             'id_diagnosis'
         );
     }
 
-    // Relasi Many-to-Many ke Tindakan via tabel pivot
+    /**
+     * Tindakan yang tercatat pada versi Resume Medis ini.
+     */
     public function tindakan(): BelongsToMany
     {
         return $this->belongsToMany(

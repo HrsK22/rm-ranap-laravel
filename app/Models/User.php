@@ -6,6 +6,8 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
 use Illuminate\Database\Eloquent\SoftDeletes;
+use Illuminate\Database\Eloquent\Relations\HasMany;
+use App\Models\RiwayatVerifikasiRekamMedis;
 
 class User extends Authenticatable
 {
@@ -80,5 +82,18 @@ class User extends Authenticatable
     public function getRawRole()
     {
         return $this->attributes['role'] ?? null;
+    }
+
+    /**
+     * Seluruh riwayat verifikasi rekam medis
+     * yang dilakukan oleh user sebagai Karu atau KRM.
+     */
+    public function riwayatVerifikasiRekamMedis(): HasMany
+    {
+        return $this->hasMany(
+            RiwayatVerifikasiRekamMedis::class,
+            'verified_by',
+            'id_user'
+        );
     }
 }

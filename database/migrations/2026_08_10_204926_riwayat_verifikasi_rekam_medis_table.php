@@ -23,7 +23,8 @@ return new class extends Migration
             ]);
 
             // User Laravel yang melakukan transaksi.
-            $table->unsignedBigInteger('verified_by');
+            // Nullable agar histori tetap tersimpan jika user dihapus.
+            $table->unsignedBigInteger('verified_by')->nullable();
 
             // Wallet yang menandatangani transaksi blockchain.
             $table->string('wallet_address', 42);
