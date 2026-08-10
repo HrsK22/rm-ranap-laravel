@@ -5,7 +5,8 @@
             ->rekamMedisBlockchain
             ?->status_blockchain;
 
-        $sudahAdaResume = $pendaftaran->resumeMedis !== null;
+        $sudahAdaResume =
+            $pendaftaran->resumeMedis !== null;
 
         $masihDirawat =
             $pendaftaran->status_perawatan === 'Dirawat';
@@ -47,8 +48,8 @@
             </h1>
 
             <p class="mt-1 text-sm text-on-surface-variant">
-                Lihat catatan perkembangan, status verifikasi, dan riwayat
-                koreksi CPPT pasien.
+                Lihat catatan perkembangan, versi dokumen, status verifikasi,
+                dan riwayat koreksi CPPT pasien.
             </p>
         </div>
 
@@ -182,7 +183,7 @@
         <div
             class="mb-6 rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800"
         >
-            CPPT tidak dapat ditambahkan karena Resume Medis untuk
+            CPPT baru tidak dapat ditambahkan karena Resume Medis untuk
             pendaftaran ini sudah dibuat.
         </div>
     @endif
@@ -208,7 +209,7 @@
     {{-- Riwayat CPPT --}}
     <x-ui.card
         title="Catatan Perkembangan Pasien Terintegrasi (CPPT)"
-        description="Riwayat SOAP, instruksi medis, verifikasi DPJP, dan koreksi CPPT pasien."
+        description="Riwayat SOAP, versi dokumen, verifikasi DPJP, dan koreksi CPPT pasien."
         :noPadding="true"
     >
         <x-slot:headerActions>
@@ -252,8 +253,8 @@
         <x-ui.table
             :headers="[
                 [
-                    'label' => 'Tanggal dan Petugas',
-                    'classes' => 'w-56'
+                    'label' => 'Catatan dan Petugas',
+                    'classes' => 'w-64'
                 ],
                 'SOAP dan Instruksi',
                 [
@@ -268,24 +269,44 @@
         >
             @forelse($cppts as $cppt)
                 @php
-                    $isCpptAktif = $cppt->relationLoaded('koreksi')
-                        ? $cppt->koreksi === null
-                        : $cppt->isAktif();
+                    /*
+                     * Sumber kebenaran status versi sekarang
+                     * adalah field is_active.
+                     */
+                    $isCpptAktif =
+                        (bool) $cppt->is_active;
 
+                    /*
+                     * Koreksi hanya boleh dilakukan terhadap
+                     * versi aktif yang sudah tercatat di
+                     * blockchain dan belum FINALIZED.
+                     */
                     $bolehKoreksiCppt =
                         $isCpptAktif &&
                         $statusBlockchain !== 'finalized' &&
-                        !empty($cppt->cid_ipfs) &&
-                        !empty($cppt->tx_hash) &&
-                        $cppt->blockchain_cppt_index !== null;
+                        !empty($cppt->tx_hash);
                 @endphp
 
                 <tr
                     class="align-top transition-colors odd:bg-surface-container-lowest even:bg-surface hover:bg-primary/5"
                 >
-                    {{-- Tanggal dan pembuat --}}
+                    {{-- Catatan dan pembuat --}}
                     <td class="whitespace-normal px-6 py-5">
-                        <p class="font-semibold text-on-surface">
+                        <div class="flex flex-wrap gap-2">
+                            <span
+                                class="inline-flex rounded-full bg-primary/10 px-2.5 py-1 text-xs font-semibold text-primary"
+                            >
+                                CPPT {{ $cppt->cppt_ke }}
+                            </span>
+
+                            <span
+                                class="inline-flex rounded-full bg-surface-container-high px-2.5 py-1 text-xs font-semibold text-on-surface-variant"
+                            >
+                                Versi {{ $cppt->versi }}
+                            </span>
+                        </div>
+
+                        <p class="mt-4 font-semibold text-on-surface">
                             {{ $cppt->waktu_catatan->format('d M Y') }}
                         </p>
 
@@ -308,13 +329,13 @@
                                 <span
                                     class="inline-flex rounded-full bg-primary/10 px-2.5 py-1 text-xs font-semibold text-primary"
                                 >
-                                    CPPT Koreksi
+                                    Koreksi
                                 </span>
                             @else
                                 <span
                                     class="inline-flex rounded-full bg-surface-container-high px-2.5 py-1 text-xs font-semibold text-on-surface-variant"
                                 >
-                                    CPPT Asli
+                                    Versi Awal
                                 </span>
                             @endif
 
@@ -328,19 +349,26 @@
                                 <span
                                     class="inline-flex rounded-full bg-amber-50 px-2.5 py-1 text-xs font-semibold text-amber-700"
                                 >
-                                    Sudah Dikoreksi
+                                    Tidak Aktif
                                 </span>
                             @endif
                         </div>
 
                         @if($cppt->is_koreksi && $cppt->cpptAsal)
-                            <div class="mt-3 rounded-lg border border-primary/15 bg-primary/5 px-3 py-2">
+                            <div
+                                class="mt-3 rounded-lg border border-primary/15 bg-primary/5 px-3 py-2"
+                            >
                                 <p class="text-xs leading-relaxed text-on-surface-variant">
-                                    Mengoreksi catatan
+                                    Koreksi dari
                                     <span class="font-semibold text-on-surface">
-                                        {{ $cppt->cpptAsal->waktu_catatan?->format('d M Y, H:i') ?? '-' }}
-                                        WIB
+                                        CPPT {{ $cppt->cpptAsal->cppt_ke }}
+                                        Versi {{ $cppt->cpptAsal->versi }}
                                     </span>
+                                </p>
+
+                                <p class="mt-1 text-xs leading-relaxed text-on-surface-variant">
+                                    {{ $cppt->cpptAsal->waktu_catatan?->format('d M Y, H:i') ?? '-' }}
+                                    WIB
                                 </p>
 
                                 @if($cppt->cpptAsal->pembuat)
@@ -356,7 +384,7 @@
                     </td>
 
                     {{-- SOAP dan instruksi --}}
-                    <td class="min-w-130  whitespace-normal px-6 py-4">
+                    <td class="min-w-130 whitespace-normal px-6 py-4">
                         <div class="grid grid-cols-1 gap-3 lg:grid-cols-2">
                             {{-- Subjektif --}}
                             <div
@@ -410,7 +438,7 @@
                                 </p>
                             </div>
 
-                            {{-- Instruksi medis --}}
+                            {{-- Instruksi --}}
                             @if($cppt->instruksi)
                                 <div
                                     class="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2.5 lg:col-span-2"
@@ -425,64 +453,54 @@
                                 </div>
                             @endif
 
-                            {{-- Bukti integritas --}}
-                            @if(
-                                $cppt->cid_ipfs ||
-                                $cppt->tx_hash ||
-                                $cppt->blockchain_cppt_index !== null
-                            )
+                            {{-- Bukti blockchain pencatatan --}}
+                            @if($cppt->tx_hash)
                                 <div
                                     class="rounded-lg border border-outline-variant/20 bg-surface-container-low px-3 py-2.5 lg:col-span-2"
                                 >
                                     <p
                                         class="mb-2 text-xs font-bold uppercase tracking-wide text-on-surface-variant"
                                     >
-                                        Bukti Integritas
+                                        Bukti Pencatatan Blockchain
                                     </p>
 
-                                    <div class="grid grid-cols-1 gap-x-6 gap-y-1.5 xl:grid-cols-2">
-                                        @if($cppt->cid_ipfs)
-                                            <div class="min-w-0 text-xs text-on-surface-variant">
-                                                <span class="font-semibold text-on-surface">
-                                                    CID IPFS:
-                                                </span>
+                                    <div class="grid grid-cols-1 gap-3 xl:grid-cols-3">
+                                        <div>
+                                            <p class="text-xs font-semibold text-on-surface">
+                                                Nomor CPPT
+                                            </p>
 
-                                                <span class="break-all font-mono">
-                                                    {{ $cppt->cid_ipfs }}
-                                                </span>
-                                            </div>
-                                        @endif
+                                            <p class="mt-1 font-mono text-xs text-on-surface-variant">
+                                                {{ $cppt->cppt_ke }}
+                                            </p>
+                                        </div>
 
-                                        @if($cppt->tx_hash)
-                                            <div class="min-w-0 text-xs text-on-surface-variant">
-                                                <span class="font-semibold text-on-surface">
-                                                    Tx Submit:
-                                                </span>
+                                        <div>
+                                            <p class="text-xs font-semibold text-on-surface">
+                                                Versi
+                                            </p>
 
-                                                <span class="break-all font-mono">
-                                                    {{ $cppt->tx_hash }}
-                                                </span>
-                                            </div>
-                                        @endif
+                                            <p class="mt-1 font-mono text-xs text-on-surface-variant">
+                                                {{ $cppt->versi }}
+                                            </p>
+                                        </div>
 
-                                        @if($cppt->blockchain_cppt_index !== null)
-                                            <div class="text-xs text-on-surface-variant">
-                                                <span class="font-semibold text-on-surface">
-                                                    Index Blockchain:
-                                                </span>
+                                        <div class="min-w-0">
+                                            <p class="text-xs font-semibold text-on-surface">
+                                                Transaction Hash
+                                            </p>
 
-                                                <span class="font-mono">
-                                                    {{ $cppt->blockchain_cppt_index }}
-                                                </span>
-                                            </div>
-                                        @endif
+                                            <p class="mt-1 break-all font-mono text-xs text-on-surface-variant">
+                                                {{ $cppt->tx_hash }}
+                                            </p>
+                                        </div>
                                     </div>
                                 </div>
                             @endif
                         </div>
                     </td>
 
-                    {{-- Verifikasi --}}
+                    {{-- Verifikasi DPJP --}}
                     <td class="whitespace-normal px-6 py-5">
                         @if($cppt->is_verified_dpjp)
                             <x-ui.badge color="green">
@@ -499,29 +517,56 @@
                                 </p>
                             @endif
 
-                            @if($cppt->tx_hash_verif_dpjp)
-                                <p class="mt-2 break-all font-mono text-xs text-on-surface-variant">
-                                    {{ $cppt->tx_hash_verif_dpjp }}
-                                </p>
+                            @if($cppt->wallet_address_dpjp)
+                                <div class="mt-3">
+                                    <p class="text-xs font-semibold text-on-surface">
+                                        Wallet DPJP
+                                    </p>
+
+                                    <p class="mt-1 break-all font-mono text-xs text-on-surface-variant">
+                                        {{ $cppt->wallet_address_dpjp }}
+                                    </p>
+                                </div>
                             @endif
-                        @elseif(
-                            $cppt->tx_hash &&
-                            $cppt->blockchain_cppt_index !== null
-                        )
+
+                            @if($cppt->tx_hash_verif_dpjp)
+                                <div class="mt-3">
+                                    <p class="text-xs font-semibold text-on-surface">
+                                        Tx Verifikasi
+                                    </p>
+
+                                    <p class="mt-1 break-all font-mono text-xs text-on-surface-variant">
+                                        {{ $cppt->tx_hash_verif_dpjp }}
+                                    </p>
+                                </div>
+                            @endif
+
+                        @elseif(!$isCpptAktif)
+                            <x-ui.badge color="gray">
+                                Tidak Aktif
+                            </x-ui.badge>
+
+                            <p class="mt-2 text-xs leading-relaxed text-on-surface-variant">
+                                Versi ini telah digantikan oleh versi koreksi.
+                            </p>
+
+                        @elseif($cppt->tx_hash)
                             <x-ui.badge color="yellow">
                                 Menunggu DPJP
                             </x-ui.badge>
 
                             <p class="mt-2 text-xs leading-relaxed text-on-surface-variant">
-                                Sudah tercatat di blockchain.
+                                Versi aktif sudah tercatat di blockchain dan
+                                menunggu verifikasi DPJP.
                             </p>
+
                         @else
                             <x-ui.badge color="yellow">
                                 Belum Sinkron
                             </x-ui.badge>
 
                             <p class="mt-2 text-xs leading-relaxed text-on-surface-variant">
-                                Belum tercatat di blockchain.
+                                CPPT belum memiliki bukti transaksi blockchain.
                             </p>
                         @endif
                     </td>
@@ -543,8 +588,8 @@
 
                                 @if($statusBlockchain === 'pending_krm')
                                     <p class="mt-2 text-center text-xs leading-relaxed text-amber-700">
-                                        Jika dikoreksi, validasi Karu harus
-                                        diulang.
+                                        Jika dikoreksi, validasi Kepala Ruangan
+                                        harus dilakukan ulang.
                                     </p>
                                 @endif
                             @else
