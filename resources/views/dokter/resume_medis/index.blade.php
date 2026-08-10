@@ -64,31 +64,51 @@
                         ->rekamMedisBlockchain
                         ?->status_blockchain;
 
-                    $resumeAktif = $item->resumeMedis;
-                    $sudahAdaResume = $resumeAktif !== null;
+                    /*
+                    |--------------------------------------------------------------------------
+                    | Resume aktif
+                    |--------------------------------------------------------------------------
+                    */
+                    $resumeAktif =
+                        $item->resumeMedis;
+
+                    $sudahAdaResume =
+                        $resumeAktif !== null;
 
                     /*
                     |--------------------------------------------------------------------------
                     | CPPT aktif
                     |--------------------------------------------------------------------------
-                    | CPPT lama yang sudah dikoreksi tidak dihitung sebagai CPPT aktif.
+                    | Hanya versi CPPT dengan is_active = true yang digunakan
+                    | dalam proses pembuatan Resume.
                     */
-                    $cpptsAktif = $item->cppts->filter(function ($cppt) {
-                        return $cppt->relationLoaded('koreksi')
-                            ? $cppt->koreksi === null
-                            : $cppt->isAktif();
-                    });
+                    $cpptsAktif = $item
+                        ->cppts
+                        ->filter(function ($cppt) {
+                            return (bool) $cppt->is_active;
+                        });
 
-                    $jumlahCpptAktif = $cpptsAktif->count();
+                    $jumlahCpptAktif =
+                        $cpptsAktif->count();
 
+                    /*
+                    |--------------------------------------------------------------------------
+                    | Kesiapan pencatatan blockchain
+                    |--------------------------------------------------------------------------
+                    | Setiap CPPT aktif harus sudah memiliki transaction hash
+                    | pencatatan blockchain.
+                    */
                     $cpptBelumSiapBlockchain = $cpptsAktif
                         ->filter(function ($cppt) {
-                            return empty($cppt->cid_ipfs)
-                                || empty($cppt->tx_hash)
-                                || $cppt->blockchain_cppt_index === null;
+                            return empty($cppt->tx_hash);
                         })
                         ->count();
 
+                    /*
+                    |--------------------------------------------------------------------------
+                    | Kesiapan verifikasi DPJP
+                    |--------------------------------------------------------------------------
+                    */
                     $cpptBelumDiverifikasi = $cpptsAktif
                         ->filter(function ($cppt) {
                             return !$cppt->is_verified_dpjp
@@ -101,18 +121,21 @@
 
                     /*
                     |--------------------------------------------------------------------------
-                    | Aturan buat Resume
+                    | Aturan pembuatan Resume
                     |--------------------------------------------------------------------------
-                    | Resume awal hanya boleh dibuat jika:
-                    | - belum ada Resume
-                    | - status blockchain belum pending/final
-                    | - ada CPPT aktif
-                    | - semua CPPT aktif sudah sinkron blockchain
-                    | - semua CPPT aktif sudah diverifikasi DPJP
+                    | Resume V1 hanya dapat dibuat apabila:
+                    | - belum terdapat Resume aktif;
+                    | - rekam medis belum pending KRM atau finalized;
+                    | - terdapat minimal satu CPPT aktif;
+                    | - seluruh CPPT aktif sudah tercatat di blockchain;
+                    | - seluruh CPPT aktif sudah diverifikasi DPJP.
                     */
                     $dokumenTerkunciUntukBuatResume = in_array(
                         $statusBlockchain,
-                        ['pending_krm', 'finalized'],
+                        [
+                            'pending_krm',
+                            'finalized',
+                        ],
                         true
                     );
 
@@ -129,19 +152,23 @@
                     if ($sudahAdaResume) {
                         $alasanTidakBisaBuat =
                             'Resume Medis untuk pasien ini sudah dibuat. Gunakan menu Koreksi Resume apabila masih diperlukan perbaikan.';
+
                     } elseif ($dokumenTerkunciUntukBuatResume) {
                         $alasanTidakBisaBuat =
                             'Resume Medis tidak dapat dibuat karena dokumen rekam medis sudah berada pada status '
                             . strtoupper($statusBlockchain)
                             . '.';
+
                     } elseif ($jumlahCpptAktif === 0) {
                         $alasanTidakBisaBuat =
                             'Resume Medis belum dapat dibuat karena belum ada CPPT aktif pada pasien ini.';
+
                     } elseif ($cpptBelumSiapBlockchain > 0) {
                         $alasanTidakBisaBuat =
                             'Resume Medis belum dapat dibuat karena masih terdapat '
                             . $cpptBelumSiapBlockchain
-                            . ' CPPT aktif yang belum tercatat lengkap pada IPFS/blockchain.';
+                            . ' CPPT aktif yang belum tercatat pada blockchain.';
+
                     } elseif ($cpptBelumDiverifikasi > 0) {
                         $alasanTidakBisaBuat =
                             'Resume Medis belum dapat dibuat karena masih terdapat '
@@ -153,17 +180,20 @@
                     |--------------------------------------------------------------------------
                     | Aturan koreksi Resume
                     |--------------------------------------------------------------------------
-                    | Koreksi boleh dilakukan selama belum finalized.
-                    | Jika status pending_krm, backend akan mereset validasi Karu menjadi active
-                    | setelah koreksi disimpan.
+                    | Koreksi hanya dilakukan terhadap Resume aktif dan tetap
+                    | diperbolehkan selama rekam medis belum FINALIZED.
+                    |
+                    | Jika status sedang pending_krm, proses koreksi akan
+                    | mengembalikan current validation ke ACTIVE sehingga
+                    | Kepala Ruangan harus melakukan validasi kembali.
                     */
                     $resumeTerkunciUntukKoreksi =
                         $statusBlockchain === 'finalized';
 
                     $bolehKoreksiResume =
                         $sudahAdaResume
+                        && (bool) $resumeAktif->is_active
                         && !$resumeTerkunciUntukKoreksi
-                        && !empty($resumeAktif->cid_ipfs)
                         && !empty($resumeAktif->tx_hash);
 
                     $alasanTidakBisaKoreksi =
@@ -172,19 +202,26 @@
                     if (!$sudahAdaResume) {
                         $alasanTidakBisaKoreksi =
                             'Resume Medis belum tersedia. Buat Resume Medis terlebih dahulu sebelum melakukan koreksi.';
+
                     } elseif ($resumeTerkunciUntukKoreksi) {
                         $alasanTidakBisaKoreksi =
                             'Resume Medis tidak dapat dikoreksi karena dokumen sudah berada pada status '
                             . strtoupper($statusBlockchain)
                             . '.';
+
                     } elseif (
-                        empty($resumeAktif->cid_ipfs)
+                        !$resumeAktif->is_active
                         || empty($resumeAktif->tx_hash)
                     ) {
                         $alasanTidakBisaKoreksi =
-                            'Resume Medis belum dapat dikoreksi karena data CID IPFS atau transaction hash belum lengkap.';
+                            'Resume Medis belum dapat dikoreksi karena versi aktif belum memiliki bukti transaksi blockchain yang lengkap.';
                     }
 
+                    /*
+                    |--------------------------------------------------------------------------
+                    | Jumlah riwayat versi Resume
+                    |--------------------------------------------------------------------------
+                    */
                     $jumlahRiwayatResume = $item
                         ->relationLoaded('resumeMedisRiwayat')
                             ? $item->resumeMedisRiwayat->count()
@@ -249,21 +286,35 @@
 
                             <div class="mt-3 flex flex-wrap gap-2">
                                 @if($sudahAdaResume)
-                                    <span class="inline-flex rounded-full bg-primary/10 px-2.5 py-1 text-xs font-semibold text-primary">
+                                    <span
+                                        class="inline-flex rounded-full bg-primary/10 px-2.5 py-1 text-xs font-semibold text-primary"
+                                    >
                                         Resume tersedia
                                     </span>
 
+                                    <span
+                                        class="inline-flex rounded-full bg-surface-container-high px-2.5 py-1 text-xs font-semibold text-on-surface-variant"
+                                    >
+                                        Versi {{ $resumeAktif->versi }}
+                                    </span>
+
                                     @if($resumeAktif->is_koreksi)
-                                        <span class="inline-flex rounded-full bg-primary/10 px-2.5 py-1 text-xs font-semibold text-primary">
+                                        <span
+                                            class="inline-flex rounded-full bg-primary/10 px-2.5 py-1 text-xs font-semibold text-primary"
+                                        >
                                             Resume koreksi
                                         </span>
                                     @else
-                                        <span class="inline-flex rounded-full bg-surface-container-high px-2.5 py-1 text-xs font-semibold text-on-surface-variant">
+                                        <span
+                                            class="inline-flex rounded-full bg-surface-container-high px-2.5 py-1 text-xs font-semibold text-on-surface-variant"
+                                        >
                                             Resume awal
                                         </span>
                                     @endif
                                 @else
-                                    <span class="inline-flex rounded-full bg-amber-50 px-2.5 py-1 text-xs font-semibold text-amber-700">
+                                    <span
+                                        class="inline-flex rounded-full bg-amber-50 px-2.5 py-1 text-xs font-semibold text-amber-700"
+                                    >
                                         Belum ada Resume
                                     </span>
                                 @endif

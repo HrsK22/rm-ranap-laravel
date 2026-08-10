@@ -365,7 +365,7 @@
                         id="btnSubmitResume"
                         class="w-full sm:w-auto"
                     >
-                        Simpan & Pulangkan Pasien
+                        Simpan & Selesaikan Rawat Inap
                     </x-ui.button>
                 </div>
             </form>
@@ -709,20 +709,21 @@
                 "{{ env('SMART_CONTRACT_ADDRESS') }}";
 
             const NO_REGISTRASI =
-                "{{ $pendaftaran->no_registrasi }}";
+                @json($pendaftaran->no_registrasi);
 
             const CSRF_TOKEN = document
                 .querySelector('meta[name="csrf-token"]')
                 .getAttribute('content');
 
             const REGISTERED_WALLET =
-                "{{ Auth::user()->wallet_address ? strtolower(Auth::user()->wallet_address) : '' }}";
+                @json(
+                    Auth::user()->wallet_address
+                        ? strtolower(Auth::user()->wallet_address)
+                        : ''
+                );
 
-            const RESUME_PREPARE_IPFS_URL =
-                "{{ route('dokter.resume-medis.prepare-ipfs', $pendaftaran->id_pendaftaran) }}";
-
-            const RESUME_CLEANUP_IPFS_URL =
-                "{{ route('dokter.resume-medis.cleanup-ipfs', $pendaftaran->id_pendaftaran) }}";
+            const RESUME_PREPARE_BLOCKCHAIN_URL =
+                "{{ route('dokter.resume-medis.prepare-blockchain', $pendaftaran->id_pendaftaran) }}";
 
             const RESUME_STORE_URL =
                 "{{ route('dokter.resume-medis.store', $pendaftaran->id_pendaftaran) }}";
@@ -737,8 +738,11 @@
                 document.getElementById('btnSubmitResume');
 
             function showLoading(title, desc) {
-                document.getElementById('loadingTitle').innerText = title;
-                document.getElementById('loadingDesc').innerText = desc;
+                document.getElementById('loadingTitle').innerText =
+                    title;
+
+                document.getElementById('loadingDesc').innerText =
+                    desc;
 
                 document
                     .getElementById('modalLoading')
@@ -760,21 +764,31 @@
             }
 
             function openModal(id) {
-                document
-                    .getElementById(id)
-                    .classList.remove('hidden');
+                const modal =
+                    document.getElementById(id);
 
-                document
-                    .getElementById(id)
-                    .classList.add('flex');
+                if (!modal) {
+                    return;
+                }
+
+                modal.classList.remove('hidden');
+                modal.classList.add('flex');
 
                 document.body.style.overflow = 'hidden';
             }
 
             function closeModal(id) {
-                document
-                    .getElementById(id)
-                    .classList.replace('flex', 'hidden');
+                const modal =
+                    document.getElementById(id);
+
+                if (!modal) {
+                    return;
+                }
+
+                modal.classList.replace(
+                    'flex',
+                    'hidden'
+                );
 
                 document.body.style.overflow = '';
             }
@@ -807,10 +821,14 @@
                     hideLoading();
 
                     document
-                        .getElementById('mismatchActiveWallet')
+                        .getElementById(
+                            'mismatchActiveWallet'
+                        )
                         .innerText = signerAddress;
 
-                    openModal('modalWalletMismatch');
+                    openModal(
+                        'modalWalletMismatch'
+                    );
 
                     return false;
                 }
@@ -820,17 +838,28 @@
 
             async function fetchContractABI() {
                 try {
-                    const response = await fetch(
-                        '/contracts/RekamMedis.json'
-                    );
+                    const response =
+                        await fetch(
+                            '/contracts/RekamMedis.json'
+                        );
 
                     if (!response.ok) {
                         throw new Error(
-                            'Gagal mengambil ABI dari /contracts/RekamMedis.json'
+                            'Gagal mengambil ABI Smart Contract.'
                         );
                     }
 
-                    const data = await response.json();
+                    const data =
+                        await response.json();
+
+                    if (
+                        !data.abi
+                        || !Array.isArray(data.abi)
+                    ) {
+                        throw new Error(
+                            'ABI Smart Contract tidak valid.'
+                        );
+                    }
 
                     return data.abi;
                 } catch (error) {
@@ -840,7 +869,7 @@
                     );
 
                     showErrorModal(
-                        'Gagal memuat ABI Smart Contract. Pastikan file RekamMedis.json tersedia di public/contracts.'
+                        'Gagal memuat ABI Smart Contract. Pastikan RekamMedis.json terbaru tersedia di public/contracts.'
                     );
 
                     return null;
@@ -856,22 +885,31 @@
                 let errorMsg =
                     'Terjadi kesalahan yang tidak terduga.';
 
-                if (error.reason) {
+                if (error?.reason) {
                     errorMsg = error.reason;
+
                 } else if (
-                    error.info
-                    && error.info.error
-                    && error.info.error.message
+                    error?.info?.error?.message
                 ) {
                     errorMsg =
                         error.info.error.message;
-                } else if (error.message) {
-                    errorMsg = error.message;
+
+                } else if (
+                    error?.shortMessage
+                ) {
+                    errorMsg =
+                        error.shortMessage;
+
+                } else if (
+                    error?.message
+                ) {
+                    errorMsg =
+                        error.message;
                 }
 
                 if (
-                    error.code === 'ACTION_REJECTED'
-                    || error.code === 4001
+                    error?.code === 'ACTION_REJECTED'
+                    || error?.code === 4001
                 ) {
                     errorMsg =
                         'Transaksi dibatalkan oleh Anda melalui MetaMask.';
@@ -894,27 +932,25 @@
             }
 
             /**
-             * Mengunggah payload Resume Medis ke IPFS.
-             *
-             * Backend mengembalikan CID, cleanup token,
-             * dan tanggal keluar yang sudah dimasukkan
-             * ke payload IPFS.
+             * Laravel memvalidasi form dan menyiapkan
+             * full snapshot Resume untuk submitResume().
              */
-            async function prepareResumeIpfs(
+            async function prepareResumeBlockchain(
                 walletAddress
             ) {
                 const formData =
                     new FormData(formResumeMedis);
 
-                formData.append(
+                formData.set(
                     'wallet_address_dpjp',
                     walletAddress
                 );
 
                 const response = await fetch(
-                    RESUME_PREPARE_IPFS_URL,
+                    RESUME_PREPARE_BLOCKCHAIN_URL,
                     {
                         method: 'POST',
+
                         headers: {
                             'X-CSRF-TOKEN':
                                 CSRF_TOKEN,
@@ -922,11 +958,13 @@
                             'Accept':
                                 'application/json',
                         },
+
                         body: formData,
                     }
                 );
 
-                const data = await response.json();
+                const data =
+                    await response.json();
 
                 if (
                     !response.ok
@@ -934,108 +972,129 @@
                 ) {
                     throw new Error(
                         data.message
-                        || 'Gagal mengunggah Resume Medis ke IPFS.'
+                        || 'Gagal menyiapkan Resume Medis untuk blockchain.'
+                    );
+                }
+
+                const prepared =
+                    data.data;
+
+                if (
+                    !prepared
+                    || !prepared.no_registrasi
+                    || prepared.versi === undefined
+                ) {
+                    throw new Error(
+                        'Parameter Resume Medis dari backend tidak lengkap.'
                     );
                 }
 
                 if (
-                    !data.data
-                    || !data.data.cid_ipfs
-                    || !data.data.cleanup_token
-                    || !data.data.tanggal_keluar
+                    prepared.no_registrasi
+                    !== NO_REGISTRASI
                 ) {
                     throw new Error(
-                        'CID, token cleanup, atau tanggal keluar Resume Medis tidak ditemukan. Proses tidak dilanjutkan.'
+                        'Nomor registrasi dari backend tidak sesuai.'
                     );
                 }
 
-                return data.data;
+                return prepared;
             }
 
             /**
-             * Melakukan unpin CID Resume Medis awal
-             * yang masih berstatus upload sementara.
+             * Struct DataResume sesuai smart contract.
+             *
+             * Diagnosis dan tindakan di sini sudah berbentuk
+             * string "kode - nama", bukan ID database.
              */
-            async function cleanupPreparedResumeIpfs(
+            function buildDataResume(
                 preparedData
             ) {
-                if (
-                    !preparedData
-                    || !preparedData.cid_ipfs
-                    || !preparedData.cleanup_token
-                ) {
-                    return;
-                }
+                return {
+                    indikasiDirawat:
+                        preparedData.indikasi_dirawat
+                        ?? '',
 
-                const formData = new FormData();
+                    diagnosaMasuk:
+                        preparedData.diagnosa_masuk
+                        ?? '',
 
-                formData.append(
-                    'cid_ipfs',
-                    preparedData.cid_ipfs
-                );
+                    ringkasanRiwayatPenyakit:
+                        preparedData
+                            .ringkasan_riwayat_penyakit
+                        ?? '',
 
-                formData.append(
-                    'cleanup_token',
-                    preparedData.cleanup_token
-                );
+                    pemeriksaanFisik:
+                        preparedData.pemeriksaan_fisik
+                        ?? '',
 
-                const response = await fetch(
-                    RESUME_CLEANUP_IPFS_URL,
-                    {
-                        method: 'POST',
-                        headers: {
-                            'X-CSRF-TOKEN':
-                                CSRF_TOKEN,
+                    labUsgEkgCtg:
+                        preparedData.lab_usg_ekg_ctg
+                        ?? '',
 
-                            'Accept':
-                                'application/json',
-                        },
-                        body: formData,
-                    }
-                );
+                    alergi:
+                        preparedData.alergi
+                        ?? '',
 
-                const data = await response.json();
+                    diet:
+                        preparedData.diet
+                        ?? '',
 
-                if (
-                    !response.ok
-                    || !data.success
-                ) {
-                    throw new Error(
-                        data.message
-                        || 'Gagal membersihkan upload sementara Resume Medis dari Pinata.'
-                    );
-                }
+                    instruksiEdukasi:
+                        preparedData.instruksi_edukasi
+                        ?? '',
+
+                    terapiSelamaDirawat:
+                        preparedData
+                            .terapi_selama_dirawat
+                        ?? '',
+
+                    caraPulang:
+                        preparedData.cara_pulang
+                        ?? '',
+
+                    diagnosis:
+                        Array.isArray(
+                            preparedData.diagnosis
+                        )
+                            ? preparedData.diagnosis
+                            : [],
+
+                    tindakan:
+                        Array.isArray(
+                            preparedData.tindakan
+                        )
+                            ? preparedData.tindakan
+                            : [],
+                };
             }
 
             /**
-             * Menyimpan Resume Medis ke MySQL setelah
-             * transaksi blockchain dikonfirmasi.
+             * Simpan Resume ke MySQL setelah
+             * submitResume() sukses.
              */
-            async function simpanResumeFinalKeBackend(
-                payload
+            async function simpanResumeKeBackend(
+                txHash,
+                walletAddress
             ) {
                 const formData =
                     new FormData(formResumeMedis);
 
-                formData.append(
-                    'cid_ipfs',
-                    payload.cid_ipfs
-                );
-
-                formData.append(
+                formData.set(
                     'tx_hash',
-                    payload.tx_hash
+                    txHash
                 );
 
-                formData.append(
+                formData.set(
                     'wallet_address_dpjp',
-                    payload.wallet_address_dpjp
+                    walletAddress
                 );
 
                 const response = await fetch(
                     RESUME_STORE_URL,
                     {
                         method: 'POST',
+
                         headers: {
                             'X-CSRF-TOKEN':
                                 CSRF_TOKEN,
@@ -1043,11 +1102,13 @@
                             'Accept':
                                 'application/json',
                         },
+
                         body: formData,
                     }
                 );
 
-                const data = await response.json();
+                const data =
+                    await response.json();
 
                 if (
                     !response.ok
@@ -1055,7 +1116,7 @@
                 ) {
                     throw new Error(
                         data.message
-                        || 'Gagal menyimpan Resume Medis ke database.'
+                        || 'Transaksi blockchain berhasil, tetapi Resume Medis gagal disimpan ke database.'
                     );
                 }
 
@@ -1075,21 +1136,16 @@
                         return;
                     }
 
-                    btnSubmitResume.disabled = true;
-
-                    /*
-                    * Status ini menentukan apakah CID sementara
-                    * aman untuk di-unpin.
-                    */
-                    let preparedData = null;
-                    let transactionSubmitted = false;
-                    let blockchainConfirmed = false;
-                    let blockchainFailed = false;
+                    btnSubmitResume.disabled =
+                        true;
 
                     try {
+                        /*
+                        * LANGKAH 1
+                        */
                         showLoading(
-                            'Menghubungkan MetaMask',
-                            'Memverifikasi identitas wallet DPJP...'
+                            'Langkah 1/4: Memverifikasi Wallet',
+                            'Menghubungkan MetaMask dan memverifikasi identitas DPJP...'
                         );
 
                         const provider =
@@ -1115,6 +1171,19 @@
                             return;
                         }
 
+                        /*
+                        * LANGKAH 2
+                        */
+                        showLoading(
+                            'Langkah 2/4: Menyiapkan Resume Medis',
+                            'Sistem sedang memvalidasi dan menyiapkan data Resume Medis untuk blockchain...'
+                        );
+
+                        const preparedData =
+                            await prepareResumeBlockchain(
+                                walletAddress
+                            );
+
                         const abi =
                             await fetchContractABI();
 
@@ -1132,158 +1201,97 @@
                                 signer
                             );
 
-                        showLoading(
-                            'Langkah 1/3: Upload Resume ke IPFS',
-                            'Sistem sedang menghasilkan CID IPFS. Data belum disimpan ke database.'
-                        );
-
-                        preparedData =
-                            await prepareResumeIpfs(
-                                walletAddress
+                        const dataResume =
+                            buildDataResume(
+                                preparedData
                             );
 
-                        const noRegistrasi =
-                            preparedData.no_registrasi
-                            || NO_REGISTRASI;
-
-                        if (!noRegistrasi) {
-                            throw new Error(
-                                'Nomor registrasi tidak ditemukan. Transaksi blockchain tidak dapat diproses.'
-                            );
-                        }
-
+                        /*
+                        * LANGKAH 3
+                        */
                         showLoading(
-                            'Langkah 2/3: Konfirmasi Blockchain',
-                            'Mohon setujui transaksi submitResume() di MetaMask...'
+                            'Langkah 3/4: Konfirmasi Blockchain',
+                            'Mohon setujui transaksi submitResume() melalui MetaMask...'
                         );
 
                         const tx =
                             await contract.submitResume(
-                                noRegistrasi,
-                                preparedData.cid_ipfs
-                            );
+                                preparedData
+                                    .no_registrasi,
 
-                        /*
-                        * MetaMask sudah menyetujui dan transaksi
-                        * sudah dikirim ke jaringan blockchain.
-                        */
-                        transactionSubmitted = true;
+                                BigInt(
+                                    preparedData.versi
+                                ),
+
+                                dataResume
+                            );
 
                         showLoading(
                             'Menunggu Konfirmasi Jaringan',
-                            'Transaksi Resume Medis sedang diproses oleh blockchain...'
+                            'Resume Medis sedang dicatat pada blockchain...'
                         );
 
                         const receipt =
                             await tx.wait();
-
-                        if (
-                            !receipt
-                            || Number(receipt.status) !== 1
-                        ) {
-                            blockchainFailed = true;
-                        }
 
                         pastikanTransaksiBlockchainBerhasil(
                             receipt
                         );
 
                         /*
-                        * Mulai titik ini CID sudah tercatat
-                        * pada blockchain dan tidak boleh di-unpin,
-                        * termasuk apabila penyimpanan MySQL gagal.
+                        * LANGKAH 4
                         */
-                        blockchainConfirmed = true;
-
                         showLoading(
-                            'Langkah 3/3: Simpan Resume ke Database',
-                            'Menyimpan Resume Medis setelah transaksi blockchain dikonfirmasi...'
+                            'Langkah 4/4: Menyimpan ke Database',
+                            'Blockchain berhasil. Sistem sedang menyimpan Resume Medis dan transaction hash ke database...'
                         );
 
-                        await simpanResumeFinalKeBackend({
-                            cid_ipfs:
-                                preparedData.cid_ipfs,
-
-                            tx_hash:
-                                receipt.hash
-                                || tx.hash,
-
-                            wallet_address_dpjp:
-                                walletAddress,
-                        });
+                        await simpanResumeKeBackend(
+                            tx.hash,
+                            walletAddress
+                        );
 
                         window.location.href =
                             RESUME_INDEX_URL;
+
                     } catch (error) {
                         btnSubmitResume.disabled =
                             false;
 
-                        const failedReceipt =
+                        handleBlockchainError(
                             error
-                            && error.receipt
-                            && Number(
-                                error.receipt.status
-                            ) !== 1;
-
-                        /*
-                        * Cleanup hanya dilakukan apabila:
-                        * - CID sementara sudah dibuat;
-                        * - blockchain belum berhasil; dan
-                        * - transaksi belum dikirim, atau transaksi
-                        *   telah dipastikan gagal/revert.
-                        *
-                        * Jika transaksi sudah dikirim tetapi statusnya
-                        * belum pasti karena gangguan jaringan, CID
-                        * tidak langsung di-unpin.
-                        */
-                        const bolehCleanup =
-                            preparedData
-                            && preparedData.cid_ipfs
-                            && preparedData.cleanup_token
-                            && !blockchainConfirmed
-                            && (
-                                !transactionSubmitted
-                                || blockchainFailed
-                                || failedReceipt
-                            );
-
-                        if (bolehCleanup) {
-                            try {
-                                showLoading(
-                                    'Membersihkan Upload Sementara',
-                                    'Transaksi tidak berhasil. Sistem sedang melakukan unpin CID Resume Medis dari Pinata...'
-                                );
-
-                                await cleanupPreparedResumeIpfs(
-                                    preparedData
-                                );
-                            } catch (cleanupError) {
-                                console.error(
-                                    'Resume IPFS Cleanup Error:',
-                                    cleanupError
-                                );
-                            }
-                        }
-
-                        handleBlockchainError(error);
+                        );
                     }
                 }
             );
+
+            /*
+            |--------------------------------------------------------------------------
+            | DIAGNOSIS DAN TINDAKAN
+            |--------------------------------------------------------------------------
+            */
 
             function openSelectModal(
                 modalId,
                 searchInputId
             ) {
                 const modal =
-                    document.getElementById(modalId);
+                    document.getElementById(
+                        modalId
+                    );
 
                 const searchInput =
                     document.getElementById(
                         searchInputId
                     );
 
-                modal.classList.remove('hidden');
-                modal.classList.add('flex');
+                modal.classList.remove(
+                    'hidden'
+                );
+
+                modal.classList.add(
+                    'flex'
+                );
 
                 document.body.style.overflow =
                     'hidden';
@@ -1307,7 +1315,9 @@
                 noResultId
             ) {
                 const input =
-                    document.getElementById(inputId);
+                    document.getElementById(
+                        inputId
+                    );
 
                 const filter =
                     input.value.toLowerCase();
@@ -1342,6 +1352,7 @@
                             'flex';
 
                         hasVisibleItem = true;
+
                     } else {
                         li[i].style.display =
                             'none';
@@ -1367,6 +1378,8 @@
                 code,
                 name
             ) {
+                id = String(id);
+
                 const arrayState =
                     type === 'Diagnosis'
                         ? selectedDiagnoses
@@ -1387,9 +1400,11 @@
                         ? 'diagnosis_ids[]'
                         : 'tindakan_ids[]';
 
-                if (arrayState.includes(id)) {
+                if (
+                    arrayState.includes(id)
+                ) {
                     alert(
-                        type + ' ini sudah dipilih!'
+                        type + ' ini sudah dipilih.'
                     );
 
                     return;
@@ -1397,12 +1412,20 @@
 
                 arrayState.push(id);
 
-                document
-                    .getElementById(emptyMsgId)
-                    .style.display = 'none';
+                const emptyMsg =
+                    document.getElementById(
+                        emptyMsgId
+                    );
+
+                if (emptyMsg) {
+                    emptyMsg.style.display =
+                        'none';
+                }
 
                 const wrapper =
-                    document.createElement('div');
+                    document.createElement(
+                        'div'
+                    );
 
                 wrapper.className =
                     'flex items-center justify-between p-3 bg-white border border-gray-200 rounded-lg shadow-sm';
@@ -1413,23 +1436,23 @@
                 wrapper.innerHTML = `
                     <div class="flex items-center">
                         <span class="inline-block px-2 py-1 text-xs font-semibold text-blue-800 bg-blue-100 rounded mr-3">
-                            ${code}
+                            ${escapeHtml(code)}
                         </span>
 
                         <span class="text-sm text-gray-700">
-                            ${name}
+                            ${escapeHtml(name)}
                         </span>
                     </div>
 
                     <input
                         type="hidden"
                         name="${inputName}"
-                        value="${id}"
+                        value="${escapeHtml(id)}"
                     >
 
                     <button
                         type="button"
-                        onclick="removeFromList('${type}', '${id}')"
+                        onclick="removeFromList('${type}', '${escapeHtml(id)}')"
                         class="text-red-500 hover:text-red-700 focus:outline-none p-1 bg-red-50 hover:bg-red-100 rounded transition-colors"
                         title="Hapus"
                     >
@@ -1450,28 +1473,26 @@
                 `;
 
                 document
-                    .getElementById(containerId)
-                    .appendChild(wrapper);
-
-                const modalId =
-                    type === 'Diagnosis'
-                        ? 'modalDiagnosis'
-                        : 'modalTindakan';
-
-                document
-                    .getElementById(modalId)
-                    .classList.replace(
-                        'flex',
-                        'hidden'
+                    .getElementById(
+                        containerId
+                    )
+                    .appendChild(
+                        wrapper
                     );
 
-                document.body.style.overflow = '';
+                closeModal(
+                    type === 'Diagnosis'
+                        ? 'modalDiagnosis'
+                        : 'modalTindakan'
+                );
             }
 
             function removeFromList(
                 type,
                 id
             ) {
+                id = String(id);
+
                 const arrayState =
                     type === 'Diagnosis'
                         ? selectedDiagnoses
@@ -1486,7 +1507,10 @@
                     arrayState.indexOf(id);
 
                 if (index > -1) {
-                    arrayState.splice(index, 1);
+                    arrayState.splice(
+                        index,
+                        1
+                    );
                 }
 
                 const elementToRemove =
@@ -1498,11 +1522,28 @@
                     elementToRemove.remove();
                 }
 
-                if (arrayState.length === 0) {
-                    document
-                        .getElementById(emptyMsgId)
-                        .style.display = 'block';
+                if (
+                    arrayState.length === 0
+                ) {
+                    const emptyMsg =
+                        document.getElementById(
+                            emptyMsgId
+                        );
+
+                    if (emptyMsg) {
+                        emptyMsg.style.display =
+                            'block';
+                    }
                 }
+            }
+
+            function escapeHtml(value) {
+                return String(value)
+                    .replaceAll('&', '&amp;')
+                    .replaceAll('<', '&lt;')
+                    .replaceAll('>', '&gt;')
+                    .replaceAll('"', '&quot;')
+                    .replaceAll("'", '&#039;');
             }
         </script>
     @endpush
