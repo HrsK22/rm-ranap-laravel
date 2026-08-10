@@ -5,46 +5,23 @@ namespace App\Services\Cppt;
 use App\DTOs\Cppt\CpptDTO;
 use App\Models\Cppt;
 use App\Models\User;
-use App\Services\Ipfs\IpfsService;
-use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Str;
 use RuntimeException;
-use Throwable;
 
 class KoreksiCpptService
 {
-    private const PENDING_IPFS_TTL_MINUTES = 60;
-
-    public function __construct(
-        private readonly CpptIpfsPayloadService $cpptIpfsPayloadService,
-        private readonly IpfsService $ipfsService
-    ) {}
-
     public function pastikanCpptSiapDikoreksi(
         Cppt $cppt
     ): void {
-        if (empty($cppt->cid_ipfs)) {
-            throw new RuntimeException(
-                'CPPT belum memiliki CID IPFS sehingga belum dapat dikoreksi.'
-            );
-        }
-
         if (empty($cppt->tx_hash)) {
             throw new RuntimeException(
-                'CPPT belum memiliki transaction hash submit sehingga belum dapat dikoreksi.'
-            );
-        }
-
-        if ($cppt->blockchain_cppt_index === null) {
-            throw new RuntimeException(
-                'CPPT belum memiliki index blockchain sehingga belum dapat dikoreksi.'
+                'CPPT belum tercatat di blockchain sehingga belum dapat dikoreksi.'
             );
         }
 
         if (!$cppt->isAktif()) {
             throw new RuntimeException(
-                'CPPT ini sudah tidak aktif karena sudah memiliki dokumen koreksi.'
+                'Versi CPPT ini sudah tidak aktif.'
             );
         }
 
@@ -54,32 +31,29 @@ class KoreksiCpptService
     }
 
     /**
-     * Tahap 1 koreksi CPPT:
-     * membentuk payload koreksi dan mengunggahnya ke IPFS.
-     *
-     * CID yang dihasilkan ditandai sebagai upload sementara.
-     * Marker digunakan untuk unpin apabila transaksi MetaMask
-     * dibatalkan atau transaksi blockchain dipastikan gagal.
+     * Menyiapkan full snapshot CPPT versi baru
+     * untuk transaksi koreksiCPPT().
      */
-    public function buatDokumenKoreksiIpfs(
+    public function prepareBlockchain(
         Cppt $cpptAsal,
         CpptDTO $dto,
-        User $user
+        User $user,
+        string $walletAddressPerawat
     ): array {
         $this->pastikanCpptSiapDikoreksi(
             $cpptAsal
         );
 
         $this->ensureWalletMatchesUser(
-            idUser: (int) $user->getKey(),
-            walletAddress: $dto->wallet_address_perawat,
-            required: true
+            idUser:
+                (int) $user->getKey(),
+
+            walletAddress:
+                $walletAddressPerawat
         );
 
         $cpptAsal->loadMissing([
-            'pendaftaran.pasien',
-            'pendaftaran.dpjp',
-            'pendaftaran.kasur.ruangan',
+            'pendaftaran',
         ]);
 
         if (!$cpptAsal->pendaftaran) {
@@ -88,340 +62,177 @@ class KoreksiCpptService
             );
         }
 
-        $cpptDataKoreksi = [
+        $versiSebelumnya =
+            (int) $cpptAsal->versi;
+
+        $versiBaru =
+            $versiSebelumnya + 1;
+
+        /*
+         * Contract menyimpan full snapshot.
+         * Jika suatu nilai tidak diberikan pada DTO,
+         * gunakan nilai dari versi sebelumnya.
+         */
+        return [
+            'no_registrasi' =>
+                $cpptAsal
+                    ->pendaftaran
+                    ->no_registrasi,
+
+            'cppt_ke' =>
+                (int) $cpptAsal->cppt_ke,
+
+            'versi_sebelumnya' =>
+                $versiSebelumnya,
+
+            'versi_baru' =>
+                $versiBaru,
+
+            'tx_hash_versi_sebelumnya' =>
+                $cpptAsal->tx_hash,
+
             'waktu_catatan' =>
                 $dto->waktu_catatan,
 
             'subjektif' =>
-                $dto->subjektif,
+                $dto->subjektif
+                    ?? $cpptAsal->subjektif
+                    ?? '',
 
             'objektif' =>
-                $dto->objektif,
+                $dto->objektif
+                    ?? $cpptAsal->objektif
+                    ?? '',
 
             'asesmen' =>
-                $dto->asesmen,
+                $dto->asesmen
+                    ?? $cpptAsal->asesmen
+                    ?? '',
 
             'plan' =>
-                $dto->plan,
+                $dto->plan
+                    ?? $cpptAsal->plan
+                    ?? '',
 
             'instruksi' =>
-                $dto->instruksi,
-        ];
-
-        /*
-         * Identitas korektor tidak lagi disimpan sebagai
-         * objek terpisah dalam payload.
-         *
-         * Wallet pembuat koreksi direpresentasikan melalui
-         * pembuat_cppt.wallet_address_perawat.
-         */
-        $payload = $this->cpptIpfsPayloadService
-            ->buatPayloadKoreksi(
-                cpptAsal: $cpptAsal,
-                cpptDataKoreksi: $cpptDataKoreksi,
-                walletAddressPerawat:
-                    $dto->wallet_address_perawat
-            );
-
-        /*
-         * Ini merupakan CID koreksi baru.
-         * CID CPPT asal tidak pernah dikirim ke proses unpin.
-         */
-        $cidIpfs = $this->ipfsService->uploadJson(
-            $payload,
-            'CPPT_KOREKSI_' .
-                $cpptAsal
-                    ->pendaftaran
-                    ->no_registrasi .
-                '_' .
-                now()->format('YmdHis')
-        );
-
-        /*
-         * Jika marker pending gagal dibuat setelah upload IPFS
-         * berhasil, CID baru harus langsung di-unpin agar tidak
-         * menjadi upload yatim.
-         */
-        try {
-            $cleanupToken =
-                $this->storePendingIpfsMarker(
-                    idUser:
-                        (int) $user->getKey(),
-
-                    idCpptAsal:
-                        (int) $cpptAsal->id_cppt,
-
-                    cid:
-                        $cidIpfs
-                );
-        } catch (Throwable $exception) {
-            try {
-                $this->ipfsService->unpin(
-                    $cidIpfs
-                );
-            } catch (Throwable $cleanupException) {
-                report($cleanupException);
-            }
-
-            throw $exception;
-        }
-
-        return [
-            'cid_ipfs' =>
-                $cidIpfs,
-
-            'cleanup_token' =>
-                $cleanupToken,
-
-            'payload' =>
-                $payload,
+                $dto->instruksi
+                    ?? $cpptAsal->instruksi
+                    ?? '',
         ];
     }
 
     /**
-     * Membersihkan CID koreksi baru yang masih sementara.
-     *
-     * Method ini tidak boleh digunakan untuk CID CPPT asal
-     * maupun CID koreksi yang sudah tersimpan secara resmi.
-     */
-    public function cleanupPreparedIpfs(
-        int $idUser,
-        int $idCpptAsal,
-        string $cid,
-        string $cleanupToken
-    ): void {
-        $cid = trim($cid);
-        $cleanupToken = trim($cleanupToken);
-
-        if ($cid === '') {
-            throw new RuntimeException(
-                'CID IPFS koreksi wajib tersedia untuk proses cleanup.'
-            );
-        }
-
-        if ($cleanupToken === '') {
-            throw new RuntimeException(
-                'Token cleanup IPFS koreksi wajib tersedia.'
-            );
-        }
-
-        $cacheKey =
-            $this->pendingIpfsCacheKey(
-                idUser:
-                    $idUser,
-
-                idCpptAsal:
-                    $idCpptAsal,
-
-                cid:
-                    $cid
-            );
-
-        $pending = Cache::get(
-            $cacheKey
-        );
-
-        if (!is_array($pending)) {
-            throw new RuntimeException(
-                'Upload sementara koreksi CPPT tidak ditemukan atau sudah kedaluwarsa.'
-            );
-        }
-
-        if (
-            (int) ($pending['id_user'] ?? 0)
-                !== $idUser
-            || (int) (
-                $pending['id_cppt_asal'] ?? 0
-            ) !== $idCpptAsal
-        ) {
-            throw new RuntimeException(
-                'Upload sementara tidak sesuai dengan pengguna atau CPPT asal.'
-            );
-        }
-
-        $pendingCid = (string) (
-            $pending['cid_ipfs'] ?? ''
-        );
-
-        $pendingToken = (string) (
-            $pending['cleanup_token'] ?? ''
-        );
-
-        if (
-            $pendingCid === ''
-            || !hash_equals(
-                $pendingCid,
-                $cid
-            )
-        ) {
-            throw new RuntimeException(
-                'CID IPFS koreksi tidak sesuai dengan upload sementara.'
-            );
-        }
-
-        if (
-            $pendingToken === ''
-            || !hash_equals(
-                $pendingToken,
-                $cleanupToken
-            )
-        ) {
-            throw new RuntimeException(
-                'Token cleanup IPFS koreksi tidak valid.'
-            );
-        }
-
-        /*
-         * Perlindungan tambahan:
-         * CID CPPT asal tidak boleh pernah di-unpin.
-         */
-        $cidCpptAsal = Cppt::query()
-            ->where(
-                'id_cppt',
-                $idCpptAsal
-            )
-            ->value('cid_ipfs');
-
-        $cidCpptAsal = is_string(
-            $cidCpptAsal
-        )
-            ? trim($cidCpptAsal)
-            : '';
-
-        if (
-            $cidCpptAsal !== ''
-            && hash_equals(
-                $cidCpptAsal,
-                $cid
-            )
-        ) {
-            Cache::forget(
-                $cacheKey
-            );
-
-            throw new RuntimeException(
-                'CID CPPT asal tidak boleh di-unpin.'
-            );
-        }
-
-        /*
-         * CID yang sudah tersimpan pada dokumen CPPT apa pun
-         * tidak boleh di-unpin.
-         */
-        $cidSudahTersimpan =
-            Cppt::query()
-                ->where(
-                    'cid_ipfs',
-                    $cid
-                )
-                ->exists();
-
-        if ($cidSudahTersimpan) {
-            Cache::forget(
-                $cacheKey
-            );
-
-            throw new RuntimeException(
-                'CID IPFS sudah digunakan oleh dokumen CPPT dan tidak boleh di-unpin.'
-            );
-        }
-
-        /*
-         * Yang di-unpin hanya CID koreksi baru yang tercatat
-         * pada marker pending tersebut.
-         */
-        $this->ipfsService->unpin(
-            $cid
-        );
-
-        /*
-         * Marker dihapus setelah unpin berhasil.
-         * Jika Pinata gagal, cleanup masih dapat dicoba ulang.
-         */
-        Cache::forget(
-            $cacheKey
-        );
-    }
-
-    /**
-     * Tahap 2 koreksi CPPT:
-     * menyimpan CPPT koreksi ke database setelah transaksi
-     * koreksiCPPT() berhasil melalui MetaMask.
+     * Menyimpan versi koreksi setelah transaksi
+     * koreksiCPPT() berhasil di blockchain.
      */
     public function simpanSetelahBlockchain(
         Cppt $cpptAsal,
         CpptDTO $dto,
-        string $cidIpfs,
+        string $walletAddressPerawat,
         string $txHash
     ): Cppt {
-        $this->pastikanCpptSiapDikoreksi(
-            $cpptAsal
-        );
+        if (trim($txHash) === '') {
+            throw new RuntimeException(
+                'Transaction hash koreksi wajib tersedia.'
+            );
+        }
 
         $this->ensureWalletMatchesUser(
             idUser:
                 $dto->id_user,
 
             walletAddress:
-                $dto->wallet_address_perawat,
-
-            required:
-                true
+                $walletAddressPerawat
         );
 
-        $cpptKoreksi = DB::transaction(
+        return DB::transaction(
             function () use (
                 $cpptAsal,
                 $dto,
-                $cidIpfs,
+                $walletAddressPerawat,
                 $txHash
             ) {
+                /*
+                 * Ambil ulang row dan lock supaya versi yang
+                 * dikoreksi benar-benar masih merupakan
+                 * versi aktif ketika penyimpanan dilakukan.
+                 */
+                $cpptAktif = Cppt::query()
+                    ->where(
+                        'id_cppt',
+                        $cpptAsal->id_cppt
+                    )
+                    ->lockForUpdate()
+                    ->firstOrFail();
+
+                $this->pastikanCpptSiapDikoreksi(
+                    $cpptAktif
+                );
+
+                $versiBaru =
+                    ((int) $cpptAktif->versi) + 1;
+
+                $cpptAktif->update([
+                    'is_active' => false,
+                ]);
+
                 $cpptKoreksi = Cppt::create([
                     'id_pendaftaran' =>
-                        $cpptAsal->id_pendaftaran,
+                        $cpptAktif->id_pendaftaran,
 
                     'id_user' =>
                         $dto->id_user,
 
+                    'cppt_ke' =>
+                        $cpptAktif->cppt_ke,
+
+                    'versi' =>
+                        $versiBaru,
+
+                    'is_active' =>
+                        true,
+
                     'waktu_catatan' =>
                         $dto->waktu_catatan,
 
+                    /*
+                     * Setiap versi merupakan full snapshot.
+                     */
                     'subjektif' =>
-                        $dto->subjektif,
+                        $dto->subjektif
+                            ?? $cpptAktif->subjektif,
 
                     'objektif' =>
-                        $dto->objektif,
+                        $dto->objektif
+                            ?? $cpptAktif->objektif,
 
                     'asesmen' =>
-                        $dto->asesmen,
+                        $dto->asesmen
+                            ?? $cpptAktif->asesmen,
 
                     'plan' =>
-                        $dto->plan,
+                        $dto->plan
+                            ?? $cpptAktif->plan,
 
                     'instruksi' =>
-                        $dto->instruksi,
+                        $dto->instruksi
+                            ?? $cpptAktif->instruksi,
 
                     'is_koreksi' =>
                         true,
 
                     'cppt_id_asal' =>
-                        $cpptAsal->id_cppt,
-
-                    'cid_ipfs' =>
-                        $cidIpfs,
+                        $cpptAktif->id_cppt,
 
                     'tx_hash' =>
                         $txHash,
 
                     'wallet_address_perawat' =>
-                        $dto->wallet_address_perawat,
-
-                    'blockchain_cppt_index' =>
-                        $dto->blockchain_cppt_index,
+                        $walletAddressPerawat,
 
                     /*
-                     * CPPT koreksi wajib diverifikasi ulang
-                     * oleh DPJP.
+                     * Versi koreksi wajib diverifikasi
+                     * ulang oleh DPJP.
                      */
                     'verified_by' =>
                         null,
@@ -439,30 +250,20 @@ class KoreksiCpptService
                         null,
                 ]);
 
+                /*
+                 * Jika sebelumnya sudah diverifikasi Karu,
+                 * koreksi mengembalikan current state ke ACTIVE.
+                 *
+                 * Histori verifikasi Karu tetap berada pada
+                 * riwayat_verifikasi_rekam_medis.
+                 */
                 $this->resetValidasiKaruJikaSudahPending(
-                    $cpptAsal->id_pendaftaran
+                    $cpptAktif->id_pendaftaran
                 );
 
                 return $cpptKoreksi;
             }
         );
-
-        /*
-         * Blockchain dan MySQL sudah berhasil.
-         * Marker pending dihapus, tetapi CID tidak di-unpin.
-         */
-        $this->forgetPendingIpfsMarkerSafely(
-            idUser:
-                $dto->id_user,
-
-            idCpptAsal:
-                (int) $cpptAsal->id_cppt,
-
-            cid:
-                $cidIpfs
-        );
-
-        return $cpptKoreksi;
     }
 
     private function pastikanPendaftaranBelumFinal(
@@ -542,136 +343,31 @@ class KoreksiCpptService
             ]);
     }
 
-    /**
-     * Menyimpan marker CID koreksi baru sebagai
-     * upload sementara.
-     */
-    private function storePendingIpfsMarker(
-        int $idUser,
-        int $idCpptAsal,
-        string $cid
-    ): string {
-        $cleanupToken =
-            Str::random(64);
-
-        $cacheKey =
-            $this->pendingIpfsCacheKey(
-                idUser:
-                    $idUser,
-
-                idCpptAsal:
-                    $idCpptAsal,
-
-                cid:
-                    $cid
-            );
-
-        Cache::put(
-            $cacheKey,
-            [
-                'id_user' =>
-                    $idUser,
-
-                'id_cppt_asal' =>
-                    $idCpptAsal,
-
-                'cid_ipfs' =>
-                    $cid,
-
-                'cleanup_token' =>
-                    $cleanupToken,
-
-                'created_at' =>
-                    now()->toIso8601String(),
-            ],
-            now()->addMinutes(
-                self::PENDING_IPFS_TTL_MINUTES
-            )
-        );
-
-        return $cleanupToken;
-    }
-
-    /**
-     * Membentuk cache key khusus koreksi CPPT.
-     */
-    private function pendingIpfsCacheKey(
-        int $idUser,
-        int $idCpptAsal,
-        string $cid
-    ): string {
-        return sprintf(
-            'pending_ipfs:cppt_koreksi:%d:%d:%s',
-            $idUser,
-            $idCpptAsal,
-            hash(
-                'sha256',
-                trim($cid)
-            )
-        );
-    }
-
-    /**
-     * Menghapus marker pending tanpa mengganggu hasil
-     * penyimpanan apabila cache mengalami masalah.
-     */
-    private function forgetPendingIpfsMarkerSafely(
-        int $idUser,
-        int $idCpptAsal,
-        string $cid
-    ): void {
-        try {
-            Cache::forget(
-                $this->pendingIpfsCacheKey(
-                    idUser:
-                        $idUser,
-
-                    idCpptAsal:
-                        $idCpptAsal,
-
-                    cid:
-                        $cid
-                )
-            );
-        } catch (Throwable $exception) {
-            report($exception);
-        }
-    }
-
     private function ensureWalletMatchesUser(
         int $idUser,
-        ?string $walletAddress,
-        bool $required = true
+        ?string $walletAddress
     ): void {
         $user = User::findOrFail(
             $idUser
         );
 
-        if (
-            $required
-            && empty($walletAddress)
-        ) {
+        if (empty($walletAddress)) {
             throw new RuntimeException(
                 'Wallet address wajib dikirim.'
             );
         }
 
-        if (
-            $required
-            && empty($user->wallet_address)
-        ) {
+        if (empty($user->wallet_address)) {
             throw new RuntimeException(
                 'User belum memiliki wallet address terdaftar.'
             );
         }
 
         if (
-            $walletAddress
-            && $user->wallet_address
-            && strtolower($walletAddress)
-                !== strtolower(
-                    $user->wallet_address
-                )
+            strtolower($walletAddress)
+            !== strtolower(
+                $user->wallet_address
+            )
         ) {
             throw new RuntimeException(
                 'Wallet address tidak sesuai dengan akun Perawat.'
