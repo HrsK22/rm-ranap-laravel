@@ -47,7 +47,7 @@ class UserSeeder extends Seeder
                 'email' => 'perawat@gmail.com',
                 'password' => $defaultPassword,
                 'role' => 'Perawat',
-                'wallet_address' => '0x3C44CdDdB6a900fa2b585dd299e03d12FA4293BC',
+                'wallet_address' => '0xe7D48B9949f91D401dbEd027Bf66d37FA0DbAe74',
                 'created_at' => $now,
                 'updated_at' => $now,
             ],
@@ -58,7 +58,7 @@ class UserSeeder extends Seeder
                 'email' => 'dokter@gmail.com',
                 'password' => $defaultPassword,
                 'role' => 'DPJP',
-                'wallet_address' => '0x15d34AAf54267DB7D7c367839AAf71A00a2C6A65',
+                'wallet_address' => '0x5B19A7Fc63bB4054f8eFF3dABF36Ed48fd912A5A',
                 'created_at' => $now,
                 'updated_at' => $now,
             ],
@@ -69,7 +69,7 @@ class UserSeeder extends Seeder
                 'email' => 'karu@gmail.com',
                 'password' => $defaultPassword,
                 'role' => 'Kepala Ruangan',
-                'wallet_address' => '0xf39Fd6e51aad88F6F4ce6aB8827279cffFb92266', // Contoh dummy wallet Ethereum
+                'wallet_address' => '0xEc2368552024DE129fbD6Bc44e5278139F077dD6', // Contoh dummy wallet Ethereum
                 'created_at' => $now,
                 'updated_at' => $now,
             ],
@@ -80,7 +80,7 @@ class UserSeeder extends Seeder
                 'email' => 'krm@gmail.com',
                 'password' => $defaultPassword,
                 'role' => 'Kepala Rekam Medis',
-                'wallet_address' => '0x70997970C51812dc3A010C7d01b50e0d17dc79C8', // Contoh dummy wallet Ethereum
+                'wallet_address' => '0x7bFd91D9563a47C548fCbcF6a10F28a58Fd8a37D', // Contoh dummy wallet Ethereum
                 'created_at' => $now,
                 'updated_at' => $now,
             ],

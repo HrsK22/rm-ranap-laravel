@@ -23,22 +23,38 @@ class DashboardController extends Controller
 
         // 1. Logika Smart View: Menghitung Antrean sesuai Peran
         if ($role === 'Kepala Ruangan') {
-            // TUGAS KARU: Pasien pulang, punya resume, TAPI belum ada transaksi hash dari Karu
-            $antreanVerifikasi = Pendaftaran::where('status_perawatan', 'Pulang')
+            // TUGAS KARU: Rawat inap selesai, punya Resume,
+            // tetapi belum divalidasi Kepala Ruangan.
+            $antreanVerifikasi = Pendaftaran::where(
+                    'status_perawatan',
+                    'Selesai'
+                )
                 ->has('resumeMedis')
-                ->whereDoesntHave('rekamMedisBlockchain', function ($query) {
-                    $query->whereNotNull('tx_hash_karu');
-                })
+                ->whereDoesntHave(
+                    'rekamMedisBlockchain',
+                    function ($query) {
+                        $query->whereNotNull(
+                            'tx_hash_karu'
+                        );
+                    }
+                )
                 ->count();
-                
         } elseif ($role === 'Kepala Rekam Medis') {
-            // TUGAS KRM: Pasien pulang, punya resume, SUDAH di-hash Karu, TAPI belum di-hash KRM
-            $antreanVerifikasi = Pendaftaran::where('status_perawatan', 'Pulang')
+            // TUGAS KRM: Rawat inap selesai, punya Resume,
+            // sudah divalidasi Karu, tetapi belum difinalisasi KRM.
+            $antreanVerifikasi = Pendaftaran::where(
+                    'status_perawatan',
+                    'Selesai'
+                )
                 ->has('resumeMedis')
-                ->whereHas('rekamMedisBlockchain', function ($query) {
-                    $query->whereNotNull('tx_hash_karu')
-                          ->whereNull('tx_hash_krm');
-                })
+                ->whereHas(
+                    'rekamMedisBlockchain',
+                    function ($query) {
+                        $query
+                            ->whereNotNull('tx_hash_karu')
+                            ->whereNull('tx_hash_krm');
+                    }
+                )
                 ->count();
         }
 

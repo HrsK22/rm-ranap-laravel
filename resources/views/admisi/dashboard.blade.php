@@ -180,13 +180,17 @@
                             <x-ui.badge color="blue">
                                 Dirawat
                             </x-ui.badge>
-                        @elseif($item->status_perawatan === 'Pulang')
+                        @elseif($item->status_perawatan === 'Selesai')
                             <x-ui.badge color="green">
-                                Pulang
+                                Selesai
                             </x-ui.badge>
-                        @else
+                        @elseif($item->status_perawatan === 'Dibatalkan')
                             <x-ui.badge color="red">
                                 Dibatalkan
+                            </x-ui.badge>
+                        @else
+                            <x-ui.badge color="gray">
+                                {{ $item->status_perawatan }}
                             </x-ui.badge>
                         @endif
                     </td>

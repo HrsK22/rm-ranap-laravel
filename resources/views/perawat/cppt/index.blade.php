@@ -97,12 +97,21 @@
                             >
                                 Dirawat
                             </span>
-                        @elseif($item->status_perawatan === 'Pulang')
+
+                        @elseif($item->status_perawatan === 'Selesai')
                             <span
                                 class="inline-flex items-center rounded-full bg-surface-container-high px-3 py-1 text-xs font-semibold text-on-surface-variant"
                             >
-                                Pulang
+                                Selesai
                             </span>
+
+                        @elseif($item->status_perawatan === 'Dibatalkan')
+                            <span
+                                class="inline-flex items-center rounded-full bg-surface-container-high px-3 py-1 text-xs font-semibold text-on-surface-variant"
+                            >
+                                Dibatalkan
+                            </span>
+
                         @else
                             <span
                                 class="inline-flex items-center rounded-full bg-surface-container-high px-3 py-1 text-xs font-semibold text-on-surface-variant"
