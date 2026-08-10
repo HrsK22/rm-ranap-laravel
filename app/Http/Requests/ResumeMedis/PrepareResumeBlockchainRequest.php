@@ -4,11 +4,11 @@ namespace App\Http\Requests\ResumeMedis;
 
 use Illuminate\Foundation\Http\FormRequest;
 
-class PrepareResumeIpfsRequest extends FormRequest
+class PrepareResumeBlockchainRequest extends FormRequest
 {
     public function authorize(): bool
     {
-        return true;
+        return $this->user() !== null;
     }
 
     public function rules(): array
@@ -30,12 +30,17 @@ class PrepareResumeIpfsRequest extends FormRequest
             ],
 
             'diagnosis_ids' => ['nullable', 'array'],
-            'diagnosis_ids.*' => ['exists:diagnosis,id_diagnosis'],
+            'diagnosis_ids.*' => [
+                'integer',
+                'exists:diagnosis,id_diagnosis',
+            ],
 
             'tindakan_ids' => ['nullable', 'array'],
-            'tindakan_ids.*' => ['exists:tindakans,id_tindakan'],
+            'tindakan_ids.*' => [
+                'integer',
+                'exists:tindakans,id_tindakan',
+            ],
 
-            // Wallet DPJP dari MetaMask untuk validasi identitas sebelum upload IPFS
             'wallet_address_dpjp' => [
                 'required',
                 'string',
@@ -52,9 +57,11 @@ class PrepareResumeIpfsRequest extends FormRequest
             'cara_pulang.in' => 'Cara pulang tidak valid.',
 
             'diagnosis_ids.array' => 'Format diagnosis tidak valid.',
+            'diagnosis_ids.*.integer' => 'ID diagnosis harus berupa angka.',
             'diagnosis_ids.*.exists' => 'Diagnosis yang dipilih tidak valid.',
 
             'tindakan_ids.array' => 'Format tindakan tidak valid.',
+            'tindakan_ids.*.integer' => 'ID tindakan harus berupa angka.',
             'tindakan_ids.*.exists' => 'Tindakan yang dipilih tidak valid.',
 
             'wallet_address_dpjp.required' => 'Wallet address DPJP wajib dikirim.',

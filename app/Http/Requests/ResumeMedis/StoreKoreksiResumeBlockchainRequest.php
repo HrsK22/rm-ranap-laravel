@@ -30,19 +30,17 @@ class StoreKoreksiResumeBlockchainRequest extends FormRequest
             ],
 
             'diagnosis_ids' => ['nullable', 'array'],
-            'diagnosis_ids.*' => ['exists:diagnosis,id_diagnosis'],
-
-            'tindakan_ids' => ['nullable', 'array'],
-            'tindakan_ids.*' => ['exists:tindakans,id_tindakan'],
-
-            // CID hasil upload IPFS dari prepare koreksi
-            'cid_ipfs' => [
-                'required',
-                'string',
-                'max:255',
+            'diagnosis_ids.*' => [
+                'integer',
+                'exists:diagnosis,id_diagnosis',
             ],
 
-            // Transaction hash hasil koreksiResume() dari MetaMask
+            'tindakan_ids' => ['nullable', 'array'],
+            'tindakan_ids.*' => [
+                'integer',
+                'exists:tindakans,id_tindakan',
+            ],
+
             'tx_hash' => [
                 'required',
                 'string',
@@ -51,7 +49,6 @@ class StoreKoreksiResumeBlockchainRequest extends FormRequest
                 'unique:resume_mediss,tx_hash',
             ],
 
-            // Wallet DPJP dari MetaMask
             'wallet_address_dpjp' => [
                 'required',
                 'string',
@@ -68,14 +65,12 @@ class StoreKoreksiResumeBlockchainRequest extends FormRequest
             'cara_pulang.in' => 'Cara pulang tidak valid.',
 
             'diagnosis_ids.array' => 'Format diagnosis tidak valid.',
+            'diagnosis_ids.*.integer' => 'ID diagnosis harus berupa angka.',
             'diagnosis_ids.*.exists' => 'Diagnosis yang dipilih tidak valid.',
 
             'tindakan_ids.array' => 'Format tindakan tidak valid.',
+            'tindakan_ids.*.integer' => 'ID tindakan harus berupa angka.',
             'tindakan_ids.*.exists' => 'Tindakan yang dipilih tidak valid.',
-
-            'cid_ipfs.required' => 'CID IPFS koreksi wajib dikirim.',
-            'cid_ipfs.string' => 'CID IPFS koreksi tidak valid.',
-            'cid_ipfs.max' => 'CID IPFS koreksi terlalu panjang.',
 
             'tx_hash.required' => 'Transaction hash koreksi Resume Medis wajib dikirim.',
             'tx_hash.size' => 'Transaction hash harus berjumlah 66 karakter.',

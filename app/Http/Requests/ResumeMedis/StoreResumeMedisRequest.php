@@ -8,13 +8,12 @@ class StoreResumeMedisRequest extends FormRequest
 {
     public function authorize(): bool
     {
-        return true; 
+        return $this->user() !== null;
     }
 
     public function rules(): array
     {
         return [
-            // Data Resume Medis
             'indikasi_dirawat' => ['nullable', 'string'],
             'diagnosa_masuk' => ['nullable', 'string', 'max:5000'],
             'ringkasan_riwayat_penyakit' => ['nullable', 'string'],
@@ -30,22 +29,18 @@ class StoreResumeMedisRequest extends FormRequest
                 'in:Sembuh,Membaik,Pulang atas permintaan sendiri,Meninggal,Pindah rumah sakit',
             ],
 
-            // Diagnosis akhir
             'diagnosis_ids' => ['nullable', 'array'],
-            'diagnosis_ids.*' => ['exists:diagnosis,id_diagnosis'],
-
-            // Tindakan medis
-            'tindakan_ids' => ['nullable', 'array'],
-            'tindakan_ids.*' => ['exists:tindakans,id_tindakan'],
-
-            // CID hasil upload IPFS dari prepare-ipfs
-            'cid_ipfs' => [
-                'required',
-                'string',
-                'max:255',
+            'diagnosis_ids.*' => [
+                'integer',
+                'exists:diagnosis,id_diagnosis',
             ],
 
-            // Transaction hash hasil submitResume() dari MetaMask
+            'tindakan_ids' => ['nullable', 'array'],
+            'tindakan_ids.*' => [
+                'integer',
+                'exists:tindakans,id_tindakan',
+            ],
+
             'tx_hash' => [
                 'required',
                 'string',
@@ -54,7 +49,6 @@ class StoreResumeMedisRequest extends FormRequest
                 'unique:resume_mediss,tx_hash',
             ],
 
-            // Wallet DPJP dari MetaMask
             'wallet_address_dpjp' => [
                 'required',
                 'string',
@@ -71,14 +65,12 @@ class StoreResumeMedisRequest extends FormRequest
             'cara_pulang.in' => 'Cara pulang tidak valid.',
 
             'diagnosis_ids.array' => 'Format diagnosis tidak valid.',
+            'diagnosis_ids.*.integer' => 'ID diagnosis harus berupa angka.',
             'diagnosis_ids.*.exists' => 'Diagnosis yang dipilih tidak valid.',
 
             'tindakan_ids.array' => 'Format tindakan tidak valid.',
+            'tindakan_ids.*.integer' => 'ID tindakan harus berupa angka.',
             'tindakan_ids.*.exists' => 'Tindakan yang dipilih tidak valid.',
-
-            'cid_ipfs.required' => 'CID IPFS wajib dikirim.',
-            'cid_ipfs.string' => 'CID IPFS tidak valid.',
-            'cid_ipfs.max' => 'CID IPFS terlalu panjang.',
 
             'tx_hash.required' => 'Transaction hash wajib dikirim.',
             'tx_hash.size' => 'Transaction hash harus berjumlah 66 karakter.',
