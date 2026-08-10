@@ -132,16 +132,6 @@
                             {{ $cppt->tx_hash ?? '-' }}
                         </p>
                     </div>
-
-                    <div>
-                        <p class="text-xs font-semibold uppercase tracking-wide text-on-surface-variant">
-                            Index Blockchain Asal
-                        </p>
-
-                        <p class="mt-1 font-mono text-xs text-on-surface">
-                            {{ $cppt->blockchain_cppt_index ?? '-' }}
-                        </p>
-                    </div>
                 </div>
             </section>
 

@@ -50,13 +50,13 @@
                         </p>
 
                         <p class="mt-1 text-sm leading-relaxed text-on-surface-variant">
-                            Resume Medis akan diunggah ke IPFS terlebih dahulu.
-                            Selanjutnya, DPJP menandatangani dokumen melalui
-                            MetaMask. Status pasien akan menjadi
+                            Resume Medis akan dicatat secara langsung ke blockchain
+                            melalui transaksi yang dikonfirmasi oleh DPJP menggunakan
+                            MetaMask. Setelah transaksi berhasil dicatat, Resume Medis
+                            akan disimpan ke database dan status rawat inap menjadi
                             <span class="font-semibold text-on-surface">
-                                Pulang
-                            </span>
-                            setelah transaksi blockchain berhasil dicatat.
+                                Selesai
+                            </span>.
                         </p>
                     </div>
                 </div>
