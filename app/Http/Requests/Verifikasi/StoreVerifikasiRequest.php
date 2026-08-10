@@ -8,31 +8,48 @@ class StoreVerifikasiRequest extends FormRequest
 {
     public function authorize(): bool
     {
-        return true;
+        return $this->user() !== null;
     }
 
     public function rules(): array
     {
         return [
-            'tahap' => ['required', 'in:karu,krm'],
+            'tahap' => [
+                'required',
+                'in:karu,krm',
+            ],
 
-            // Transaction hash Ethereum, contoh:
-            // 0x97ceb732d4473ebb8cc543a760a2091e2baf2834f58ef790daf6da226ffa7246
             'tx_hash' => [
                 'required',
                 'string',
                 'size:66',
                 'regex:/^0x[a-fA-F0-9]{64}$/',
+                'unique:riwayat_verifikasi_rekam_medis,tx_hash',
             ],
 
-            // Wallet address Ethereum, contoh:
-            // 0x70997970C51812dc3A010C7d01b50e0d17dc79C8
             'wallet' => [
                 'required',
                 'string',
                 'size:42',
                 'regex:/^0x[a-fA-F0-9]{40}$/',
             ],
+        ];
+    }
+
+    public function messages(): array
+    {
+        return [
+            'tahap.required' => 'Tahap verifikasi wajib dikirim.',
+            'tahap.in' => 'Tahap verifikasi tidak valid.',
+
+            'tx_hash.required' => 'Transaction hash wajib dikirim.',
+            'tx_hash.size' => 'Transaction hash harus berjumlah 66 karakter.',
+            'tx_hash.regex' => 'Format transaction hash tidak valid.',
+            'tx_hash.unique' => 'Transaction hash verifikasi sudah pernah tercatat.',
+
+            'wallet.required' => 'Wallet address wajib dikirim.',
+            'wallet.size' => 'Wallet address harus berjumlah 42 karakter.',
+            'wallet.regex' => 'Format wallet address tidak valid.',
         ];
     }
 }
