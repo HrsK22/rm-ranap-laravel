@@ -8,7 +8,7 @@ class StoreCpptBlockchainRequest extends FormRequest
 {
     public function authorize(): bool
     {
-        return true;
+        return $this->user() !== null;
     }
 
     public function rules(): array
@@ -19,6 +19,7 @@ class StoreCpptBlockchainRequest extends FormRequest
                 'string',
                 'size:66',
                 'regex:/^0x[a-fA-F0-9]{64}$/',
+                'unique:cppts,tx_hash',
             ],
 
             'wallet_address_perawat' => [
@@ -26,12 +27,6 @@ class StoreCpptBlockchainRequest extends FormRequest
                 'string',
                 'size:42',
                 'regex:/^0x[a-fA-F0-9]{40}$/',
-            ],
-
-            'blockchain_cppt_index' => [
-                'required',
-                'integer',
-                'min:0',
             ],
         ];
     }
@@ -42,14 +37,11 @@ class StoreCpptBlockchainRequest extends FormRequest
             'tx_hash.required' => 'Transaction hash wajib diisi.',
             'tx_hash.size' => 'Transaction hash harus berjumlah 66 karakter.',
             'tx_hash.regex' => 'Format transaction hash tidak valid.',
+            'tx_hash.unique' => 'Transaction hash CPPT sudah pernah tercatat.',
 
             'wallet_address_perawat.required' => 'Wallet address Perawat wajib diisi.',
             'wallet_address_perawat.size' => 'Wallet address harus berjumlah 42 karakter.',
             'wallet_address_perawat.regex' => 'Format wallet address Perawat tidak valid.',
-
-            'blockchain_cppt_index.required' => 'Index CPPT blockchain wajib diisi.',
-            'blockchain_cppt_index.integer' => 'Index CPPT blockchain harus berupa angka.',
-            'blockchain_cppt_index.min' => 'Index CPPT blockchain tidak valid.',
         ];
     }
 }

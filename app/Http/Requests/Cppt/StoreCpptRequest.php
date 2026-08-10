@@ -8,13 +8,12 @@ class StoreCpptRequest extends FormRequest
 {
     public function authorize(): bool
     {
-        return true; 
+        return $this->user() !== null;
     }
 
     public function rules(): array
     {
         return [
-            // Data CPPT
             'waktu_catatan' => ['required', 'date'],
             'subjektif' => ['required', 'string'],
             'objektif' => ['required', 'string'],
@@ -22,14 +21,6 @@ class StoreCpptRequest extends FormRequest
             'plan' => ['required', 'string'],
             'instruksi' => ['nullable', 'string'],
 
-            // CID hasil upload IPFS dari prepare-ipfs
-            'cid_ipfs' => [
-                'required',
-                'string',
-                'max:255',
-            ],
-
-            // Transaction hash hasil submitCPPT() dari MetaMask
             'tx_hash' => [
                 'required',
                 'string',
@@ -38,19 +29,11 @@ class StoreCpptRequest extends FormRequest
                 'unique:cppts,tx_hash',
             ],
 
-            // Wallet Perawat dari MetaMask
             'wallet_address_perawat' => [
                 'required',
                 'string',
                 'size:42',
                 'regex:/^0x[a-fA-F0-9]{40}$/',
-            ],
-
-            // Index CPPT di array smart contract
-            'blockchain_cppt_index' => [
-                'required',
-                'integer',
-                'min:0',
             ],
         ];
     }
@@ -61,9 +44,10 @@ class StoreCpptRequest extends FormRequest
             'waktu_catatan.required' => 'Waktu catatan wajib diisi.',
             'waktu_catatan.date' => 'Format waktu catatan tidak valid.',
 
-            'cid_ipfs.required' => 'CID IPFS wajib dikirim.',
-            'cid_ipfs.string' => 'CID IPFS tidak valid.',
-            'cid_ipfs.max' => 'CID IPFS terlalu panjang.',
+            'subjektif.required' => 'Subjektif wajib diisi.',
+            'objektif.required' => 'Objektif wajib diisi.',
+            'asesmen.required' => 'Asesmen wajib diisi.',
+            'plan.required' => 'Plan wajib diisi.',
 
             'tx_hash.required' => 'Transaction hash wajib dikirim.',
             'tx_hash.size' => 'Transaction hash harus berjumlah 66 karakter.',
@@ -73,10 +57,6 @@ class StoreCpptRequest extends FormRequest
             'wallet_address_perawat.required' => 'Wallet address Perawat wajib dikirim.',
             'wallet_address_perawat.size' => 'Wallet address harus berjumlah 42 karakter.',
             'wallet_address_perawat.regex' => 'Format wallet address Perawat tidak valid.',
-
-            'blockchain_cppt_index.required' => 'Index CPPT blockchain wajib dikirim.',
-            'blockchain_cppt_index.integer' => 'Index CPPT blockchain harus berupa angka.',
-            'blockchain_cppt_index.min' => 'Index CPPT blockchain tidak valid.',
         ];
     }
 }

@@ -4,11 +4,11 @@ namespace App\Http\Requests\Cppt;
 
 use Illuminate\Foundation\Http\FormRequest;
 
-class PrepareCpptIpfsRequest extends FormRequest
+class PrepareCpptBlockchainRequest extends FormRequest
 {
     public function authorize(): bool
     {
-        return true; 
+        return $this->user() !== null;
     }
 
     public function rules(): array
@@ -16,14 +16,12 @@ class PrepareCpptIpfsRequest extends FormRequest
         return [
             'waktu_catatan' => ['required', 'date'],
 
-            'subjektif' => ['nullable', 'string'],
-            'objektif' => ['nullable', 'string'],
-            'asesmen' => ['nullable', 'string'],
-            'plan' => ['nullable', 'string'],
+            'subjektif' => ['required', 'string'],
+            'objektif' => ['required', 'string'],
+            'asesmen' => ['required', 'string'],
+            'plan' => ['required', 'string'],
             'instruksi' => ['nullable', 'string'],
 
-            // Wallet Perawat dari MetaMask.
-            // Dipakai untuk payload IPFS dan dicocokkan dengan akun Laravel.
             'wallet_address_perawat' => [
                 'required',
                 'string',
@@ -38,6 +36,11 @@ class PrepareCpptIpfsRequest extends FormRequest
         return [
             'waktu_catatan.required' => 'Waktu catatan wajib diisi.',
             'waktu_catatan.date' => 'Format waktu catatan tidak valid.',
+
+            'subjektif.required' => 'Subjektif wajib diisi.',
+            'objektif.required' => 'Objektif wajib diisi.',
+            'asesmen.required' => 'Asesmen wajib diisi.',
+            'plan.required' => 'Plan wajib diisi.',
 
             'wallet_address_perawat.required' => 'Wallet address Perawat wajib dikirim.',
             'wallet_address_perawat.size' => 'Wallet address harus berjumlah 42 karakter.',

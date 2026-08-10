@@ -5,7 +5,7 @@ namespace App\Http\Requests\Cppt;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Validator;
 
-class PrepareKoreksiCpptIpfsRequest extends FormRequest
+class PrepareKoreksiCpptBlockchainRequest extends FormRequest
 {
     public function authorize(): bool
     {
@@ -26,6 +26,7 @@ class PrepareKoreksiCpptIpfsRequest extends FormRequest
             'wallet_address_perawat' => [
                 'required',
                 'string',
+                'size:42',
                 'regex:/^0x[a-fA-F0-9]{40}$/',
             ],
         ];
@@ -43,7 +44,9 @@ class PrepareKoreksiCpptIpfsRequest extends FormRequest
             ];
 
             $hasContent = collect($fields)
-                ->contains(fn (string $field) => filled($this->input($field)));
+                ->contains(
+                    fn (string $field) => filled($this->input($field))
+                );
 
             if (!$hasContent) {
                 $validator->errors()->add(
@@ -60,8 +63,9 @@ class PrepareKoreksiCpptIpfsRequest extends FormRequest
             'waktu_catatan.required' => 'Waktu catatan wajib diisi.',
             'waktu_catatan.date' => 'Waktu catatan tidak valid.',
 
-            'wallet_address_perawat.required' => 'Wallet address perawat wajib dikirim.',
-            'wallet_address_perawat.regex' => 'Format wallet address perawat tidak valid.',
+            'wallet_address_perawat.required' => 'Wallet address Perawat wajib dikirim.',
+            'wallet_address_perawat.size' => 'Wallet address harus berjumlah 42 karakter.',
+            'wallet_address_perawat.regex' => 'Format wallet address Perawat tidak valid.',
 
             'subjektif.string' => 'Subjektif harus berupa teks.',
             'objektif.string' => 'Objektif harus berupa teks.',

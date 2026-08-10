@@ -23,21 +23,20 @@ class StoreKoreksiCpptBlockchainRequest extends FormRequest
             'plan' => ['nullable', 'string'],
             'instruksi' => ['nullable', 'string'],
 
-            'cid_ipfs' => ['required', 'string'],
-
             'tx_hash' => [
                 'required',
                 'string',
+                'size:66',
                 'regex:/^0x[a-fA-F0-9]{64}$/',
+                'unique:cppts,tx_hash',
             ],
 
             'wallet_address_perawat' => [
                 'required',
                 'string',
+                'size:42',
                 'regex:/^0x[a-fA-F0-9]{40}$/',
             ],
-
-            'blockchain_cppt_index' => ['nullable', 'integer', 'min:0'],
         ];
     }
 
@@ -53,7 +52,9 @@ class StoreKoreksiCpptBlockchainRequest extends FormRequest
             ];
 
             $hasContent = collect($fields)
-                ->contains(fn (string $field) => filled($this->input($field)));
+                ->contains(
+                    fn (string $field) => filled($this->input($field))
+                );
 
             if (!$hasContent) {
                 $validator->errors()->add(
@@ -70,17 +71,14 @@ class StoreKoreksiCpptBlockchainRequest extends FormRequest
             'waktu_catatan.required' => 'Waktu catatan wajib diisi.',
             'waktu_catatan.date' => 'Waktu catatan tidak valid.',
 
-            'cid_ipfs.required' => 'CID IPFS koreksi wajib dikirim.',
-            'cid_ipfs.string' => 'CID IPFS koreksi tidak valid.',
-
             'tx_hash.required' => 'Transaction hash koreksi wajib dikirim.',
+            'tx_hash.size' => 'Transaction hash harus berjumlah 66 karakter.',
             'tx_hash.regex' => 'Format transaction hash koreksi tidak valid.',
+            'tx_hash.unique' => 'Transaction hash koreksi sudah pernah tercatat.',
 
-            'wallet_address_perawat.required' => 'Wallet address perawat wajib dikirim.',
-            'wallet_address_perawat.regex' => 'Format wallet address perawat tidak valid.',
-
-            'blockchain_cppt_index.integer' => 'Index CPPT blockchain harus berupa angka.',
-            'blockchain_cppt_index.min' => 'Index CPPT blockchain tidak boleh kurang dari 0.',
+            'wallet_address_perawat.required' => 'Wallet address Perawat wajib dikirim.',
+            'wallet_address_perawat.size' => 'Wallet address harus berjumlah 42 karakter.',
+            'wallet_address_perawat.regex' => 'Format wallet address Perawat tidak valid.',
 
             'subjektif.string' => 'Subjektif harus berupa teks.',
             'objektif.string' => 'Objektif harus berupa teks.',
