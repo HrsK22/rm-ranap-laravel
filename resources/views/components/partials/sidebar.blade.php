@@ -551,14 +551,22 @@
 
     {{-- Profil pengguna --}}
     <div class="shrink-0 border-t border-white/10 p-4">
-        <div class="flex items-center gap-3 rounded-xl bg-white/5 px-3 py-3">
+        <a
+            href="{{ route('profile.show') }}"
+            class="group flex items-center gap-3 rounded-xl px-3 py-3 transition-colors
+                {{ request()->routeIs('profile.*')
+                    ? 'bg-white/10'
+                    : 'bg-white/5 hover:bg-white/10'
+                }}"
+            aria-label="Buka profil saya"
+        >
             <div
                 class="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-primary/20 text-xs font-bold uppercase text-primary-fixed-dim"
             >
-                {{ substr(Auth::user()->name ?? 'A', 0, 1) }}
+                {{ substr(Auth::user()->nama_lengkap ?? 'A', 0, 1) }}
             </div>
 
-            <div class="min-w-0">
+            <div class="min-w-0 flex-1">
                 <p class="truncate text-sm font-semibold text-white">
                     {{ Auth::user()->nama_lengkap ?? 'User' }}
                 </p>
@@ -567,6 +575,13 @@
                     {{ Auth::user()->getRawRole() ?? 'Admin' }}
                 </p>
             </div>
-        </div>
+
+            <span
+                class="material-symbols-outlined shrink-0 text-[18px] text-teal-100/40 transition-colors group-hover:text-white"
+                aria-hidden="true"
+            >
+                chevron_right
+            </span>
+        </a>
     </div>
 </aside>

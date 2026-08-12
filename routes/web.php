@@ -7,24 +7,19 @@ use App\Http\Controllers\Admin\KelasController;
 use App\Http\Controllers\Admin\PenggunaController;
 use App\Http\Controllers\Admin\RuanganController;
 use App\Http\Controllers\Admin\TindakanController;
-
 use App\Http\Controllers\Admisi\DashboardController as AdmisiDashboardController;
 use App\Http\Controllers\Admisi\PasienController;
 use App\Http\Controllers\Admisi\PendaftaranController;
-
 use App\Http\Controllers\Auth\AuthController;
-
 use App\Http\Controllers\Dokter\CpptController as DokterCpptController;
 use App\Http\Controllers\Dokter\DashboardController as DokterDashboardController;
 use App\Http\Controllers\Dokter\ResumeMedisController;
-
 use App\Http\Controllers\Otoritas\ArsipRekamMedisController;
 use App\Http\Controllers\Otoritas\DashboardController as OtoritasDashboardController;
 use App\Http\Controllers\Otoritas\VerifikasiRekamMedisController;
-
 use App\Http\Controllers\Perawat\CpptController as PerawatCpptController;
 use App\Http\Controllers\Perawat\DashboardController as PerawatDashboardController;
-
+use App\Http\Controllers\ProfileController;
 use Illuminate\Support\Facades\Route;
 
 /*
@@ -71,10 +66,35 @@ Route::middleware('auth')->group(function () {
 
     /*
     |--------------------------------------------------------------------------
+    | PROFILE
+    |--------------------------------------------------------------------------
+    */
+    Route::get(
+        '/profile',
+        [ProfileController::class, 'show']
+    )->name('profile.show');
+
+    Route::get(
+        '/profile/edit',
+        [ProfileController::class, 'edit']
+    )->name('profile.edit');
+
+    Route::put(
+        '/profile',
+        [ProfileController::class, 'update']
+    )->name('profile.update');
+
+    Route::get('/dashboard', function () {
+        return view('dashboard');
+    })->name('dashboard');
+
+    /*
+    |--------------------------------------------------------------------------
     | ADMIN
     |--------------------------------------------------------------------------
     */
     Route::prefix('admin')
+        ->middleware('role:Admin')
         ->name('admin.')
         ->group(function () {
             Route::get(
@@ -131,6 +151,7 @@ Route::middleware('auth')->group(function () {
     |--------------------------------------------------------------------------
     */
     Route::prefix('admisi')
+        ->middleware('role:Admisi')
         ->name('admisi.')
         ->group(function () {
             Route::get(
@@ -173,6 +194,7 @@ Route::middleware('auth')->group(function () {
     |--------------------------------------------------------------------------
     */
     Route::prefix('perawat')
+        ->middleware('role:Perawat')
         ->name('perawat.')
         ->group(function () {
             Route::get(
@@ -257,6 +279,7 @@ Route::middleware('auth')->group(function () {
     |--------------------------------------------------------------------------
     */
     Route::prefix('dokter')
+        ->middleware('role:DPJP')
         ->name('dokter.')
         ->group(function () {
             Route::get(
@@ -347,6 +370,7 @@ Route::middleware('auth')->group(function () {
     |--------------------------------------------------------------------------
     */
     Route::prefix('otoritas')
+        ->middleware('role:Kepala Ruangan,Kepala Rekam Medis')
         ->name('otoritas.')
         ->group(function () {
             Route::get(
