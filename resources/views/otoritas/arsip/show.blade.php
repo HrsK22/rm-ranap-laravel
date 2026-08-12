@@ -2022,20 +2022,20 @@
 
                 if (auditState.mismatchCount === 0) {
                     statusDiv.className =
-                        'mb-6 flex items-start gap-4 rounded-xl border border-outline-variant/30 bg-surface-container-lowest p-5 shadow-sm';
+                        'mb-6 flex items-start gap-4 rounded-xl border border-green-200 bg-green-50 p-5 shadow-sm';
 
                     statusDiv.innerHTML = `
-                        <div class="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-surface-container-high text-on-surface-variant">
+                        <div class="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-green-100 text-green-700">
                             <svg class="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
                                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"></path>
                             </svg>
                         </div>
 
                         <div class="min-w-0 text-left">
-                            <h3 class="text-sm font-bold text-on-surface">
+                            <h3 class="text-sm font-bold text-green-900">
                                 Integritas Arsip Terverifikasi
                             </h3>
-                            <p class="mt-1 text-sm leading-relaxed text-on-surface-variant">
+                            <p class="mt-1 text-sm leading-relaxed text-green-800">
                                 Data CPPT, Resume Medis, dan current state otorisasi pada MySQL sesuai dengan catatan blockchain.
                             </p>
                         </div>
