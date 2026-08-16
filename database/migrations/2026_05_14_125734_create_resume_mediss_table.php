@@ -40,7 +40,7 @@ return new class extends Migration
                 'Membaik',
                 'Pulang atas permintaan sendiri',
                 'Meninggal',
-                'Pindah rumah sakit'
+                'Pindah rumah sakit',
             ])->nullable();
 
             // Penanda koreksi Resume Medis.
@@ -52,18 +52,6 @@ return new class extends Migration
             // Null untuk Resume versi pertama.
             $table->unsignedBigInteger('resume_id_asal')->nullable();
 
-            // Data pengesahan Resume oleh DPJP di MySQL.
-            // Submit/koreksi Resume ke blockchain sekaligus menjadi
-            // pengesahan Resume oleh DPJP.
-            $table->unsignedBigInteger('verified_by_dpjp')->nullable();
-            $table->timestamp('verified_at_dpjp')->nullable();
-
-            // Bukti transaksi blockchain.
-            // V1: tx_hash dari submitResume()
-            // V2+: tx_hash dari koreksiResume()
-            $table->string('tx_hash', 66)->nullable()->unique();
-            $table->string('wallet_address_dpjp', 42)->nullable();
-
             $table->timestamps();
             $table->softDeletes();
 
@@ -71,11 +59,6 @@ return new class extends Migration
             $table->foreign('id_pendaftaran')
                 ->references('id_pendaftaran')
                 ->on('pendaftarans');
-
-            $table->foreign('verified_by_dpjp')
-                ->references('id_user')
-                ->on('users')
-                ->nullOnDelete();
 
             $table->foreign('resume_id_asal')
                 ->references('id_resume')
@@ -106,9 +89,8 @@ return new class extends Migration
         });
 
         // Tabel Pivot Diagnosis
-        // Nama tabel dipertahankan sesuai struktur sistem saat ini.
-        Schema::create('resume_medis_dianosis', function (Blueprint $table) {
-            $table->id('id_resume_dianosis');
+        Schema::create('resume_medis_diagnosis', function (Blueprint $table) {
+            $table->id('id_resume_diagnosis');
 
             $table->unsignedBigInteger('id_resume');
             $table->unsignedBigInteger('id_diagnosis');
@@ -123,6 +105,11 @@ return new class extends Migration
             $table->foreign('id_diagnosis')
                 ->references('id_diagnosis')
                 ->on('diagnosis');
+
+            $table->unique(
+                ['id_resume', 'id_diagnosis'],
+                'resume_medis_diagnosis_resume_diagnosis_unique'
+            );
         });
 
         // Tabel Pivot Tindakan
@@ -142,13 +129,18 @@ return new class extends Migration
             $table->foreign('id_tindakan')
                 ->references('id_tindakan')
                 ->on('tindakans');
+
+            $table->unique(
+                ['id_resume', 'id_tindakan'],
+                'resume_medis_tindakan_resume_tindakan_unique'
+            );
         });
     }
 
     public function down(): void
     {
         Schema::dropIfExists('resume_medis_tindakan');
-        Schema::dropIfExists('resume_medis_dianosis');
+        Schema::dropIfExists('resume_medis_diagnosis');
         Schema::dropIfExists('resume_mediss');
     }
 };

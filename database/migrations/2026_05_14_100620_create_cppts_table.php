@@ -42,23 +42,9 @@ return new class extends Migration
             // Null untuk CPPT versi pertama.
             $table->unsignedBigInteger('cppt_id_asal')->nullable();
 
-            // Bukti transaksi pencatatan CPPT pada blockchain.
-            // Untuk versi asli berasal dari catatCPPT().
-            // Untuk versi koreksi berasal dari koreksiCPPT().
-            $table->string('tx_hash', 66)->nullable()->unique();
-            $table->string('wallet_address_perawat', 42)->nullable();
-
-            // Data verifikasi DPJP di MySQL.
-            $table->unsignedBigInteger('verified_by')->nullable();
-            $table->timestamp('verified_at')->nullable();
-
-            // Cache status verifikasi DPJP dari blockchain.
-            // Sumber kebenaran utama tetap smart contract.
-            $table->boolean('is_verified_dpjp')->default(false);
-
-            // Bukti transaksi verifikasi DPJP pada blockchain.
-            $table->string('wallet_address_dpjp', 42)->nullable();
-            $table->string('tx_hash_verif_dpjp', 66)->nullable()->unique();
+            // Verifikasi CPPT oleh DPJP dilakukan di MySQL.
+            $table->unsignedBigInteger('verified_by_dpjp')->nullable();
+            $table->timestamp('verified_at_dpjp')->nullable();
 
             $table->timestamps();
             $table->softDeletes();
@@ -72,7 +58,7 @@ return new class extends Migration
                 ->references('id_user')
                 ->on('users');
 
-            $table->foreign('verified_by')
+            $table->foreign('verified_by_dpjp')
                 ->references('id_user')
                 ->on('users')
                 ->nullOnDelete();

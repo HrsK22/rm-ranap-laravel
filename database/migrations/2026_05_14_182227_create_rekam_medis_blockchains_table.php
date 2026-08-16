@@ -11,38 +11,60 @@ return new class extends Migration
         Schema::create('rekam_medis_blockchains', function (Blueprint $table) {
             $table->id('id_rm_blockchain');
 
-            $table->unsignedBigInteger('id_pendaftaran')
-                ->unique()
-                ->comment('Relasi ke pendaftaran rawat inap');
+            // Satu pendaftaran hanya memiliki satu proses
+            // finalisasi Rekam Medis.
+            $table->unsignedBigInteger('id_pendaftaran')->unique();
 
-            // Status cache dari proses validasi blockchain.
-            // Sumber kebenaran tetap smart contract.
-            // Mapping smart contract:
-            // 0 = ACTIVE
-            // 1 = PENDING_KRM
-            // 2 = FINALIZED
-            $table->enum('status_blockchain', [
-                'active',
-                'pending_krm',
+            // Verifikasi Rekam Medis keseluruhan oleh DPJP.
+            // Dilakukan di MySQL sebelum finalisasi oleh Kepala Ruangan.
+            $table->unsignedBigInteger('verified_by_dpjp')->nullable();
+            $table->timestamp('verified_at_dpjp')->nullable();
+
+            // Status proses finalisasi blockchain.
+            $table->enum('status_finalisasi', [
+                'idle',
+                'processing',
+                'submitted',
                 'finalized',
-            ])->default('active');
+            ])->default('idle');
 
-            // Jejak Validasi Kepala Ruangan / Tahap 1
+            // Temporary lock selama proses finalisasi berlangsung.
+            $table->timestamp('locked_at')->nullable();
+            $table->uuid('lock_token')->nullable()->unique();
+
+            // Data finalisasi oleh Kepala Ruangan.
+            $table->unsignedBigInteger('finalized_by_karu')->nullable();
             $table->string('wallet_karu', 42)->nullable();
-            $table->string('tx_hash_karu', 66)->nullable()->unique();
-            $table->timestamp('verified_at_karu')->nullable();
 
-            // Jejak Validasi Kepala Rekam Medis / Tahap 2 / Finalisasi
-            $table->string('wallet_krm', 42)->nullable();
-            $table->string('tx_hash_krm', 66)->nullable()->unique();
-            $table->timestamp('verified_at_krm')->nullable();
+            // Bukti transaksi finalisasi Rekam Medis.
+            $table->string('tx_hash', 66)->nullable()->unique();
+            $table->timestamp('tx_submitted_at')->nullable();
+
+            // Waktu finalisasi berdasarkan waktu blockchain.
+            $table->timestamp('finalized_at')->nullable();
 
             $table->timestamps();
-            $table->softDeletes();
 
+            // Foreign key
             $table->foreign('id_pendaftaran')
                 ->references('id_pendaftaran')
                 ->on('pendaftarans');
+
+            $table->foreign('verified_by_dpjp')
+                ->references('id_user')
+                ->on('users')
+                ->nullOnDelete();
+
+            $table->foreign('finalized_by_karu')
+                ->references('id_user')
+                ->on('users')
+                ->nullOnDelete();
+
+            // Index untuk pencarian berdasarkan status finalisasi.
+            $table->index(
+                'status_finalisasi',
+                'rekam_medis_blockchains_status_finalisasi_index'
+            );
         });
     }
 

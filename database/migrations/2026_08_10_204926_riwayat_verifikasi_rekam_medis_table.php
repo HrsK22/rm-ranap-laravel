@@ -14,26 +14,15 @@ return new class extends Migration
             // Pendaftaran/rawat inap yang diverifikasi.
             $table->unsignedBigInteger('id_pendaftaran');
 
-            // Tahap verifikasi rekam medis.
-            // karu = verifikasi Kepala Ruangan
-            // krm  = verifikasi Kepala Rekam Medis / finalisasi
-            $table->enum('tahap_verifikasi', [
-                'karu',
-                'krm',
-            ]);
+            // DPJP yang melakukan verifikasi Rekam Medis keseluruhan.
+            $table->unsignedBigInteger('verified_by_dpjp')->nullable();
 
-            // User Laravel yang melakukan transaksi.
-            // Nullable agar histori tetap tersimpan jika user dihapus.
-            $table->unsignedBigInteger('verified_by')->nullable();
+            // Waktu verifikasi Rekam Medis oleh DPJP.
+            $table->timestamp('verified_at_dpjp');
 
-            // Wallet yang menandatangani transaksi blockchain.
-            $table->string('wallet_address', 42);
-
-            // Transaction hash sebagai bukti transaksi blockchain.
-            $table->string('tx_hash', 66)->unique();
-
-            // Waktu transaksi/verifikasi berhasil.
-            $table->timestamp('verified_at');
+            // Diisi jika verifikasi ini menjadi tidak berlaku,
+            // misalnya karena terjadi koreksi CPPT atau Resume.
+            $table->timestamp('invalidated_at')->nullable();
 
             $table->timestamps();
 
@@ -42,22 +31,21 @@ return new class extends Migration
                 ->references('id_pendaftaran')
                 ->on('pendaftarans');
 
-            $table->foreign('verified_by')
+            $table->foreign('verified_by_dpjp')
                 ->references('id_user')
                 ->on('users')
                 ->nullOnDelete();
 
-            // Mempermudah pengambilan seluruh histori verifikasi
-            // berdasarkan pendaftaran dan tahap.
+            // Mempermudah pengambilan histori verifikasi per pendaftaran.
             $table->index(
-                ['id_pendaftaran', 'tahap_verifikasi'],
-                'riwayat_verifikasi_pendaftaran_tahap_index'
+                ['id_pendaftaran', 'verified_at_dpjp'],
+                'riwayat_verifikasi_pendaftaran_waktu_index'
             );
 
-            // Mempermudah pengurutan histori berdasarkan waktu.
+            // Mempermudah pencarian verifikasi yang masih valid.
             $table->index(
-                ['id_pendaftaran', 'verified_at'],
-                'riwayat_verifikasi_pendaftaran_waktu_index'
+                ['id_pendaftaran', 'invalidated_at'],
+                'riwayat_verifikasi_pendaftaran_invalidated_index'
             );
         });
     }
