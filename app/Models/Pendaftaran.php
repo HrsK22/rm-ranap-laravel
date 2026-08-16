@@ -2,7 +2,6 @@
 
 namespace App\Models;
 
-use App\Models\RiwayatVerifikasiRekamMedis;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -70,9 +69,6 @@ class Pendaftaran extends Model
 
     /**
      * Resume Medis aktif pada pendaftaran.
-     *
-     * Hanya Resume dengan is_active = true
-     * yang dianggap sebagai versi saat ini.
      */
     public function resumeMedis(): HasOne
     {
@@ -86,8 +82,7 @@ class Pendaftaran extends Model
     }
 
     /**
-     * Seluruh versi Resume Medis pada pendaftaran,
-     * termasuk versi asli dan seluruh koreksinya.
+     * Seluruh versi Resume Medis pada pendaftaran.
      */
     public function resumeMedisRiwayat(): HasMany
     {
@@ -114,9 +109,6 @@ class Pendaftaran extends Model
 
     /**
      * Seluruh CPPT aktif pada pendaftaran.
-     *
-     * Setiap nomor CPPT hanya menggunakan
-     * versi yang memiliki is_active = true.
      */
     public function cpptsAktif(): HasMany
     {
@@ -130,8 +122,8 @@ class Pendaftaran extends Model
     }
 
     /**
-     * Current state verifikasi blockchain
-     * pada satu pendaftaran.
+     * Status verifikasi Rekam Medis oleh DPJP
+     * dan proses finalisasi blockchain oleh Kepala Ruangan.
      */
     public function rekamMedisBlockchain(): HasOne
     {
@@ -143,8 +135,8 @@ class Pendaftaran extends Model
     }
 
     /**
-     * Seluruh histori verifikasi Karu dan KRM
-     * pada pendaftaran.
+     * Seluruh histori verifikasi Rekam Medis
+     * yang dilakukan oleh DPJP.
      */
     public function riwayatVerifikasiRekamMedis(): HasMany
     {
@@ -153,6 +145,6 @@ class Pendaftaran extends Model
             'id_pendaftaran',
             'id_pendaftaran'
         )
-            ->orderBy('verified_at');
+            ->orderBy('verified_at_dpjp');
     }
 }

@@ -3,26 +3,17 @@
 namespace App\Models;
 
 use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
-use Illuminate\Database\Eloquent\SoftDeletes;
-use Illuminate\Database\Eloquent\Relations\HasMany;
-use App\Models\RiwayatVerifikasiRekamMedis;
 
 class User extends Authenticatable
 {
     use HasFactory, Notifiable, SoftDeletes;
 
-    /**
-     * Primary key dari tabel (Sesuai dbdiagram)
-     */
     protected $primaryKey = 'id_user';
 
-    /**
-     * The attributes that are mass assignable.
-     *
-     * @var array<int, string>
-     */
     protected $fillable = [
         'nip',
         'nama_lengkap',
@@ -32,21 +23,11 @@ class User extends Authenticatable
         'wallet_address',
     ];
 
-    /**
-     * The attributes that should be hidden for serialization.
-     *
-     * @var array<int, string>
-     */
     protected $hidden = [
         'password',
         'remember_token',
     ];
 
-    /**
-     * Get the attributes that should be cast.
-     *
-     * @return array<string, string>
-     */
     protected function casts(): array
     {
         return [
@@ -56,28 +37,23 @@ class User extends Authenticatable
     }
 
     /**
-     * ACCESSSOR: Jembatan Web2 Role dengan Komponen Sidebar.
-     * Tabel DB menggunakan format "DPJP", "Kepala Ruangan" (sesuai dbdiagram),
-     * Namun komponen Sidebar memanggil Auth::user()->role === 'dokter'/'otoritas'.
-     * Accessor ini mengkonversi nilai saat dibaca oleh view Blade.
+     * Jembatan role database dengan role yang digunakan
+     * pada komponen aplikasi saat ini.
      */
     public function getRoleAttribute($value)
     {
-        // Hanya memanipulasi string saat diakses agar tidak merusak proses insert ke DB Enum
-        $mappedRole = match($value) {
+        return match ($value) {
             'Admin' => 'admin',
             'Admisi' => 'admisi',
             'Perawat' => 'perawat',
             'DPJP' => 'dokter',
             'Kepala Ruangan', 'Kepala Rekam Medis' => 'otoritas',
-            default => strtolower($value)
+            default => strtolower($value),
         };
-
-        return $mappedRole;
     }
 
     /**
-     * Mendapatkan raw value role (jika dibutuhkan untuk verifikasi DB/Web3)
+     * Mendapatkan nilai role asli dari database.
      */
     public function getRawRole()
     {
@@ -85,14 +61,65 @@ class User extends Authenticatable
     }
 
     /**
-     * Seluruh riwayat verifikasi rekam medis
-     * yang dilakukan oleh user sebagai Karu atau KRM.
+     * Histori verifikasi Rekam Medis keseluruhan
+     * yang dilakukan user sebagai DPJP.
      */
     public function riwayatVerifikasiRekamMedis(): HasMany
     {
         return $this->hasMany(
             RiwayatVerifikasiRekamMedis::class,
-            'verified_by',
+            'verified_by_dpjp',
+            'id_user'
+        );
+    }
+
+    /**
+     * Rekam Medis yang diverifikasi keseluruhan
+     * oleh user sebagai DPJP.
+     */
+    public function rekamMedisDiverifikasiDpjp(): HasMany
+    {
+        return $this->hasMany(
+            RekamMedisBlockchain::class,
+            'verified_by_dpjp',
+            'id_user'
+        );
+    }
+
+    /**
+     * Rekam Medis yang difinalisasi
+     * oleh user sebagai Kepala Ruangan.
+     */
+    public function rekamMedisDifinalisasiKaru(): HasMany
+    {
+        return $this->hasMany(
+            RekamMedisBlockchain::class,
+            'finalized_by_karu',
+            'id_user'
+        );
+    }
+
+    /**
+     * Seluruh pengajuan wallet milik user.
+     */
+    public function pengajuanWallet(): HasMany
+    {
+        return $this->hasMany(
+            PengajuanWallet::class,
+            'id_user',
+            'id_user'
+        );
+    }
+
+    /**
+     * Seluruh pengajuan wallet yang diproses
+     * oleh user sebagai Admin.
+     */
+    public function pengajuanWalletDiproses(): HasMany
+    {
+        return $this->hasMany(
+            PengajuanWallet::class,
+            'processed_by',
             'id_user'
         );
     }

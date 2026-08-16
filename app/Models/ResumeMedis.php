@@ -4,10 +4,10 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
-use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
+use Illuminate\Database\Eloquent\SoftDeletes;
 
 class ResumeMedis extends Model
 {
@@ -38,24 +38,13 @@ class ResumeMedis extends Model
         // Penanda koreksi Resume Medis
         'is_koreksi',
         'resume_id_asal',
-
-        // Data pengesahan DPJP di MySQL
-        'verified_by_dpjp',
-        'verified_at_dpjp',
-
-        // Bukti transaksi blockchain
-        'tx_hash',
-        'wallet_address_dpjp',
     ];
 
     protected $casts = [
         'versi' => 'integer',
         'is_active' => 'boolean',
-
         'is_koreksi' => 'boolean',
         'resume_id_asal' => 'integer',
-
-        'verified_at_dpjp' => 'datetime',
     ];
 
     public function pendaftaran(): BelongsTo
@@ -64,18 +53,6 @@ class ResumeMedis extends Model
             Pendaftaran::class,
             'id_pendaftaran',
             'id_pendaftaran'
-        );
-    }
-
-    /**
-     * DPJP yang membuat/mengesahkan Resume Medis.
-     */
-    public function dpjp(): BelongsTo
-    {
-        return $this->belongsTo(
-            User::class,
-            'verified_by_dpjp',
-            'id_user'
         );
     }
 
@@ -111,8 +88,6 @@ class ResumeMedis extends Model
 
     /**
      * Mengecek apakah Resume Medis ini merupakan versi aktif.
-     *
-     * Sumber status aktif menggunakan kolom is_active.
      */
     public function isAktif(): bool
     {
@@ -126,7 +101,7 @@ class ResumeMedis extends Model
     {
         return $this->belongsToMany(
             Diagnosis::class,
-            'resume_medis_dianosis',
+            'resume_medis_diagnosis',
             'id_resume',
             'id_diagnosis'
         );

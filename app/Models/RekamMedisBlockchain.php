@@ -4,12 +4,11 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
-use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 class RekamMedisBlockchain extends Model
 {
-    use HasFactory, SoftDeletes;
+    use HasFactory;
 
     protected $table = 'rekam_medis_blockchains';
     protected $primaryKey = 'id_rm_blockchain';
@@ -17,27 +16,84 @@ class RekamMedisBlockchain extends Model
     protected $fillable = [
         'id_pendaftaran',
 
-        // Cache status validasi blockchain
-        'status_blockchain',
+        // Verifikasi Rekam Medis keseluruhan oleh DPJP
+        'verified_by_dpjp',
+        'verified_at_dpjp',
 
-        // Jejak validasi Kepala Ruangan / Tahap 1
+        // Status proses finalisasi blockchain
+        'status_finalisasi',
+        'locked_at',
+        'lock_token',
+
+        // Data finalisasi oleh Kepala Ruangan
+        'finalized_by_karu',
         'wallet_karu',
-        'tx_hash_karu',
-        'verified_at_karu',
-
-        // Jejak validasi Kepala Rekam Medis / Tahap 2
-        'wallet_krm',
-        'tx_hash_krm',
-        'verified_at_krm',
+        'tx_hash',
+        'tx_submitted_at',
+        'finalized_at',
     ];
 
     protected $casts = [
-        'verified_at_karu' => 'datetime',
-        'verified_at_krm' => 'datetime',
+        'verified_at_dpjp' => 'datetime',
+        'locked_at' => 'datetime',
+        'tx_submitted_at' => 'datetime',
+        'finalized_at' => 'datetime',
     ];
 
+    /**
+     * Pendaftaran yang memiliki proses finalisasi Rekam Medis ini.
+     */
     public function pendaftaran(): BelongsTo
     {
-        return $this->belongsTo(Pendaftaran::class, 'id_pendaftaran', 'id_pendaftaran');
+        return $this->belongsTo(
+            Pendaftaran::class,
+            'id_pendaftaran',
+            'id_pendaftaran'
+        );
+    }
+
+    /**
+     * DPJP yang melakukan verifikasi Rekam Medis keseluruhan.
+     */
+    public function verifikatorDpjp(): BelongsTo
+    {
+        return $this->belongsTo(
+            User::class,
+            'verified_by_dpjp',
+            'id_user'
+        );
+    }
+
+    /**
+     * Kepala Ruangan yang melakukan finalisasi Rekam Medis.
+     */
+    public function finalizerKaru(): BelongsTo
+    {
+        return $this->belongsTo(
+            User::class,
+            'finalized_by_karu',
+            'id_user'
+        );
+    }
+
+    /**
+     * Mengecek apakah Rekam Medis telah selesai difinalisasi.
+     */
+    public function isFinalized(): bool
+    {
+        return $this->status_finalisasi === 'finalized';
+    }
+
+    /**
+     * Mengecek apakah Rekam Medis sedang terkunci
+     * karena proses finalisasi blockchain.
+     */
+    public function isLocked(): bool
+    {
+        return in_array(
+            $this->status_finalisasi,
+            ['processing', 'submitted'],
+            true
+        );
     }
 }

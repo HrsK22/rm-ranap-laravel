@@ -4,9 +4,9 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
-use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasOne;
+use Illuminate\Database\Eloquent\SoftDeletes;
 
 class Cppt extends Model
 {
@@ -37,20 +37,9 @@ class Cppt extends Model
         'is_koreksi',
         'cppt_id_asal',
 
-        // Bukti transaksi pencatatan CPPT di blockchain
-        'tx_hash',
-        'wallet_address_perawat',
-
-        // Data verifikasi DPJP di MySQL
-        'verified_by',
-        'verified_at',
-
-        // Cache status verifikasi DPJP
-        'is_verified_dpjp',
-
-        // Bukti transaksi verifikasi DPJP di blockchain
-        'wallet_address_dpjp',
-        'tx_hash_verif_dpjp',
+        // Verifikasi CPPT oleh DPJP di MySQL
+        'verified_by_dpjp',
+        'verified_at_dpjp',
     ];
 
     protected $casts = [
@@ -63,8 +52,7 @@ class Cppt extends Model
         'is_koreksi' => 'boolean',
         'cppt_id_asal' => 'integer',
 
-        'verified_at' => 'datetime',
-        'is_verified_dpjp' => 'boolean',
+        'verified_at_dpjp' => 'datetime',
     ];
 
     public function pendaftaran(): BelongsTo
@@ -76,6 +64,9 @@ class Cppt extends Model
         );
     }
 
+    /**
+     * Perawat yang membuat CPPT.
+     */
     public function pembuat(): BelongsTo
     {
         return $this->belongsTo(
@@ -85,11 +76,14 @@ class Cppt extends Model
         );
     }
 
+    /**
+     * DPJP yang memverifikasi CPPT.
+     */
     public function verifikator(): BelongsTo
     {
         return $this->belongsTo(
             User::class,
-            'verified_by',
+            'verified_by_dpjp',
             'id_user'
         );
     }
@@ -98,7 +92,7 @@ class Cppt extends Model
      * Versi CPPT sebelumnya yang menjadi asal koreksi.
      *
      * Contoh:
-     * CPPT 1 V2 -> cppt_id_asal menunjuk CPPT 1 V1
+     * CPPT 1 V2 -> cppt_id_asal menunjuk CPPT 1 V1.
      */
     public function cpptAsal(): BelongsTo
     {
@@ -113,7 +107,7 @@ class Cppt extends Model
      * Versi koreksi langsung dari CPPT ini.
      *
      * Contoh:
-     * CPPT 1 V1 -> memiliki koreksi CPPT 1 V2
+     * CPPT 1 V1 -> memiliki koreksi CPPT 1 V2.
      */
     public function koreksi(): HasOne
     {
@@ -126,9 +120,6 @@ class Cppt extends Model
 
     /**
      * Mengecek apakah CPPT ini merupakan versi aktif.
-     *
-     * Sumber status aktif menggunakan kolom is_active,
-     * bukan lagi keberadaan relasi koreksi.
      */
     public function isAktif(): bool
     {

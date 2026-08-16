@@ -15,17 +15,19 @@ class RiwayatVerifikasiRekamMedis extends Model
 
     protected $fillable = [
         'id_pendaftaran',
-        'tahap_verifikasi',
-        'verified_by',
-        'wallet_address',
-        'tx_hash',
-        'verified_at',
+        'verified_by_dpjp',
+        'verified_at_dpjp',
+        'invalidated_at',
     ];
 
     protected $casts = [
-        'verified_at' => 'datetime',
+        'verified_at_dpjp' => 'datetime',
+        'invalidated_at' => 'datetime',
     ];
 
+    /**
+     * Pendaftaran yang diverifikasi.
+     */
     public function pendaftaran(): BelongsTo
     {
         return $this->belongsTo(
@@ -35,12 +37,23 @@ class RiwayatVerifikasiRekamMedis extends Model
         );
     }
 
-    public function verifikator(): BelongsTo
+    /**
+     * DPJP yang melakukan verifikasi Rekam Medis keseluruhan.
+     */
+    public function verifikatorDpjp(): BelongsTo
     {
         return $this->belongsTo(
             User::class,
-            'verified_by',
+            'verified_by_dpjp',
             'id_user'
         );
+    }
+
+    /**
+     * Mengecek apakah verifikasi ini masih berlaku.
+     */
+    public function isValid(): bool
+    {
+        return $this->invalidated_at === null;
     }
 }
