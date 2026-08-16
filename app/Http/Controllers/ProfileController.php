@@ -7,6 +7,7 @@ use App\Services\Profile\ProfileService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\View\View;
+use App\Models\User;
 
 class ProfileController extends Controller
 {
@@ -16,30 +17,72 @@ class ProfileController extends Controller
 
     public function show(): View
     {
+        /** @var User $user */
         $user = Auth::user();
 
-        return view('profile.show', compact('user'));
+        $pengajuanWalletPending = null;
+
+        if ($user->getRawRole() === 'Kepala Ruangan') {
+            $pengajuanWalletPending = $user->pengajuanWallet()
+                ->where('status', 'pending')
+                ->latest('id_pengajuan_wallet')
+                ->first();
+        }
+
+        return view(
+            'profile.show',
+            compact(
+                'user',
+                'pengajuanWalletPending'
+            )
+        );
     }
 
     public function edit(): View
     {
+        /** @var User $user */
         $user = Auth::user();
 
-        return view('profile.edit', compact('user'));
+        $pengajuanWalletPending = null;
+
+        if ($user->getRawRole() === 'Kepala Ruangan') {
+            $pengajuanWalletPending = $user->pengajuanWallet()
+                ->where('status', 'pending')
+                ->latest('id_pengajuan_wallet')
+                ->first();
+        }
+
+        return view(
+            'profile.edit',
+            compact(
+                'user',
+                'pengajuanWalletPending'
+            )
+        );
     }
 
     public function update(
         UpdateProfileRequest $request
     ): RedirectResponse {
+        /** @var User $user */
         $user = Auth::user();
+
+        $data = $request->validated();
 
         $this->profileService->update(
             $user,
-            $request->validated()
+            $data
         );
+
+        $message = (
+            $user->getRawRole() === 'Kepala Ruangan' &&
+            !empty($data['wallet_address'])
+        )
+            ? 'Profil berhasil diperbarui dan pengajuan wallet telah dikirim kepada Admin.'
+            : 'Profil berhasil diperbarui.';
 
         return redirect()
             ->route('profile.show')
-            ->with('success', 'Profil berhasil diperbarui.');
+            ->with('success', $message);
     }
 }

@@ -1,5 +1,11 @@
 <x-layouts.app title="Edit Profil">
 
+    @php
+        $rawRole = $user->getRawRole();
+        $isAdmin = $rawRole === 'Admin';
+        $isKaru = $rawRole === 'Kepala Ruangan';
+    @endphp
+
     <div class="w-full">
         <x-ui.card
             title="Edit Profil"
@@ -45,7 +51,7 @@
                         <x-forms.input
                             name="nama_lengkap"
                             label="Nama Lengkap & Gelar"
-                            :value="$user->nama_lengkap"
+                            :value="old('nama_lengkap', $user->nama_lengkap)"
                             required
                         />
                     </div>
@@ -77,7 +83,7 @@
                             name="email"
                             type="email"
                             label="Alamat Email"
-                            :value="$user->email"
+                            :value="old('email', $user->email)"
                             icon="email"
                             required
                         />
@@ -102,8 +108,8 @@
                     </div>
                 </section>
 
-                {{-- Akses dan Blockchain --}}
-                <section aria-labelledby="akses-blockchain-title">
+                {{-- Akses Sistem / Blockchain --}}
+                <section aria-labelledby="akses-sistem-title">
                     <div class="mb-6 flex items-center gap-3">
                         <span
                             class="h-1 w-12 shrink-0 rounded-full bg-primary"
@@ -111,10 +117,10 @@
                         ></span>
 
                         <h3
-                            id="akses-blockchain-title"
+                            id="akses-sistem-title"
                             class="shrink-0 text-sm font-bold uppercase tracking-wider text-on-surface"
                         >
-                            Akses & Blockchain
+                            {{ ($isAdmin || $isKaru) ? 'Akses & Blockchain' : 'Akses Sistem' }}
                         </h3>
 
                         <div
@@ -127,33 +133,99 @@
                         <x-forms.input
                             name="role"
                             label="Role Akses Sistem"
-                            :value="$user->getRawRole()"
+                            :value="$rawRole"
                             disabled
                         />
 
-                        <x-forms.input
-                            name="wallet_address"
-                            label="Wallet Address"
-                            :value="$user->wallet_address"
-                            placeholder="0x..."
-                        />
+                        {{-- Admin: wallet owner hanya ditampilkan --}}
+                        @if($isAdmin)
+                            <x-forms.input
+                                name="wallet_address_active"
+                                label="Wallet Owner Smart Contract"
+                                :value="$user->wallet_address"
+                                placeholder="Belum diatur"
+                                disabled
+                            />
+                        @endif
+
+                        {{-- Kepala Ruangan --}}
+                        @if($isKaru)
+                            <x-forms.input
+                                name="wallet_address_active"
+                                label="Wallet Aktif"
+                                :value="$user->wallet_address"
+                                placeholder="Belum ada wallet aktif"
+                                disabled
+                            />
+
+                            @if($pengajuanWalletPending)
+                                <x-forms.input
+                                    name="wallet_address_pending"
+                                    label="Wallet Sedang Diajukan"
+                                    :value="$pengajuanWalletPending->wallet_baru"
+                                    disabled
+                                />
+                            @else
+                                <x-forms.input
+                                    name="wallet_address"
+                                    label="{{ $user->wallet_address ? 'Wallet Baru' : 'Wallet yang Diajukan' }}"
+                                    :value="old('wallet_address')"
+                                    placeholder="0x..."
+                                />
+                            @endif
+                        @endif
                     </div>
 
-                    <div
-                        class="mt-4 flex items-start gap-2 rounded-lg border border-primary/10 bg-primary/5 px-4 py-3"
-                    >
-                        <span
-                            class="material-symbols-outlined mt-0.5 shrink-0 text-[18px] text-primary"
-                            aria-hidden="true"
+                    {{-- Informasi Admin --}}
+                    @if($isAdmin)
+                        <div
+                            class="mt-4 flex items-start gap-2 rounded-lg border border-primary/10 bg-primary/5 px-4 py-3"
                         >
-                            info
-                        </span>
+                            <span
+                                class="material-symbols-outlined mt-0.5 shrink-0 text-[18px] text-primary"
+                                aria-hidden="true"
+                            >
+                                info
+                            </span>
 
-                        <p class="text-xs leading-relaxed text-on-surface-variant">
-                            Wallet Address digunakan oleh Perawat, DPJP, Kepala Ruangan,
-                            dan Kepala Rekam Medis dalam proses transaksi Blockchain.
-                        </p>
-                    </div>
+                            <p class="text-xs leading-relaxed text-on-surface-variant">
+                                Wallet Admin merupakan wallet owner Smart Contract
+                                dan tidak dapat diubah melalui halaman Profil.
+                            </p>
+                        </div>
+                    @endif
+
+                    {{-- Informasi Kepala Ruangan --}}
+                    @if($isKaru)
+                        <div
+                            class="mt-4 flex items-start gap-2 rounded-lg border border-primary/10 bg-primary/5 px-4 py-3"
+                        >
+                            <span
+                                class="material-symbols-outlined mt-0.5 shrink-0 text-[18px] text-primary"
+                                aria-hidden="true"
+                            >
+                                info
+                            </span>
+
+                            <p class="text-xs leading-relaxed text-on-surface-variant">
+                                @if($pengajuanWalletPending)
+                                    Pengajuan wallet sedang menunggu diproses oleh Admin.
+                                    @if($user->wallet_address)
+                                        Wallet aktif saat ini tetap digunakan sampai
+                                        pengajuan wallet baru berhasil disetujui.
+                                    @endif
+                                @elseif($user->wallet_address)
+                                    Wallet baru yang dimasukkan akan diajukan kepada Admin.
+                                    Wallet aktif saat ini tetap digunakan sampai proses
+                                    penggantian berhasil dilakukan pada blockchain.
+                                @else
+                                    Wallet yang dimasukkan akan diajukan kepada Admin
+                                    dan baru menjadi aktif setelah proses otorisasi
+                                    pada blockchain berhasil.
+                                @endif
+                            </p>
+                        </div>
+                    @endif
                 </section>
 
                 {{-- Aksi form --}}
