@@ -60,9 +60,31 @@
         >
             @forelse($pendaftarans as $index => $item)
                 @php
-                    $statusBlockchain = $item
-                        ->rekamMedisBlockchain
-                        ?->status_blockchain;
+                    /*
+                    |--------------------------------------------------------------------------
+                    | Status Rekam Medis
+                    |--------------------------------------------------------------------------
+                    */
+                    $rekamMedis =
+                        $item->rekamMedisBlockchain;
+
+                    $statusFinalisasi =
+                        $rekamMedis?->status_finalisasi
+                        ?? 'idle';
+
+                    $lockedAt =
+                        $rekamMedis?->locked_at;
+
+                    $sudahDiverifikasiRekamMedisDpjp =
+                        $rekamMedis
+                        && (
+                            $rekamMedis->verified_by_dpjp !== null
+                            || $rekamMedis->verified_at_dpjp !== null
+                        );
+
+                    $sedangAtauSudahFinalisasi =
+                        $statusFinalisasi !== 'idle'
+                        || $lockedAt !== null;
 
                     /*
                     |--------------------------------------------------------------------------
@@ -79,71 +101,51 @@
                     |--------------------------------------------------------------------------
                     | CPPT aktif
                     |--------------------------------------------------------------------------
-                    | Hanya versi CPPT dengan is_active = true yang digunakan
-                    | dalam proses pembuatan Resume.
                     */
-                    $cpptsAktif = $item
-                        ->cppts
-                        ->filter(function ($cppt) {
-                            return (bool) $cppt->is_active;
-                        });
+                    $cpptsAktif =
+                        $item
+                            ->cppts
+                            ->filter(
+                                fn ($cppt) =>
+                                    (bool) $cppt->is_active
+                            );
 
                     $jumlahCpptAktif =
                         $cpptsAktif->count();
 
                     /*
                     |--------------------------------------------------------------------------
-                    | Kesiapan pencatatan blockchain
-                    |--------------------------------------------------------------------------
-                    | Setiap CPPT aktif harus sudah memiliki transaction hash
-                    | pencatatan blockchain.
-                    */
-                    $cpptBelumSiapBlockchain = $cpptsAktif
-                        ->filter(function ($cppt) {
-                            return empty($cppt->tx_hash);
-                        })
-                        ->count();
-
-                    /*
-                    |--------------------------------------------------------------------------
-                    | Kesiapan verifikasi DPJP
+                    | CPPT aktif yang belum diverifikasi DPJP
                     |--------------------------------------------------------------------------
                     */
-                    $cpptBelumDiverifikasi = $cpptsAktif
-                        ->filter(function ($cppt) {
-                            return !$cppt->is_verified_dpjp
-                                || empty($cppt->verified_by)
-                                || empty($cppt->verified_at)
-                                || empty($cppt->wallet_address_dpjp)
-                                || empty($cppt->tx_hash_verif_dpjp);
-                        })
-                        ->count();
+                    $cpptBelumDiverifikasi =
+                        $cpptsAktif
+                            ->filter(function ($cppt) {
+                                return
+                                    $cppt->verified_by_dpjp === null
+                                    || $cppt->verified_at_dpjp === null;
+                            })
+                            ->count();
 
                     /*
                     |--------------------------------------------------------------------------
                     | Aturan pembuatan Resume
                     |--------------------------------------------------------------------------
-                    | Resume V1 hanya dapat dibuat apabila:
-                    | - belum terdapat Resume aktif;
-                    | - rekam medis belum pending KRM atau finalized;
+                    |
+                    | Resume V1 dapat dibuat apabila:
+                    | - pasien masih Dirawat;
+                    | - belum memiliki Resume;
                     | - terdapat minimal satu CPPT aktif;
-                    | - seluruh CPPT aktif sudah tercatat di blockchain;
-                    | - seluruh CPPT aktif sudah diverifikasi DPJP.
+                    | - seluruh CPPT aktif telah diverifikasi DPJP;
+                    | - rekam medis belum diverifikasi keseluruhan oleh DPJP;
+                    | - rekam medis belum memasuki proses finalisasi.
                     */
-                    $dokumenTerkunciUntukBuatResume = in_array(
-                        $statusBlockchain,
-                        [
-                            'pending_krm',
-                            'finalized',
-                        ],
-                        true
-                    );
-
                     $bolehBuatResume =
-                        !$sudahAdaResume
-                        && !$dokumenTerkunciUntukBuatResume
+                        $item->status_perawatan === 'Dirawat'
+                        && !$sudahAdaResume
+                        && !$sedangAtauSudahFinalisasi
+                        && !$sudahDiverifikasiRekamMedisDpjp
                         && $jumlahCpptAktif > 0
-                        && $cpptBelumSiapBlockchain === 0
                         && $cpptBelumDiverifikasi === 0;
 
                     $alasanTidakBisaBuat =
@@ -153,21 +155,29 @@
                         $alasanTidakBisaBuat =
                             'Resume Medis untuk pasien ini sudah dibuat. Gunakan menu Koreksi Resume apabila masih diperlukan perbaikan.';
 
-                    } elseif ($dokumenTerkunciUntukBuatResume) {
+                    } elseif (
+                        $item->status_perawatan !== 'Dirawat'
+                    ) {
                         $alasanTidakBisaBuat =
-                            'Resume Medis tidak dapat dibuat karena dokumen rekam medis sudah berada pada status '
-                            . strtoupper($statusBlockchain)
-                            . '.';
+                            'Resume Medis hanya dapat dibuat ketika pasien masih berstatus Dirawat.';
+
+                    } elseif (
+                        $statusFinalisasi === 'finalized'
+                    ) {
+                        $alasanTidakBisaBuat =
+                            'Resume Medis tidak dapat dibuat karena rekam medis sudah final.';
+
+                    } elseif ($sedangAtauSudahFinalisasi) {
+                        $alasanTidakBisaBuat =
+                            'Resume Medis tidak dapat dibuat karena rekam medis sedang dalam proses finalisasi.';
+
+                    } elseif ($sudahDiverifikasiRekamMedisDpjp) {
+                        $alasanTidakBisaBuat =
+                            'Resume Medis tidak dapat dibuat karena rekam medis sudah diverifikasi keseluruhan oleh DPJP.';
 
                     } elseif ($jumlahCpptAktif === 0) {
                         $alasanTidakBisaBuat =
                             'Resume Medis belum dapat dibuat karena belum ada CPPT aktif pada pasien ini.';
-
-                    } elseif ($cpptBelumSiapBlockchain > 0) {
-                        $alasanTidakBisaBuat =
-                            'Resume Medis belum dapat dibuat karena masih terdapat '
-                            . $cpptBelumSiapBlockchain
-                            . ' CPPT aktif yang belum tercatat pada blockchain.';
 
                     } elseif ($cpptBelumDiverifikasi > 0) {
                         $alasanTidakBisaBuat =
@@ -180,21 +190,18 @@
                     |--------------------------------------------------------------------------
                     | Aturan koreksi Resume
                     |--------------------------------------------------------------------------
-                    | Koreksi hanya dilakukan terhadap Resume aktif dan tetap
-                    | diperbolehkan selama rekam medis belum FINALIZED.
                     |
-                    | Jika status sedang pending_krm, proses koreksi akan
-                    | mengembalikan current validation ke ACTIVE sehingga
-                    | Kepala Ruangan harus melakukan validasi kembali.
+                    | Resume aktif dapat dikoreksi selama rekam medis belum
+                    | memasuki proses finalisasi.
+                    |
+                    | Jika sebelumnya verifikasi keseluruhan DPJP sudah dilakukan,
+                    | koreksi akan membatalkan current-state verifikasi tersebut.
                     */
-                    $resumeTerkunciUntukKoreksi =
-                        $statusBlockchain === 'finalized';
-
                     $bolehKoreksiResume =
                         $sudahAdaResume
+                        && $item->status_perawatan === 'Selesai'
                         && (bool) $resumeAktif->is_active
-                        && !$resumeTerkunciUntukKoreksi
-                        && !empty($resumeAktif->tx_hash);
+                        && !$sedangAtauSudahFinalisasi;
 
                     $alasanTidakBisaKoreksi =
                         'Resume Medis belum dapat dikoreksi karena syarat koreksi belum terpenuhi.';
@@ -203,18 +210,25 @@
                         $alasanTidakBisaKoreksi =
                             'Resume Medis belum tersedia. Buat Resume Medis terlebih dahulu sebelum melakukan koreksi.';
 
-                    } elseif ($resumeTerkunciUntukKoreksi) {
-                        $alasanTidakBisaKoreksi =
-                            'Resume Medis tidak dapat dikoreksi karena dokumen sudah berada pada status '
-                            . strtoupper($statusBlockchain)
-                            . '.';
-
                     } elseif (
-                        !$resumeAktif->is_active
-                        || empty($resumeAktif->tx_hash)
+                        $item->status_perawatan !== 'Selesai'
                     ) {
                         $alasanTidakBisaKoreksi =
-                            'Resume Medis belum dapat dikoreksi karena versi aktif belum memiliki bukti transaksi blockchain yang lengkap.';
+                            'Resume Medis hanya dapat dikoreksi setelah proses rawat inap selesai.';
+
+                    } elseif (
+                        $statusFinalisasi === 'finalized'
+                    ) {
+                        $alasanTidakBisaKoreksi =
+                            'Resume Medis tidak dapat dikoreksi karena rekam medis sudah final.';
+
+                    } elseif ($sedangAtauSudahFinalisasi) {
+                        $alasanTidakBisaKoreksi =
+                            'Resume Medis tidak dapat dikoreksi karena rekam medis sedang dalam proses finalisasi.';
+
+                    } elseif (!$resumeAktif->is_active) {
+                        $alasanTidakBisaKoreksi =
+                            'Versi Resume Medis ini sudah tidak aktif.';
                     }
 
                     /*
@@ -222,9 +236,13 @@
                     | Jumlah riwayat versi Resume
                     |--------------------------------------------------------------------------
                     */
-                    $jumlahRiwayatResume = $item
-                        ->relationLoaded('resumeMedisRiwayat')
-                            ? $item->resumeMedisRiwayat->count()
+                    $jumlahRiwayatResume =
+                        $item->relationLoaded(
+                            'resumeMedisRiwayat'
+                        )
+                            ? $item
+                                ->resumeMedisRiwayat
+                                ->count()
                             : 0;
                 @endphp
 
@@ -253,21 +271,24 @@
                                 </span>
                             @endif
 
-                            @if($statusBlockchain === 'active')
-                                <span class="inline-flex rounded-full bg-primary/10 px-2.5 py-1 text-xs font-semibold uppercase text-primary">
-                                    Active
+                            @if($statusFinalisasi === 'finalized')
+                                <span class="inline-flex rounded-full bg-error-container/30 px-2.5 py-1 text-xs font-semibold text-error">
+                                    Final
                                 </span>
-                            @elseif($statusBlockchain === 'pending_krm')
-                                <span class="inline-flex rounded-full bg-amber-50 px-2.5 py-1 text-xs font-semibold uppercase text-amber-700">
-                                    Pending KRM
+
+                            @elseif($sedangAtauSudahFinalisasi)
+                                <span class="inline-flex rounded-full bg-amber-50 px-2.5 py-1 text-xs font-semibold text-amber-700">
+                                    Proses Finalisasi
                                 </span>
-                            @elseif($statusBlockchain === 'finalized')
-                                <span class="inline-flex rounded-full bg-error-container/30 px-2.5 py-1 text-xs font-semibold uppercase text-error">
-                                    Finalized
+
+                            @elseif($sudahDiverifikasiRekamMedisDpjp)
+                                <span class="inline-flex rounded-full bg-primary/10 px-2.5 py-1 text-xs font-semibold text-primary">
+                                    Terverifikasi DPJP
                                 </span>
+
                             @else
                                 <span class="inline-flex rounded-full bg-surface-container-high px-2.5 py-1 text-xs font-semibold text-on-surface-variant">
-                                    Blockchain belum tersedia
+                                    Operasional
                                 </span>
                             @endif
                         </div>
@@ -613,9 +634,9 @@
 
             <div class="rounded-xl border border-primary/20 bg-primary/10 p-4">
                 <p class="text-sm leading-relaxed text-primary">
-                    Sistem membatasi proses berdasarkan kesiapan CPPT, status
-                    Resume Medis, serta status validasi dan pencatatan
-                    blockchain.
+                    Sistem membatasi proses berdasarkan kesiapan CPPT,
+                    status Resume Medis, serta tahapan verifikasi dan
+                    finalisasi rekam medis.
                 </p>
             </div>
         </div>
@@ -646,19 +667,24 @@
                 }
 
                 if (titleElement) {
-                    titleElement.innerText = title || 'Informasi Resume Medis';
+                    titleElement.innerText =
+                        title || 'Informasi Resume Medis';
                 }
 
                 if (messageElement) {
-                    messageElement.innerText = message || 'Proses Resume Medis belum dapat dilakukan karena syarat belum terpenuhi.';
+                    messageElement.innerText =
+                        message
+                        || 'Proses Resume Medis belum dapat dilakukan karena syarat belum terpenuhi.';
                 }
 
                 if (patientElement) {
-                    patientElement.innerText = pasien || '-';
+                    patientElement.innerText =
+                        pasien || '-';
                 }
 
                 if (registrationElement) {
-                    registrationElement.innerText = noRegistrasi || '-';
+                    registrationElement.innerText =
+                        noRegistrasi || '-';
                 }
 
                 modal.classList.remove('hidden');
@@ -667,7 +693,8 @@
             }
 
             function closeResumeInfoModal() {
-                const modal = document.getElementById('modalResumeInfo');
+                const modal =
+                    document.getElementById('modalResumeInfo');
 
                 if (!modal) {
                     return;
@@ -678,24 +705,42 @@
                 document.body.style.overflow = '';
             }
 
-            document.addEventListener('DOMContentLoaded', function () {
-                document.querySelectorAll('.btn-open-resume-info').forEach(function (button) {
-                    button.addEventListener('click', function () {
-                        openResumeInfoModal(
-                            this.dataset.title,
-                            this.dataset.message,
-                            this.dataset.pasien,
-                            this.dataset.noRegistrasi
+            document.addEventListener(
+                'DOMContentLoaded',
+                function () {
+                    document
+                        .querySelectorAll(
+                            '.btn-open-resume-info'
+                        )
+                        .forEach(
+                            function (button) {
+                                button.addEventListener(
+                                    'click',
+                                    function () {
+                                        openResumeInfoModal(
+                                            this.dataset.title,
+                                            this.dataset.message,
+                                            this.dataset.pasien,
+                                            this.dataset.noRegistrasi
+                                        );
+                                    }
+                                );
+                            }
                         );
-                    });
-                });
 
-                const btnClose = document.getElementById('btnCloseResumeInfoModal');
+                    const btnClose =
+                        document.getElementById(
+                            'btnCloseResumeInfoModal'
+                        );
 
-                if (btnClose) {
-                    btnClose.addEventListener('click', closeResumeInfoModal);
+                    if (btnClose) {
+                        btnClose.addEventListener(
+                            'click',
+                            closeResumeInfoModal
+                        );
+                    }
                 }
-            });
+            );
         </script>
     @endpush
 </x-layouts.app>

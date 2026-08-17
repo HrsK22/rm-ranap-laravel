@@ -305,8 +305,8 @@ Route::middleware('auth')->group(function () {
             )->name('cppt.verify');
 
             /*
-             * Resume Medis.
-             */
+            * Resume Medis.
+            */
             Route::get(
                 'resume-medis',
                 [ResumeMedisController::class, 'index']
@@ -317,46 +317,19 @@ Route::middleware('auth')->group(function () {
                 [ResumeMedisController::class, 'create']
             )->name('resume-medis.create');
 
-            /*
-             * Tahap 1 Resume:
-             * menyiapkan data untuk submitResume().
-             */
-            Route::post(
-                'resume-medis/{pendaftaran}/prepare-blockchain',
-                [ResumeMedisController::class, 'prepareBlockchain']
-            )->name('resume-medis.prepare-blockchain');
-
-            /*
-             * Tahap 2 Resume:
-             * menyimpan Resume ke MySQL setelah
-             * submitResume() berhasil.
-             */
             Route::post(
                 'resume-medis/{pendaftaran}',
                 [ResumeMedisController::class, 'store']
             )->name('resume-medis.store');
 
             /*
-             * Koreksi Resume Medis.
-             */
+            * Koreksi Resume Medis.
+            */
             Route::get(
                 'resume-medis/{resume}/koreksi',
                 [ResumeMedisController::class, 'koreksi']
             )->name('resume-medis.koreksi');
 
-            /*
-             * Tahap 1 koreksi Resume:
-             * menyiapkan data untuk koreksiResume().
-             */
-            Route::post(
-                'resume-medis/{resume}/koreksi/prepare-blockchain',
-                [ResumeMedisController::class, 'prepareKoreksiBlockchain']
-            )->name('resume-medis.koreksi.prepare-blockchain');
-
-            /*
-             * Tahap 2 koreksi Resume:
-             * menyimpan versi Resume baru ke MySQL.
-             */
             Route::post(
                 'resume-medis/{resume}/koreksi',
                 [ResumeMedisController::class, 'storeKoreksi']

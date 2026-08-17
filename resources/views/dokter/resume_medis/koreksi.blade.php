@@ -1,28 +1,68 @@
 <x-layouts.app title="Koreksi Resume Medis">
 
     @php
-        $pendaftaran = $pendaftaran ?? $resume->pendaftaran;
-        $statusBlockchain = $pendaftaran
-            ->rekamMedisBlockchain
-            ?->status_blockchain;
+        $pendaftaran =
+            $pendaftaran
+            ?? $resume->pendaftaran;
 
-        $selectedDiagnosesPayload = $resume->diagnosis
-            ->map(fn ($diag) => [
-                'id' => (string) $diag->id_diagnosis,
-                'code' => $diag->kode,
-                'name' => $diag->nama_diagnosis,
-            ])
-            ->values()
-            ->toArray();
+        /*
+        |--------------------------------------------------------------------------
+        | Diagnosis yang dipilih
+        |--------------------------------------------------------------------------
+        |
+        | Jika form sebelumnya gagal divalidasi, gunakan old input.
+        | Jika tidak, gunakan diagnosis dari Resume aktif.
+        */
+        $selectedDiagnosisIds = collect(
+            old(
+                'diagnosis_ids',
+                $resume
+                    ->diagnosis
+                    ->pluck('id_diagnosis')
+                    ->all()
+            )
+        )
+            ->map(
+                fn ($id) => (string) $id
+            )
+            ->unique()
+            ->values();
 
-        $selectedTindakansPayload = $resume->tindakan
-            ->map(fn ($tindak) => [
-                'id' => (string) $tindak->id_tindakan,
-                'code' => $tindak->kode,
-                'name' => $tindak->nama_tindakan,
-            ])
-            ->values()
-            ->toArray();
+        $selectedDiagnosisModels =
+            $diagnoses->filter(
+                fn ($diagnosis) =>
+                    $selectedDiagnosisIds->contains(
+                        (string) $diagnosis->id_diagnosis
+                    )
+            );
+
+        /*
+        |--------------------------------------------------------------------------
+        | Tindakan yang dipilih
+        |--------------------------------------------------------------------------
+        */
+        $selectedTindakanIds = collect(
+            old(
+                'tindakan_ids',
+                $resume
+                    ->tindakan
+                    ->pluck('id_tindakan')
+                    ->all()
+            )
+        )
+            ->map(
+                fn ($id) => (string) $id
+            )
+            ->unique()
+            ->values();
+
+        $selectedTindakanModels =
+            $tindakans->filter(
+                fn ($tindakan) =>
+                    $selectedTindakanIds->contains(
+                        (string) $tindakan->id_tindakan
+                    )
+            );
     @endphp
 
     {{-- Notifikasi --}}
@@ -49,7 +89,7 @@
         {{-- Informasi Resume asal --}}
         <x-ui.card
             title="Informasi Resume Medis Asal"
-            description="Dokumen asal tetap disimpan sebagai riwayat audit setelah koreksi dibuat."
+            description="Versi sebelumnya tetap disimpan sebagai riwayat setelah koreksi dibuat."
         >
             <div class="grid grid-cols-1 gap-6 sm:grid-cols-2">
                 <div>
@@ -79,9 +119,9 @@
                     </p>
 
                     <p class="mt-1 text-xs text-on-surface-variant">
-                        Status Blockchain:
-                        <span class="font-semibold uppercase text-on-surface">
-                            {{ $statusBlockchain ?? 'ACTIVE' }}
+                        Status Perawatan:
+                        <span class="font-semibold text-on-surface">
+                            {{ $pendaftaran->status_perawatan }}
                         </span>
                     </p>
                 </div>
@@ -96,18 +136,29 @@
                     </p>
 
                     <p class="mt-1 text-xs text-on-surface-variant">
-                        {{ $resume->is_active ? 'Versi aktif' : 'Versi tidak aktif' }}
+                        {{ $resume->is_active
+                            ? 'Versi aktif'
+                            : 'Versi tidak aktif' }}
                     </p>
                 </div>
 
-                <div class="min-w-0">
+                <div>
                     <p class="text-xs font-semibold uppercase tracking-wide text-on-surface-variant">
-                        Transaction Hash Resume Asal
+                        Jenis Resume
                     </p>
 
-                    <p class="mt-2 break-all rounded-lg border border-outline-variant/20 bg-surface-container-low px-3 py-2 font-mono text-xs text-on-surface-variant">
-                        {{ $resume->tx_hash ?? '-' }}
+                    <p class="mt-2 text-sm font-semibold text-on-surface">
+                        {{ $resume->is_koreksi
+                            ? 'Resume Koreksi'
+                            : 'Resume Awal' }}
                     </p>
+
+                    @if($resume->resumeAsal)
+                        <p class="mt-1 text-xs text-on-surface-variant">
+                            Koreksi dari Versi
+                            {{ $resume->resumeAsal->versi }}
+                        </p>
+                    @endif
                 </div>
             </div>
 
@@ -138,20 +189,17 @@
                         </p>
 
                         <p class="mt-1 text-sm leading-relaxed text-amber-900">
-                            Koreksi akan membuat versi Resume Medis baru dan
-                            mencatat full data versi koreksi secara langsung ke
-                            blockchain. Resume lama tetap disimpan sebagai riwayat
-                            audit dan tidak dihapus.
+                            Koreksi akan membuat versi Resume Medis baru.
+                            Versi saat ini tetap disimpan sebagai riwayat,
+                            tetapi tidak lagi menjadi versi aktif.
                         </p>
 
-                        @if($statusBlockchain === 'pending_krm')
-                            <p class="mt-2 text-sm leading-relaxed text-amber-900">
-                                Karena dokumen sudah pernah divalidasi Kepala
-                                Ruangan, koreksi ini akan mengembalikan status
-                                validasi ke tahap aktif. Validasi Kepala Ruangan
-                                perlu dilakukan kembali.
-                            </p>
-                        @endif
+                        <p class="mt-2 text-sm leading-relaxed text-amber-900">
+                            Jika rekam medis sebelumnya sudah diverifikasi
+                            secara keseluruhan oleh DPJP, koreksi Resume akan
+                            membatalkan verifikasi tersebut sehingga
+                            verifikasi keseluruhan harus dilakukan kembali.
+                        </p>
                     </div>
                 </div>
             </div>
@@ -160,11 +208,14 @@
         {{-- Form koreksi --}}
         <x-ui.card
             title="Form Koreksi Resume Medis"
-            description="Perbarui data yang perlu dikoreksi. Data Resume Medis sebelumnya tetap menjadi riwayat."
+            description="Perbarui data yang perlu dikoreksi. Versi sebelumnya tetap menjadi riwayat."
         >
             <form
                 id="formKoreksiResumeMedis"
-                action="{{ route('dokter.resume-medis.koreksi.store', $resume->id_resume) }}"
+                action="{{ route(
+                    'dokter.resume-medis.koreksi.store',
+                    $resume->id_resume
+                ) }}"
                 method="POST"
                 class="space-y-10"
             >
@@ -184,8 +235,8 @@
                             </h2>
 
                             <p class="mt-0.5 text-sm text-on-surface-variant">
-                                Perbarui informasi utama selama pasien menjalani
-                                rawat inap.
+                                Perbarui informasi utama selama pasien
+                                menjalani rawat inap.
                             </p>
                         </div>
 
@@ -209,7 +260,16 @@
                                 name="indikasi_dirawat"
                                 rows="3"
                                 class="block w-full resize-y rounded-lg border border-outline-variant bg-surface-container-lowest px-3 py-2.5 text-sm text-on-surface outline-none transition placeholder:text-outline/60 focus:border-primary focus:ring-2 focus:ring-primary/20"
-                            >{{ old('indikasi_dirawat', $resume->indikasi_dirawat) }}</textarea>
+                            >{{ old(
+                                'indikasi_dirawat',
+                                $resume->indikasi_dirawat
+                            ) }}</textarea>
+
+                            @error('indikasi_dirawat')
+                                <p class="mt-1 text-xs text-error">
+                                    {{ $message }}
+                                </p>
+                            @enderror
                         </div>
 
                         <div>
@@ -225,7 +285,16 @@
                                 name="diagnosa_masuk"
                                 rows="3"
                                 class="block w-full resize-y rounded-lg border border-outline-variant bg-surface-container-lowest px-3 py-2.5 text-sm text-on-surface outline-none transition placeholder:text-outline/60 focus:border-primary focus:ring-2 focus:ring-primary/20"
-                            >{{ old('diagnosa_masuk', $resume->diagnosa_masuk) }}</textarea>
+                            >{{ old(
+                                'diagnosa_masuk',
+                                $resume->diagnosa_masuk
+                            ) }}</textarea>
+
+                            @error('diagnosa_masuk')
+                                <p class="mt-1 text-xs text-error">
+                                    {{ $message }}
+                                </p>
+                            @enderror
                         </div>
 
                         <div>
@@ -241,7 +310,16 @@
                                 name="ringkasan_riwayat_penyakit"
                                 rows="4"
                                 class="block w-full resize-y rounded-lg border border-outline-variant bg-surface-container-lowest px-3 py-2.5 text-sm text-on-surface outline-none transition placeholder:text-outline/60 focus:border-primary focus:ring-2 focus:ring-primary/20"
-                            >{{ old('ringkasan_riwayat_penyakit', $resume->ringkasan_riwayat_penyakit) }}</textarea>
+                            >{{ old(
+                                'ringkasan_riwayat_penyakit',
+                                $resume->ringkasan_riwayat_penyakit
+                            ) }}</textarea>
+
+                            @error('ringkasan_riwayat_penyakit')
+                                <p class="mt-1 text-xs text-error">
+                                    {{ $message }}
+                                </p>
+                            @enderror
                         </div>
 
                         <div>
@@ -257,7 +335,16 @@
                                 name="pemeriksaan_fisik"
                                 rows="4"
                                 class="block w-full resize-y rounded-lg border border-outline-variant bg-surface-container-lowest px-3 py-2.5 text-sm text-on-surface outline-none transition placeholder:text-outline/60 focus:border-primary focus:ring-2 focus:ring-primary/20"
-                            >{{ old('pemeriksaan_fisik', $resume->pemeriksaan_fisik) }}</textarea>
+                            >{{ old(
+                                'pemeriksaan_fisik',
+                                $resume->pemeriksaan_fisik
+                            ) }}</textarea>
+
+                            @error('pemeriksaan_fisik')
+                                <p class="mt-1 text-xs text-error">
+                                    {{ $message }}
+                                </p>
+                            @enderror
                         </div>
 
                         <div>
@@ -273,7 +360,16 @@
                                 name="lab_usg_ekg_ctg"
                                 rows="3"
                                 class="block w-full resize-y rounded-lg border border-outline-variant bg-surface-container-lowest px-3 py-2.5 text-sm text-on-surface outline-none transition placeholder:text-outline/60 focus:border-primary focus:ring-2 focus:ring-primary/20"
-                            >{{ old('lab_usg_ekg_ctg', $resume->lab_usg_ekg_ctg) }}</textarea>
+                            >{{ old(
+                                'lab_usg_ekg_ctg',
+                                $resume->lab_usg_ekg_ctg
+                            ) }}</textarea>
+
+                            @error('lab_usg_ekg_ctg')
+                                <p class="mt-1 text-xs text-error">
+                                    {{ $message }}
+                                </p>
+                            @enderror
                         </div>
 
                         <div>
@@ -289,7 +385,16 @@
                                 name="alergi"
                                 rows="3"
                                 class="block w-full resize-y rounded-lg border border-outline-variant bg-surface-container-lowest px-3 py-2.5 text-sm text-on-surface outline-none transition placeholder:text-outline/60 focus:border-primary focus:ring-2 focus:ring-primary/20"
-                            >{{ old('alergi', $resume->alergi) }}</textarea>
+                            >{{ old(
+                                'alergi',
+                                $resume->alergi
+                            ) }}</textarea>
+
+                            @error('alergi')
+                                <p class="mt-1 text-xs text-error">
+                                    {{ $message }}
+                                </p>
+                            @enderror
                         </div>
 
                         <div>
@@ -305,7 +410,16 @@
                                 name="diet"
                                 rows="3"
                                 class="block w-full resize-y rounded-lg border border-outline-variant bg-surface-container-lowest px-3 py-2.5 text-sm text-on-surface outline-none transition placeholder:text-outline/60 focus:border-primary focus:ring-2 focus:ring-primary/20"
-                            >{{ old('diet', $resume->diet) }}</textarea>
+                            >{{ old(
+                                'diet',
+                                $resume->diet
+                            ) }}</textarea>
+
+                            @error('diet')
+                                <p class="mt-1 text-xs text-error">
+                                    {{ $message }}
+                                </p>
+                            @enderror
                         </div>
 
                         <div>
@@ -321,7 +435,16 @@
                                 name="terapi_selama_dirawat"
                                 rows="3"
                                 class="block w-full resize-y rounded-lg border border-outline-variant bg-surface-container-lowest px-3 py-2.5 text-sm text-on-surface outline-none transition placeholder:text-outline/60 focus:border-primary focus:ring-2 focus:ring-primary/20"
-                            >{{ old('terapi_selama_dirawat', $resume->terapi_selama_dirawat) }}</textarea>
+                            >{{ old(
+                                'terapi_selama_dirawat',
+                                $resume->terapi_selama_dirawat
+                            ) }}</textarea>
+
+                            @error('terapi_selama_dirawat')
+                                <p class="mt-1 text-xs text-error">
+                                    {{ $message }}
+                                </p>
+                            @enderror
                         </div>
                     </div>
                 </section>
@@ -365,7 +488,16 @@
                                 name="instruksi_edukasi"
                                 rows="3"
                                 class="block w-full resize-y rounded-lg border border-outline-variant bg-surface-container-lowest px-3 py-2.5 text-sm text-on-surface outline-none transition placeholder:text-outline/60 focus:border-primary focus:ring-2 focus:ring-primary/20"
-                            >{{ old('instruksi_edukasi', $resume->instruksi_edukasi) }}</textarea>
+                            >{{ old(
+                                'instruksi_edukasi',
+                                $resume->instruksi_edukasi
+                            ) }}</textarea>
+
+                            @error('instruksi_edukasi')
+                                <p class="mt-1 text-xs text-error">
+                                    {{ $message }}
+                                </p>
+                            @enderror
                         </div>
 
                         <div class="w-full">
@@ -379,7 +511,6 @@
                             <select
                                 id="cara_pulang"
                                 name="cara_pulang"
-                                required
                                 class="block w-full rounded-lg border border-outline-variant bg-surface-container-lowest px-3 py-2.5 text-sm text-on-surface outline-none transition focus:border-primary focus:ring-2 focus:ring-primary/20"
                             >
                                 <option value="">
@@ -406,6 +537,12 @@
                                     </option>
                                 @endforeach
                             </select>
+
+                            @error('cara_pulang')
+                                <p class="mt-1 text-xs text-error">
+                                    {{ $message }}
+                                </p>
+                            @enderror
                         </div>
                     </div>
                 </section>
@@ -453,7 +590,10 @@
                                 <x-ui.button
                                     type="button"
                                     variant="secondary"
-                                    onclick="openSelectModal('modalDiagnosis', 'searchDiagnosis')"
+                                    onclick="openSelectModal(
+                                        'modalDiagnosis',
+                                        'searchDiagnosis'
+                                    )"
                                     class="w-full px-3 py-2 text-xs sm:w-auto"
                                 >
                                     <svg
@@ -483,10 +623,72 @@
                                     <p
                                         id="emptyDiagnosisMsg"
                                         class="text-sm italic text-on-surface-variant"
+                                        @if($selectedDiagnosisIds->isNotEmpty())
+                                            style="display: none;"
+                                        @endif
                                     >
                                         Belum ada diagnosis yang dipilih.
                                     </p>
+
+                                    @foreach($selectedDiagnosisModels as $diagnosis)
+                                        <div
+                                            id="item_Diagnosis_{{ $diagnosis->id_diagnosis }}"
+                                            class="flex items-center justify-between rounded-lg border border-outline-variant/20 bg-surface-container-lowest p-3"
+                                        >
+                                            <div class="flex min-w-0 items-center">
+                                                <span class="mr-3 inline-block rounded bg-primary/10 px-2 py-1 text-xs font-semibold text-primary">
+                                                    {{ $diagnosis->kode }}
+                                                </span>
+
+                                                <span class="text-sm text-on-surface-variant">
+                                                    {{ $diagnosis->nama_diagnosis }}
+                                                </span>
+                                            </div>
+
+                                            <input
+                                                type="hidden"
+                                                name="diagnosis_ids[]"
+                                                value="{{ $diagnosis->id_diagnosis }}"
+                                            >
+
+                                            <button
+                                                type="button"
+                                                onclick="removeFromList(
+                                                    'Diagnosis',
+                                                    '{{ $diagnosis->id_diagnosis }}'
+                                                )"
+                                                class="ml-3 rounded p-1 text-error transition-colors hover:bg-error-container/30"
+                                                title="Hapus"
+                                            >
+                                                <svg
+                                                    class="h-4 w-4"
+                                                    fill="none"
+                                                    stroke="currentColor"
+                                                    viewBox="0 0 24 24"
+                                                >
+                                                    <path
+                                                        stroke-linecap="round"
+                                                        stroke-linejoin="round"
+                                                        stroke-width="2"
+                                                        d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"
+                                                    />
+                                                </svg>
+                                            </button>
+                                        </div>
+                                    @endforeach
                                 </div>
+
+                                @error('diagnosis_ids')
+                                    <p class="mt-2 text-xs text-error">
+                                        {{ $message }}
+                                    </p>
+                                @enderror
+
+                                @error('diagnosis_ids.*')
+                                    <p class="mt-2 text-xs text-error">
+                                        {{ $message }}
+                                    </p>
+                                @enderror
                             </div>
                         </div>
 
@@ -507,7 +709,10 @@
                                 <x-ui.button
                                     type="button"
                                     variant="secondary"
-                                    onclick="openSelectModal('modalTindakan', 'searchTindakan')"
+                                    onclick="openSelectModal(
+                                        'modalTindakan',
+                                        'searchTindakan'
+                                    )"
                                     class="w-full px-3 py-2 text-xs sm:w-auto"
                                 >
                                     <svg
@@ -537,10 +742,72 @@
                                     <p
                                         id="emptyTindakanMsg"
                                         class="text-sm italic text-on-surface-variant"
+                                        @if($selectedTindakanIds->isNotEmpty())
+                                            style="display: none;"
+                                        @endif
                                     >
                                         Belum ada tindakan yang dipilih.
                                     </p>
+
+                                    @foreach($selectedTindakanModels as $tindakan)
+                                        <div
+                                            id="item_Tindakan_{{ $tindakan->id_tindakan }}"
+                                            class="flex items-center justify-between rounded-lg border border-outline-variant/20 bg-surface-container-lowest p-3"
+                                        >
+                                            <div class="flex min-w-0 items-center">
+                                                <span class="mr-3 inline-block rounded bg-primary/10 px-2 py-1 text-xs font-semibold text-primary">
+                                                    {{ $tindakan->kode }}
+                                                </span>
+
+                                                <span class="text-sm text-on-surface-variant">
+                                                    {{ $tindakan->nama_tindakan }}
+                                                </span>
+                                            </div>
+
+                                            <input
+                                                type="hidden"
+                                                name="tindakan_ids[]"
+                                                value="{{ $tindakan->id_tindakan }}"
+                                            >
+
+                                            <button
+                                                type="button"
+                                                onclick="removeFromList(
+                                                    'Tindakan',
+                                                    '{{ $tindakan->id_tindakan }}'
+                                                )"
+                                                class="ml-3 rounded p-1 text-error transition-colors hover:bg-error-container/30"
+                                                title="Hapus"
+                                            >
+                                                <svg
+                                                    class="h-4 w-4"
+                                                    fill="none"
+                                                    stroke="currentColor"
+                                                    viewBox="0 0 24 24"
+                                                >
+                                                    <path
+                                                        stroke-linecap="round"
+                                                        stroke-linejoin="round"
+                                                        stroke-width="2"
+                                                        d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"
+                                                    />
+                                                </svg>
+                                            </button>
+                                        </div>
+                                    @endforeach
                                 </div>
+
+                                @error('tindakan_ids')
+                                    <p class="mt-2 text-xs text-error">
+                                        {{ $message }}
+                                    </p>
+                                @enderror
+
+                                @error('tindakan_ids.*')
+                                    <p class="mt-2 text-xs text-error">
+                                        {{ $message }}
+                                    </p>
+                                @enderror
                             </div>
                         </div>
                     </div>
@@ -596,7 +863,12 @@
             <input
                 type="text"
                 id="searchDiagnosis"
-                onkeyup="filterList('searchDiagnosis', 'listDiagnosis', 'item-diagnosis', 'noResultDiagnosis')"
+                onkeyup="filterList(
+                    'searchDiagnosis',
+                    'listDiagnosis',
+                    'item-diagnosis',
+                    'noResultDiagnosis'
+                )"
                 placeholder="Ketik kode atau nama diagnosis..."
                 class="w-full rounded-lg border border-outline-variant bg-surface-container-lowest py-3 pl-11 pr-4 text-sm text-on-surface outline-none transition placeholder:text-outline/60 focus:border-primary focus:ring-2 focus:ring-primary/20"
             >
@@ -678,7 +950,12 @@
             <input
                 type="text"
                 id="searchTindakan"
-                onkeyup="filterList('searchTindakan', 'listTindakan', 'item-tindakan', 'noResultTindakan')"
+                onkeyup="filterList(
+                    'searchTindakan',
+                    'listTindakan',
+                    'item-tindakan',
+                    'noResultTindakan'
+                )"
                 placeholder="Ketik kode atau nama tindakan..."
                 class="w-full rounded-lg border border-outline-variant bg-surface-container-lowest py-3 pl-11 pr-4 text-sm text-on-surface outline-none transition placeholder:text-outline/60 focus:border-primary focus:ring-2 focus:ring-primary/20"
             >
@@ -734,797 +1011,39 @@
         </div>
     </x-ui.modal>
 
-    {{-- Modal loading --}}
-    <div
-        id="modalLoading"
-        class="fixed inset-0 z-50 hidden items-center justify-center bg-black/60 px-4 backdrop-blur-sm"
-    >
-        <div class="flex w-full max-w-sm flex-col items-center rounded-2xl border border-outline-variant/20 bg-surface-container-lowest p-8 text-center shadow-2xl">
-            <div class="mb-5 flex h-16 w-16 items-center justify-center rounded-full bg-primary/10">
-                <svg
-                    class="h-10 w-10 animate-spin text-primary"
-                    xmlns="http://www.w3.org/2000/svg"
-                    fill="none"
-                    viewBox="0 0 24 24"
-                    aria-hidden="true"
-                >
-                    <circle
-                        class="opacity-25"
-                        cx="12"
-                        cy="12"
-                        r="10"
-                        stroke="currentColor"
-                        stroke-width="4"
-                    ></circle>
-
-                    <path
-                        class="opacity-75"
-                        fill="currentColor"
-                        d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"
-                    ></path>
-                </svg>
-            </div>
-
-            <h3
-                id="loadingTitle"
-                class="text-lg font-bold text-on-surface"
-            >
-                Memproses Koreksi Resume Medis
-            </h3>
-
-            <p
-                id="loadingDesc"
-                class="mt-2 text-sm leading-relaxed text-on-surface-variant"
-            >
-                Mohon tunggu sebentar...
-            </p>
-
-            <div class="mt-5 w-full rounded-lg bg-surface-container-low px-4 py-3">
-                <p class="text-xs leading-relaxed text-on-surface-variant">
-                    Jangan menutup halaman atau mengganti akun MetaMask selama
-                    proses koreksi berlangsung.
-                </p>
-            </div>
-        </div>
-    </div>
-
-    {{-- Modal wallet tidak cocok --}}
-    <x-ui.modal
-        id="modalWalletMismatch"
-        title="Akses Ditolak: Identitas Tidak Cocok"
-    >
-        <div class="flex items-start gap-4">
-            <div class="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-error-container/40">
-                <svg
-                    class="h-6 w-6 text-error"
-                    fill="none"
-                    viewBox="0 0 24 24"
-                    stroke="currentColor"
-                    aria-hidden="true"
-                >
-                    <path
-                        stroke-linecap="round"
-                        stroke-linejoin="round"
-                        stroke-width="2"
-                        d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"
-                    />
-                </svg>
-            </div>
-
-            <div>
-                <h4 class="text-base font-semibold text-on-surface">
-                    Keamanan Sistem Diaktifkan
-                </h4>
-
-                <p class="mt-1 text-sm leading-relaxed text-on-surface-variant">
-                    Dompet MetaMask yang sedang aktif tidak sesuai dengan
-                    wallet address yang terdaftar pada akun Anda.
-                </p>
-            </div>
-        </div>
-
-        <div class="mt-5 space-y-4 rounded-xl border border-outline-variant/20 bg-surface-container-low p-4">
-            <div>
-                <p class="mb-1 text-xs font-semibold uppercase tracking-wide text-on-surface-variant">
-                    MetaMask yang Aktif
-                </p>
-
-                <p
-                    id="mismatchActiveWallet"
-                    class="break-all rounded-lg border border-error/20 bg-error-container/30 px-3 py-2 font-mono text-xs text-error"
-                ></p>
-            </div>
-
-            <div>
-                <p class="mb-1 text-xs font-semibold uppercase tracking-wide text-on-surface-variant">
-                    Dompet yang Terdaftar
-                </p>
-
-                <p class="break-all rounded-lg border border-primary/20 bg-primary/10 px-3 py-2 font-mono text-xs text-primary">
-                    {{ Auth::user()->wallet_address ?: 'Belum Ada Data' }}
-                </p>
-            </div>
-        </div>
-
-        <p class="mt-4 text-sm leading-relaxed text-on-surface-variant">
-            Buka MetaMask, ganti ke akun DPJP yang benar, kemudian simpan
-            koreksi Resume Medis kembali.
-        </p>
-
-        <x-slot name="footer">
-            <x-ui.button
-                type="button"
-                variant="secondary"
-                onclick="closeModal('modalWalletMismatch')"
-            >
-                Mengerti
-            </x-ui.button>
-        </x-slot>
-    </x-ui.modal>
-
-    {{-- Modal kesalahan --}}
-    <x-ui.modal
-        id="modalGeneralError"
-        title="Terjadi Kesalahan"
-    >
-        <div class="flex items-start gap-3 rounded-xl border border-error/20 bg-error-container/30 p-4 text-error">
-            <svg
-                class="mt-0.5 h-6 w-6 shrink-0"
-                fill="none"
-                stroke="currentColor"
-                viewBox="0 0 24 24"
-                aria-hidden="true"
-            >
-                <path
-                    stroke-linecap="round"
-                    stroke-linejoin="round"
-                    stroke-width="2"
-                    d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"
-                />
-            </svg>
-
-            <p
-                id="generalErrorMessage"
-                class="text-sm font-medium leading-relaxed"
-            ></p>
-        </div>
-
-        <x-slot name="footer">
-            <x-ui.button
-                type="button"
-                variant="secondary"
-                onclick="closeModal('modalGeneralError')"
-            >
-                Tutup
-            </x-ui.button>
-        </x-slot>
-    </x-ui.modal>
-
     @push('scripts')
-        <script src="https://cdnjs.cloudflare.com/ajax/libs/ethers/6.7.0/ethers.umd.min.js"></script>
-
         <script>
-            let selectedDiagnoses = [];
-            let selectedTindakans = [];
-
-            const INITIAL_DIAGNOSES =
-                @json($selectedDiagnosesPayload);
-
-            const INITIAL_TINDAKANS =
-                @json($selectedTindakansPayload);
-
-            const CONTRACT_ADDRESS =
-                "{{ env('SMART_CONTRACT_ADDRESS') }}";
-
-            const NO_REGISTRASI =
-                @json($pendaftaran->no_registrasi);
-
-            const CSRF_TOKEN = document
-                .querySelector('meta[name="csrf-token"]')
-                .getAttribute('content');
-
-            const REGISTERED_WALLET =
-                @json(
-                    Auth::user()->wallet_address
-                        ? strtolower(Auth::user()->wallet_address)
-                        : ''
-                );
-
-            const RESUME_KOREKSI_PREPARE_BLOCKCHAIN_URL =
-                "{{ route('dokter.resume-medis.koreksi.prepare-blockchain', $resume->id_resume) }}";
-
-            const RESUME_KOREKSI_STORE_URL =
-                "{{ route('dokter.resume-medis.koreksi.store', $resume->id_resume) }}";
-
-            const RESUME_INDEX_URL =
-                "{{ route('dokter.resume-medis.index') }}";
-
-            const formKoreksiResumeMedis =
-                document.getElementById(
-                    'formKoreksiResumeMedis'
-                );
-
-            const btnSubmitKoreksiResume =
-                document.getElementById(
-                    'btnSubmitKoreksiResume'
-                );
-
-            function showLoading(title, desc) {
-                document
-                    .getElementById('loadingTitle')
-                    .innerText = title;
-
-                document
-                    .getElementById('loadingDesc')
-                    .innerText = desc;
-
-                document
-                    .getElementById('modalLoading')
-                    .classList.remove('hidden');
-
-                document
-                    .getElementById('modalLoading')
-                    .classList.add('flex');
-
-                document.body.style.overflow =
-                    'hidden';
-            }
-
-            function hideLoading() {
-                document
-                    .getElementById('modalLoading')
-                    .classList.replace(
-                        'flex',
-                        'hidden'
-                    );
-
-                document.body.style.overflow = '';
-            }
-
-            function openModal(id) {
-                const modal =
-                    document.getElementById(id);
-
-                if (!modal) {
-                    return;
-                }
-
-                modal.classList.remove('hidden');
-                modal.classList.add('flex');
-
-                document.body.style.overflow =
-                    'hidden';
-            }
-
-            function closeModal(id) {
-                const modal =
-                    document.getElementById(id);
-
-                if (!modal) {
-                    return;
-                }
-
-                modal.classList.replace(
-                    'flex',
-                    'hidden'
-                );
-
-                document.body.style.overflow = '';
-            }
-
-            function showErrorModal(message) {
-                hideLoading();
-
-                document
-                    .getElementById(
-                        'generalErrorMessage'
-                    )
-                    .innerText = message;
-
-                openModal(
-                    'modalGeneralError'
-                );
-            }
-
-            async function validateWalletIdentity(
-                signerAddress
-            ) {
-                if (!REGISTERED_WALLET) {
-                    showErrorModal(
-                        'Akun Anda belum memiliki Wallet Address yang terdaftar. Hubungi Admin.'
-                    );
-
-                    return false;
-                }
-
-                if (
-                    signerAddress.toLowerCase()
-                    !== REGISTERED_WALLET
-                ) {
-                    hideLoading();
-
-                    document
-                        .getElementById(
-                            'mismatchActiveWallet'
-                        )
-                        .innerText = signerAddress;
-
-                    openModal(
-                        'modalWalletMismatch'
-                    );
-
-                    return false;
-                }
-
-                return true;
-            }
-
-            async function fetchContractABI() {
-                try {
-                    const response =
-                        await fetch(
-                            '/contracts/RekamMedis.json'
-                        );
-
-                    if (!response.ok) {
-                        throw new Error(
-                            'Gagal mengambil ABI Smart Contract.'
-                        );
-                    }
-
-                    const data =
-                        await response.json();
-
-                    if (
-                        !data.abi
-                        || !Array.isArray(data.abi)
-                    ) {
-                        throw new Error(
-                            'ABI Smart Contract tidak valid.'
-                        );
-                    }
-
-                    return data.abi;
-
-                } catch (error) {
-                    console.error(
-                        'ABI Error:',
-                        error
-                    );
-
-                    showErrorModal(
-                        'Gagal memuat ABI Smart Contract. Pastikan RekamMedis.json terbaru tersedia di public/contracts.'
-                    );
-
-                    return null;
-                }
-            }
-
-            function handleBlockchainError(error) {
-                console.error(
-                    'Blockchain Error:',
-                    error
-                );
-
-                let errorMsg =
-                    'Terjadi kesalahan yang tidak terduga.';
-
-                if (error?.reason) {
-                    errorMsg = error.reason;
-
-                } else if (
-                    error?.info?.error?.message
-                ) {
-                    errorMsg =
-                        error.info.error.message;
-
-                } else if (
-                    error?.shortMessage
-                ) {
-                    errorMsg =
-                        error.shortMessage;
-
-                } else if (
-                    error?.message
-                ) {
-                    errorMsg =
-                        error.message;
-                }
-
-                if (
-                    error?.code === 'ACTION_REJECTED'
-                    || error?.code === 4001
-                ) {
-                    errorMsg =
-                        'Transaksi dibatalkan oleh Anda melalui MetaMask.';
-                }
-
-                showErrorModal(errorMsg);
-            }
-
-            function pastikanTransaksiBlockchainBerhasil(
-                receipt
-            ) {
-                if (
-                    !receipt
-                    || Number(receipt.status) !== 1
-                ) {
-                    throw new Error(
-                        'Transaksi blockchain gagal. Koreksi Resume Medis tidak disimpan ke database.'
-                    );
-                }
-            }
-
-            /**
-             * Menyiapkan full snapshot versi koreksi.
-             */
-            async function prepareKoreksiResumeBlockchain(
-                walletAddress
-            ) {
-                const formData =
-                    new FormData(
-                        formKoreksiResumeMedis
-                    );
-
-                formData.set(
-                    'wallet_address_dpjp',
-                    walletAddress
-                );
-
-                const response = await fetch(
-                    RESUME_KOREKSI_PREPARE_BLOCKCHAIN_URL,
-                    {
-                        method: 'POST',
-
-                        headers: {
-                            'X-CSRF-TOKEN':
-                                CSRF_TOKEN,
-
-                            'Accept':
-                                'application/json',
-                        },
-
-                        body: formData,
-                    }
-                );
-
-                const data =
-                    await response.json();
-
-                if (
-                    !response.ok
-                    || !data.success
-                ) {
-                    throw new Error(
-                        data.message
-                        || 'Gagal menyiapkan koreksi Resume Medis untuk blockchain.'
-                    );
-                }
-
-                const prepared =
-                    data.data;
-
-                if (
-                    !prepared
-                    || !prepared.no_registrasi
-                    || prepared.versi_sebelumnya === undefined
-                    || prepared.versi_baru === undefined
-                    || !prepared.tx_hash_versi_sebelumnya
-                ) {
-                    throw new Error(
-                        'Parameter koreksi Resume Medis dari backend tidak lengkap.'
-                    );
-                }
-
-                if (
-                    prepared.no_registrasi
-                    !== NO_REGISTRASI
-                ) {
-                    throw new Error(
-                        'Nomor registrasi Resume tidak sesuai.'
-                    );
-                }
-
-                if (
-                    !ethers.isHexString(
-                        prepared
-                            .tx_hash_versi_sebelumnya,
-                        32
-                    )
-                ) {
-                    throw new Error(
-                        'Transaction hash Resume versi sebelumnya tidak valid.'
-                    );
-                }
-
-                return prepared;
-            }
-
-            function buildDataResume(
-                preparedData
-            ) {
-                return {
-                    indikasiDirawat:
-                        preparedData.indikasi_dirawat
-                        ?? '',
-
-                    diagnosaMasuk:
-                        preparedData.diagnosa_masuk
-                        ?? '',
-
-                    ringkasanRiwayatPenyakit:
-                        preparedData
-                            .ringkasan_riwayat_penyakit
-                        ?? '',
-
-                    pemeriksaanFisik:
-                        preparedData.pemeriksaan_fisik
-                        ?? '',
-
-                    labUsgEkgCtg:
-                        preparedData.lab_usg_ekg_ctg
-                        ?? '',
-
-                    alergi:
-                        preparedData.alergi
-                        ?? '',
-
-                    diet:
-                        preparedData.diet
-                        ?? '',
-
-                    instruksiEdukasi:
-                        preparedData.instruksi_edukasi
-                        ?? '',
-
-                    terapiSelamaDirawat:
-                        preparedData
-                            .terapi_selama_dirawat
-                        ?? '',
-
-                    caraPulang:
-                        preparedData.cara_pulang
-                        ?? '',
-
-                    diagnosis:
-                        Array.isArray(
-                            preparedData.diagnosis
-                        )
-                            ? preparedData.diagnosis
-                            : [],
-
-                    tindakan:
-                        Array.isArray(
-                            preparedData.tindakan
-                        )
-                            ? preparedData.tindakan
-                            : [],
-                };
-            }
-
-            async function simpanKoreksiResumeKeBackend(
-                txHash,
-                walletAddress
-            ) {
-                const formData =
-                    new FormData(
-                        formKoreksiResumeMedis
-                    );
-
-                formData.set(
-                    'tx_hash',
-                    txHash
-                );
-
-                formData.set(
-                    'wallet_address_dpjp',
-                    walletAddress
-                );
-
-                const response = await fetch(
-                    RESUME_KOREKSI_STORE_URL,
-                    {
-                        method: 'POST',
-
-                        headers: {
-                            'X-CSRF-TOKEN':
-                                CSRF_TOKEN,
-
-                            'Accept':
-                                'application/json',
-                        },
-
-                        body: formData,
-                    }
-                );
-
-                const data =
-                    await response.json();
-
-                if (
-                    !response.ok
-                    || !data.success
-                ) {
-                    throw new Error(
-                        data.message
-                        || 'Transaksi blockchain berhasil, tetapi koreksi Resume Medis gagal disimpan ke database.'
-                    );
-                }
-
-                return data.data;
-            }
-
-            formKoreksiResumeMedis.addEventListener(
-                'submit',
-                async function (event) {
-                    event.preventDefault();
-
-                    if (!window.ethereum) {
-                        showErrorModal(
-                            'MetaMask tidak terdeteksi di browser Anda.'
-                        );
-
-                        return;
-                    }
-
-                    btnSubmitKoreksiResume.disabled =
-                        true;
-
-                    try {
-                        /*
-                        * LANGKAH 1
-                        */
-                        showLoading(
-                            'Langkah 1/4: Memverifikasi Wallet',
-                            'Menghubungkan MetaMask dan memverifikasi identitas DPJP...'
-                        );
-
-                        const provider =
-                            new ethers.BrowserProvider(
-                                window.ethereum
-                            );
-
-                        const signer =
-                            await provider.getSigner();
-
-                        const walletAddress =
-                            await signer.getAddress();
-
-                        const isWalletValid =
-                            await validateWalletIdentity(
-                                walletAddress
-                            );
-
-                        if (!isWalletValid) {
-                            btnSubmitKoreksiResume.disabled =
-                                false;
-
-                            return;
-                        }
-
-                        /*
-                        * LANGKAH 2
-                        */
-                        showLoading(
-                            'Langkah 2/4: Menyiapkan Koreksi',
-                            'Sistem sedang menyiapkan full snapshot Resume Medis versi baru...'
-                        );
-
-                        const preparedData =
-                            await prepareKoreksiResumeBlockchain(
-                                walletAddress
-                            );
-
-                        const abi =
-                            await fetchContractABI();
-
-                        if (!abi) {
-                            btnSubmitKoreksiResume.disabled =
-                                false;
-
-                            return;
-                        }
-
-                        const contract =
-                            new ethers.Contract(
-                                CONTRACT_ADDRESS,
-                                abi,
-                                signer
-                            );
-
-                        const dataResume =
-                            buildDataResume(
-                                preparedData
-                            );
-
-                        /*
-                        * LANGKAH 3
-                        */
-                        showLoading(
-                            'Langkah 3/4: Konfirmasi Blockchain',
-                            'Mohon setujui transaksi koreksiResume() melalui MetaMask...'
-                        );
-
-                        const tx =
-                            await contract.koreksiResume(
-                                preparedData
-                                    .no_registrasi,
-
-                                BigInt(
-                                    preparedData
-                                        .versi_sebelumnya
-                                ),
-
-                                BigInt(
-                                    preparedData
-                                        .versi_baru
-                                ),
-
-                                preparedData
-                                    .tx_hash_versi_sebelumnya,
-
-                                dataResume
-                            );
-
-                        showLoading(
-                            'Menunggu Konfirmasi Jaringan',
-                            'Koreksi Resume Medis sedang dicatat pada blockchain...'
-                        );
-
-                        const receipt =
-                            await tx.wait();
-
-                        pastikanTransaksiBlockchainBerhasil(
-                            receipt
-                        );
-
-                        /*
-                        * LANGKAH 4
-                        */
-                        showLoading(
-                            'Langkah 4/4: Menyimpan ke Database',
-                            'Blockchain berhasil. Sistem sedang menyimpan versi koreksi dan transaction hash ke database...'
-                        );
-
-                        await simpanKoreksiResumeKeBackend(
-                            tx.hash,
-                            walletAddress
-                        );
-
-                        window.location.href =
-                            RESUME_INDEX_URL;
-
-                    } catch (error) {
-                        btnSubmitKoreksiResume.disabled =
-                            false;
-
-                        handleBlockchainError(
-                            error
-                        );
-                    }
-                }
-            );
-
-            /*
-            |--------------------------------------------------------------------------
-            | DIAGNOSIS / TINDAKAN
-            |--------------------------------------------------------------------------
-            */
+            let selectedDiagnoses =
+                @json($selectedDiagnosisIds->values());
+
+            let selectedTindakans =
+                @json($selectedTindakanIds->values());
 
             function openSelectModal(
                 modalId,
                 searchInputId
             ) {
                 const modal =
-                    document.getElementById(modalId);
+                    document.getElementById(
+                        modalId
+                    );
 
                 const searchInput =
                     document.getElementById(
                         searchInputId
                     );
 
-                modal.classList.remove('hidden');
-                modal.classList.add('flex');
+                if (!modal || !searchInput) {
+                    return;
+                }
+
+                modal.classList.remove(
+                    'hidden'
+                );
+
+                modal.classList.add(
+                    'flex'
+                );
 
                 document.body.style.overflow =
                     'hidden';
@@ -1541,6 +1060,28 @@
                 );
             }
 
+            function closeModal(id) {
+                const modal =
+                    document.getElementById(
+                        id
+                    );
+
+                if (!modal) {
+                    return;
+                }
+
+                modal.classList.remove(
+                    'flex'
+                );
+
+                modal.classList.add(
+                    'hidden'
+                );
+
+                document.body.style.overflow =
+                    '';
+            }
+
             function filterList(
                 inputId,
                 listContainerId,
@@ -1552,20 +1093,25 @@
                         inputId
                     );
 
-                const filter =
-                    input.value.toLowerCase();
-
                 const ul =
                     document.getElementById(
                         listContainerId
                     );
+
+                if (!input || !ul) {
+                    return;
+                }
+
+                const filter =
+                    input.value.toLowerCase();
 
                 const li =
                     ul.getElementsByClassName(
                         itemClassName
                     );
 
-                let hasVisibleItem = false;
+                let hasVisibleItem =
+                    false;
 
                 for (
                     let i = 0;
@@ -1579,12 +1125,13 @@
                     if (
                         txtValue
                             .toLowerCase()
-                            .indexOf(filter) > -1
+                            .includes(filter)
                     ) {
                         li[i].style.display =
                             'flex';
 
-                        hasVisibleItem = true;
+                        hasVisibleItem =
+                            true;
 
                     } else {
                         li[i].style.display =
@@ -1611,7 +1158,8 @@
                 code,
                 name
             ) {
-                id = String(id);
+                id =
+                    String(id);
 
                 const arrayState =
                     type === 'Diagnosis'
@@ -1657,18 +1205,18 @@
                     );
 
                 wrapper.className =
-                    'flex items-center justify-between p-3 bg-white border border-gray-200 rounded-lg shadow-sm';
+                    'flex items-center justify-between rounded-lg border border-outline-variant/20 bg-surface-container-lowest p-3';
 
                 wrapper.id =
                     `item_${type}_${id}`;
 
                 wrapper.innerHTML = `
-                    <div class="flex items-center">
-                        <span class="inline-block px-2 py-1 text-xs font-semibold text-blue-800 bg-blue-100 rounded mr-3">
+                    <div class="flex min-w-0 items-center">
+                        <span class="mr-3 inline-block rounded bg-primary/10 px-2 py-1 text-xs font-semibold text-primary">
                             ${escapeHtml(code)}
                         </span>
 
-                        <span class="text-sm text-gray-700">
+                        <span class="text-sm text-on-surface-variant">
                             ${escapeHtml(name)}
                         </span>
                     </div>
@@ -1681,12 +1229,15 @@
 
                     <button
                         type="button"
-                        onclick="removeFromList('${type}', '${escapeHtml(id)}')"
-                        class="text-red-500 hover:text-red-700 focus:outline-none p-1 bg-red-50 hover:bg-red-100 rounded transition-colors"
+                        onclick="removeFromList(
+                            '${type}',
+                            '${escapeHtml(id)}'
+                        )"
+                        class="ml-3 rounded p-1 text-error transition-colors hover:bg-error-container/30"
                         title="Hapus"
                     >
                         <svg
-                            class="w-4 h-4"
+                            class="h-4 w-4"
                             fill="none"
                             stroke="currentColor"
                             viewBox="0 0 24 24"
@@ -1701,20 +1252,30 @@
                     </button>
                 `;
 
-                document
-                    .getElementById(
+                const container =
+                    document.getElementById(
                         containerId
-                    )
-                    .appendChild(
+                    );
+
+                if (container) {
+                    container.appendChild(
                         wrapper
                     );
+                }
+
+                closeModal(
+                    type === 'Diagnosis'
+                        ? 'modalDiagnosis'
+                        : 'modalTindakan'
+                );
             }
 
             function removeFromList(
                 type,
                 id
             ) {
-                id = String(id);
+                id =
+                    String(id);
 
                 const arrayState =
                     type === 'Diagnosis'
@@ -1727,7 +1288,9 @@
                         : 'emptyTindakanMsg';
 
                 const index =
-                    arrayState.indexOf(id);
+                    arrayState.indexOf(
+                        id
+                    );
 
                 if (index > -1) {
                     arrayState.splice(
@@ -1769,30 +1332,6 @@
                     .replaceAll("'", '&#039;');
             }
 
-            function preloadSelectedItems() {
-                INITIAL_DIAGNOSES.forEach(
-                    function (item) {
-                        addToList(
-                            'Diagnosis',
-                            item.id,
-                            item.code,
-                            item.name
-                        );
-                    }
-                );
-
-                INITIAL_TINDAKANS.forEach(
-                    function (item) {
-                        addToList(
-                            'Tindakan',
-                            item.id,
-                            item.code,
-                            item.name
-                        );
-                    }
-                );
-            }
-
             document.addEventListener(
                 'DOMContentLoaded',
                 function () {
@@ -1810,10 +1349,6 @@
                                             this.dataset.id,
                                             this.dataset.code,
                                             this.dataset.name
-                                        );
-
-                                        closeModal(
-                                            'modalDiagnosis'
                                         );
                                     }
                                 );
@@ -1835,16 +1370,37 @@
                                             this.dataset.code,
                                             this.dataset.name
                                         );
-
-                                        closeModal(
-                                            'modalTindakan'
-                                        );
                                     }
                                 );
                             }
                         );
 
-                    preloadSelectedItems();
+                    /*
+                     * Mencegah klik ganda saat koreksi
+                     * sedang dikirim ke server.
+                     */
+                    const form =
+                        document.getElementById(
+                            'formKoreksiResumeMedis'
+                        );
+
+                    const submitButton =
+                        document.getElementById(
+                            'btnSubmitKoreksiResume'
+                        );
+
+                    if (
+                        form
+                        && submitButton
+                    ) {
+                        form.addEventListener(
+                            'submit',
+                            function () {
+                                submitButton.disabled =
+                                    true;
+                            }
+                        );
+                    }
                 }
             );
         </script>

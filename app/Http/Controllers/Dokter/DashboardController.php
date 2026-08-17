@@ -82,9 +82,9 @@ class DashboardController extends Controller
             )
             ->where(
                 'status_perawatan',
-                'Selesai'
+                'Dirawat'
             )
-            ->doesntHave(
+            ->whereDoesntHave(
                 'resumeMedis'
             )
             ->count();
