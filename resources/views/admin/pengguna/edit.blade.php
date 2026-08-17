@@ -1,6 +1,26 @@
 <x-layouts.app title="Edit Akun Pengguna">
 
     <div class="w-full">
+
+        {{-- Error business rule wallet --}}
+        @if($errors->has('wallet'))
+            <div
+                class="mb-6 flex items-start gap-3 rounded-lg border border-error/20 bg-error-container px-4 py-3 text-error"
+                role="alert"
+            >
+                <span
+                    class="material-symbols-outlined mt-0.5 shrink-0 text-[20px]"
+                    aria-hidden="true"
+                >
+                    error
+                </span>
+
+                <p class="text-sm font-medium leading-relaxed">
+                    {{ $errors->first('wallet') }}
+                </p>
+            </div>
+        @endif
+
         <x-ui.card
             title="Form Edit Akun"
             description="Perbarui profil, kredensial, atau hak akses pengguna."
@@ -38,13 +58,13 @@
                         <x-forms.input
                             name="nip"
                             label="NIP Pegawai"
-                            :value="$pengguna->nip"
+                            :value="old('nip', $pengguna->nip)"
                         />
 
                         <x-forms.input
                             name="nama_lengkap"
                             label="Nama Lengkap & Gelar"
-                            :value="$pengguna->nama_lengkap"
+                            :value="old('nama_lengkap', $pengguna->nama_lengkap)"
                         />
                     </div>
                 </section>
@@ -75,7 +95,7 @@
                             name="email"
                             type="email"
                             label="Alamat Email"
-                            :value="$pengguna->email"
+                            :value="old('email', $pengguna->email)"
                             icon="email"
                         />
 
@@ -89,7 +109,7 @@
                     </div>
                 </section>
 
-                {{-- Hak Akses dan Otoritas --}}
+                {{-- Hak Akses --}}
                 <section aria-labelledby="hak-akses-title">
                     <div class="mb-6 flex items-center gap-3">
                         <span
@@ -101,7 +121,7 @@
                             id="hak-akses-title"
                             class="shrink-0 text-sm font-bold uppercase tracking-wider text-on-surface"
                         >
-                            Hak Akses & Otoritas
+                            Hak Akses Sistem
                         </h3>
 
                         <div
@@ -110,7 +130,20 @@
                         ></div>
                     </div>
 
-                    <div class="grid grid-cols-1 gap-6 md:grid-cols-2">
+                    @php
+                        /*
+                         * Jika perubahan role ditolak karena proteksi wallet,
+                         * tampilkan kembali role yang benar-benar tersimpan.
+                         */
+                        $selectedRole = $errors->has('wallet')
+                            ? $pengguna->getRawRole()
+                            : old(
+                                'role',
+                                $pengguna->getRawRole()
+                            );
+                    @endphp
+
+                    <div class="grid grid-cols-1 gap-6">
                         <x-forms.select
                             name="role"
                             label="Role Akses Sistem"
@@ -118,19 +151,12 @@
                             @foreach($roles as $role)
                                 <option
                                     value="{{ $role }}"
-                                    {{ old('role', $pengguna->getRawRole()) === $role ? 'selected' : '' }}
+                                    {{ $selectedRole === $role ? 'selected' : '' }}
                                 >
                                     {{ $role }}
                                 </option>
                             @endforeach
                         </x-forms.select>
-
-                        <x-forms.input
-                            name="wallet_address"
-                            label="Wallet Address"
-                            :value="$pengguna->wallet_address"
-                            placeholder="0x..."
-                        />
                     </div>
 
                     <div
@@ -144,8 +170,9 @@
                         </span>
 
                         <p class="text-xs leading-relaxed text-on-surface-variant">
-                            Wallet Address hanya diperlukan bagi role Perawat, DPJP, Kepala Ruangan,
-                            dan Kepala Rekam Medis untuk penandatanganan Blockchain.
+                            Wallet blockchain tidak dapat diubah melalui halaman
+                            Kelola Pengguna. Kepala Ruangan mengajukan wallet melalui
+                            halaman Profil dan pengajuannya diproses oleh Admin.
                         </p>
                     </div>
                 </section>

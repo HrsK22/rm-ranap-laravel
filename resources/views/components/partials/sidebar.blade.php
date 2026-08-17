@@ -120,6 +120,28 @@
                 <span class="text-sm">Kelola Pengguna</span>
             </x-ui.nav-link>
 
+            <x-ui.nav-link
+                href="{{ route('admin.otorisasi-wallet.index') }}"
+                :active="request()->is('admin/otorisasi-wallet*')"
+            >
+                <svg
+                    class="mr-3 h-5 w-5 shrink-0"
+                    fill="none"
+                    stroke="currentColor"
+                    viewBox="0 0 24 24"
+                    aria-hidden="true"
+                >
+                    <path
+                        stroke-linecap="round"
+                        stroke-linejoin="round"
+                        stroke-width="2"
+                        d="M12 11c0-1.105.895-2 2-2h5a2 2 0 012 2v6a2 2 0 01-2 2h-5a2 2 0 01-2-2v-6zm2-2V7a3 3 0 10-6 0v4m0 0H5a2 2 0 00-2 2v6a2 2 0 002 2h7"
+                    />
+                </svg>
+
+                <span class="text-sm">Otorisasi Wallet</span>
+            </x-ui.nav-link>
+
             <div class="pb-1 pt-4">
                 <p class="px-4 py-2 text-[10px] font-bold uppercase tracking-[0.16em] text-teal-100/40">
                     Fasilitas RS

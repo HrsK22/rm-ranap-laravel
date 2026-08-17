@@ -37,12 +37,14 @@
                         <x-forms.input
                             name="nip"
                             label="NIP Pegawai"
+                            :value="old('nip')"
                             placeholder="Contoh: PRW-002, DOK-005"
                         />
 
                         <x-forms.input
                             name="nama_lengkap"
                             label="Nama Lengkap & Gelar"
+                            :value="old('nama_lengkap')"
                             placeholder="Contoh: dr. Budi Santoso, Sp.PD"
                         />
                     </div>
@@ -74,6 +76,7 @@
                             name="email"
                             type="email"
                             label="Alamat Email"
+                            :value="old('email')"
                             placeholder="email@rsx.com"
                             icon="email"
                         />
@@ -88,7 +91,7 @@
                     </div>
                 </section>
 
-                {{-- Hak Akses dan Otoritas --}}
+                {{-- Hak Akses --}}
                 <section aria-labelledby="hak-akses-title">
                     <div class="mb-6 flex items-center gap-3">
                         <span
@@ -100,7 +103,7 @@
                             id="hak-akses-title"
                             class="shrink-0 text-sm font-bold uppercase tracking-wider text-on-surface"
                         >
-                            Hak Akses & Otoritas
+                            Hak Akses Sistem
                         </h3>
 
                         <div
@@ -109,7 +112,7 @@
                         ></div>
                     </div>
 
-                    <div class="grid grid-cols-1 gap-6 md:grid-cols-2">
+                    <div class="grid grid-cols-1 gap-6">
                         <x-forms.select
                             name="role"
                             label="Role Akses Sistem"
@@ -121,18 +124,12 @@
                             @foreach($roles as $role)
                                 <option
                                     value="{{ $role }}"
-                                    {{ old('role') == $role ? 'selected' : '' }}
+                                    {{ old('role') === $role ? 'selected' : '' }}
                                 >
                                     {{ $role }}
                                 </option>
                             @endforeach
                         </x-forms.select>
-
-                        <x-forms.input
-                            name="wallet_address"
-                            label="Wallet Address"
-                            placeholder="0x..."
-                        />
                     </div>
 
                     <div
@@ -146,8 +143,9 @@
                         </span>
 
                         <p class="text-xs leading-relaxed text-on-surface-variant">
-                            Wallet Address hanya diperlukan bagi role Perawat, DPJP, Kepala Ruangan,
-                            dan Kepala Rekam Medis untuk penandatanganan Blockchain.
+                            Wallet blockchain tidak diatur pada saat pembuatan akun.
+                            Kepala Ruangan dapat mengajukan wallet melalui halaman Profil
+                            setelah akun berhasil dibuat.
                         </p>
                     </div>
                 </section>

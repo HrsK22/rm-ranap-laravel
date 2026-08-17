@@ -3,6 +3,7 @@
 namespace App\Http\Requests\Pengguna;
 
 use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Validation\Rule;
 
 class UpdatePenggunaRequest extends FormRequest
 {
@@ -13,24 +14,53 @@ class UpdatePenggunaRequest extends FormRequest
 
     public function rules(): array
     {
-        $user = $this->route('pengguna'); // Mengambil instance model dari route parameter
+        $user = $this->route('pengguna');
 
         return [
-            'nip' => ['required', 'string', 'max:255', 'unique:users,nip,' . $user->id_user . ',id_user'],
-            'nama_lengkap' => ['required', 'string', 'max:255'],
-            'email' => ['required', 'string', 'email', 'max:255', 'unique:users,email,' . $user->id_user . ',id_user'],
-            'password' => ['nullable', 'string', 'min:8'], // Password opsional saat update
-            'role' => ['required', 'in:Admin,Admisi,Perawat,DPJP,Kepala Ruangan,Kepala Rekam Medis'],
-            'wallet_address' => ['nullable', 'string', 'max:255', 'unique:users,wallet_address,' . $user->id_user . ',id_user'],
+            'nip' => [
+                'required',
+                'string',
+                'max:255',
+                Rule::unique('users', 'nip')
+                    ->ignore($user->id_user, 'id_user'),
+            ],
+
+            'nama_lengkap' => [
+                'required',
+                'string',
+                'max:255',
+            ],
+
+            'email' => [
+                'required',
+                'string',
+                'email',
+                'max:255',
+                Rule::unique('users', 'email')
+                    ->ignore($user->id_user, 'id_user'),
+            ],
+
+            'password' => [
+                'nullable',
+                'string',
+                'min:8',
+            ],
+
+            'role' => [
+                'required',
+                'in:Admin,Admisi,Perawat,DPJP,Kepala Ruangan,Kepala Rekam Medis',
+            ],
         ];
     }
 
     public function messages(): array
     {
         return [
-            'nip.unique' => 'NIP ini sudah terdaftar.',
-            'email.unique' => 'Alamat email ini sudah terdaftar.',
-            'wallet_address.unique' => 'Wallet address ini sudah digunakan oleh akun lain.',
+            'nip.unique' =>
+                'NIP ini sudah terdaftar.',
+
+            'email.unique' =>
+                'Alamat email ini sudah terdaftar.',
         ];
     }
 }

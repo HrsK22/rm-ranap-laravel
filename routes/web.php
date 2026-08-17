@@ -5,6 +5,7 @@ use App\Http\Controllers\Admin\DiagnosisController;
 use App\Http\Controllers\Admin\KasurController;
 use App\Http\Controllers\Admin\KelasController;
 use App\Http\Controllers\Admin\PenggunaController;
+use App\Http\Controllers\Admin\OtorisasiWalletController;
 use App\Http\Controllers\Admin\RuanganController;
 use App\Http\Controllers\Admin\TindakanController;
 use App\Http\Controllers\Admisi\DashboardController as AdmisiDashboardController;
@@ -143,6 +144,26 @@ Route::middleware('auth')->group(function () {
             )->parameters([
                 'pengguna' => 'pengguna',
             ]);
+
+            Route::get(
+                'otorisasi-wallet',
+                [OtorisasiWalletController::class, 'index']
+            )->name('otorisasi-wallet.index');
+
+            Route::patch(
+                'otorisasi-wallet/{pengajuanWallet}/reject',
+                [OtorisasiWalletController::class, 'reject']
+            )->name('otorisasi-wallet.reject');
+
+            Route::patch(
+                'otorisasi-wallet/{pengajuanWallet}/approve',
+                [OtorisasiWalletController::class, 'approve']
+            )->name('otorisasi-wallet.approve');
+
+            Route::patch(
+                'otorisasi-wallet/{karu}/revoke',
+                [OtorisasiWalletController::class, 'revoke']
+            )->name('otorisasi-wallet.revoke');
         });
 
     /*
