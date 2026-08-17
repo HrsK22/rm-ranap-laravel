@@ -4,158 +4,87 @@ namespace App\Services\Cppt;
 
 use App\DTOs\Cppt\CpptDTO;
 use App\Models\Cppt;
-use App\Models\User;
 use Illuminate\Support\Facades\DB;
 use RuntimeException;
 
 class KoreksiCpptService
 {
+    /**
+     * Memastikan versi CPPT masih dapat dikoreksi.
+     */
     public function pastikanCpptSiapDikoreksi(
         Cppt $cppt
     ): void {
-        if (empty($cppt->tx_hash)) {
-            throw new RuntimeException(
-                'CPPT belum tercatat di blockchain sehingga belum dapat dikoreksi.'
-            );
-        }
-
         if (!$cppt->isAktif()) {
             throw new RuntimeException(
                 'Versi CPPT ini sudah tidak aktif.'
             );
         }
 
-        $this->pastikanPendaftaranBelumFinal(
+        $cppt->loadMissing([
+            'pendaftaran',
+        ]);
+
+        if (!$cppt->pendaftaran) {
+            throw new RuntimeException(
+                'Data pendaftaran CPPT tidak ditemukan.'
+            );
+        }
+
+        if (
+            !in_array(
+                $cppt->pendaftaran->status_perawatan,
+                [
+                    'Dirawat',
+                    'Selesai',
+                ],
+                true
+            )
+        ) {
+            throw new RuntimeException(
+                'CPPT tidak dapat dikoreksi karena pendaftaran pasien tidak aktif.'
+            );
+        }
+
+        $this->pastikanRekamMedisBelumDikunci(
             $cppt->id_pendaftaran
         );
     }
 
     /**
-     * Menyiapkan full snapshot CPPT versi baru
-     * untuk transaksi koreksiCPPT().
+     * Membuat versi koreksi CPPT langsung di MySQL.
+     *
+     * Versi lama dinonaktifkan dan versi baru menjadi
+     * versi aktif. Versi koreksi wajib diverifikasi
+     * ulang oleh DPJP.
      */
-    public function prepareBlockchain(
+    public function koreksi(
         Cppt $cpptAsal,
-        CpptDTO $dto,
-        User $user,
-        string $walletAddressPerawat
-    ): array {
-        $this->pastikanCpptSiapDikoreksi(
-            $cpptAsal
-        );
-
-        $this->ensureWalletMatchesUser(
-            idUser:
-                (int) $user->getKey(),
-
-            walletAddress:
-                $walletAddressPerawat
-        );
-
-        $cpptAsal->loadMissing([
-            'pendaftaran',
-        ]);
-
-        if (!$cpptAsal->pendaftaran) {
-            throw new RuntimeException(
-                'Data pendaftaran CPPT asal tidak ditemukan.'
-            );
-        }
-
-        $versiSebelumnya =
-            (int) $cpptAsal->versi;
-
-        $versiBaru =
-            $versiSebelumnya + 1;
-
-        /*
-         * Contract menyimpan full snapshot.
-         * Jika suatu nilai tidak diberikan pada DTO,
-         * gunakan nilai dari versi sebelumnya.
-         */
-        return [
-            'no_registrasi' =>
-                $cpptAsal
-                    ->pendaftaran
-                    ->no_registrasi,
-
-            'cppt_ke' =>
-                (int) $cpptAsal->cppt_ke,
-
-            'versi_sebelumnya' =>
-                $versiSebelumnya,
-
-            'versi_baru' =>
-                $versiBaru,
-
-            'tx_hash_versi_sebelumnya' =>
-                $cpptAsal->tx_hash,
-
-            'waktu_catatan' =>
-                $dto->waktu_catatan,
-
-            'subjektif' =>
-                $dto->subjektif
-                    ?? $cpptAsal->subjektif
-                    ?? '',
-
-            'objektif' =>
-                $dto->objektif
-                    ?? $cpptAsal->objektif
-                    ?? '',
-
-            'asesmen' =>
-                $dto->asesmen
-                    ?? $cpptAsal->asesmen
-                    ?? '',
-
-            'plan' =>
-                $dto->plan
-                    ?? $cpptAsal->plan
-                    ?? '',
-
-            'instruksi' =>
-                $dto->instruksi
-                    ?? $cpptAsal->instruksi
-                    ?? '',
-        ];
-    }
-
-    /**
-     * Menyimpan versi koreksi setelah transaksi
-     * koreksiCPPT() berhasil di blockchain.
-     */
-    public function simpanSetelahBlockchain(
-        Cppt $cpptAsal,
-        CpptDTO $dto,
-        string $walletAddressPerawat,
-        string $txHash
+        CpptDTO $dto
     ): Cppt {
-        if (trim($txHash) === '') {
+        if (!$dto->is_koreksi) {
             throw new RuntimeException(
-                'Transaction hash koreksi wajib tersedia.'
+                'Data yang dikirim bukan merupakan koreksi CPPT.'
             );
         }
 
-        $this->ensureWalletMatchesUser(
-            idUser:
-                $dto->id_user,
-
-            walletAddress:
-                $walletAddressPerawat
-        );
+        if (
+            (int) $dto->cppt_id_asal
+            !== (int) $cpptAsal->id_cppt
+        ) {
+            throw new RuntimeException(
+                'Data CPPT asal tidak sesuai.'
+            );
+        }
 
         return DB::transaction(
             function () use (
                 $cpptAsal,
-                $dto,
-                $walletAddressPerawat,
-                $txHash
+                $dto
             ) {
                 /*
-                 * Ambil ulang row dan lock supaya versi yang
-                 * dikoreksi benar-benar masih merupakan
-                 * versi aktif ketika penyimpanan dilakukan.
+                 * Lock versi CPPT asal agar dua proses koreksi
+                 * tidak dapat berjalan bersamaan.
                  */
                 $cpptAktif = Cppt::query()
                     ->where(
@@ -169,13 +98,31 @@ class KoreksiCpptService
                     $cpptAktif
                 );
 
+                if (
+                    (int) $dto->id_pendaftaran
+                    !== (int) $cpptAktif->id_pendaftaran
+                ) {
+                    throw new RuntimeException(
+                        'Data pendaftaran koreksi CPPT tidak sesuai.'
+                    );
+                }
+
                 $versiBaru =
                     ((int) $cpptAktif->versi) + 1;
 
+                /*
+                 * Versi sebelumnya tetap disimpan sebagai
+                 * riwayat, tetapi tidak lagi menjadi versi aktif.
+                 */
                 $cpptAktif->update([
                     'is_active' => false,
                 ]);
 
+                /*
+                 * Setiap versi koreksi merupakan full snapshot.
+                 * Nilai yang tidak diubah menggunakan data dari
+                 * versi sebelumnya.
+                 */
                 $cpptKoreksi = Cppt::create([
                     'id_pendaftaran' =>
                         $cpptAktif->id_pendaftaran,
@@ -195,9 +142,6 @@ class KoreksiCpptService
                     'waktu_catatan' =>
                         $dto->waktu_catatan,
 
-                    /*
-                     * Setiap versi merupakan full snapshot.
-                     */
                     'subjektif' =>
                         $dto->subjektif
                             ?? $cpptAktif->subjektif,
@@ -224,93 +168,95 @@ class KoreksiCpptService
                     'cppt_id_asal' =>
                         $cpptAktif->id_cppt,
 
-                    'tx_hash' =>
-                        $txHash,
-
-                    'wallet_address_perawat' =>
-                        $walletAddressPerawat,
-
                     /*
-                     * Versi koreksi wajib diverifikasi
-                     * ulang oleh DPJP.
+                     * Versi koreksi belum diverifikasi DPJP,
+                     * sehingga wajib melalui verifikasi ulang.
                      */
-                    'verified_by' =>
+                    'verified_by_dpjp' =>
                         null,
 
-                    'verified_at' =>
-                        null,
-
-                    'is_verified_dpjp' =>
-                        false,
-
-                    'wallet_address_dpjp' =>
-                        null,
-
-                    'tx_hash_verif_dpjp' =>
+                    'verified_at_dpjp' =>
                         null,
                 ]);
 
                 /*
-                 * Jika sebelumnya sudah diverifikasi Karu,
-                 * koreksi mengembalikan current state ke ACTIVE.
-                 *
-                 * Histori verifikasi Karu tetap berada pada
-                 * riwayat_verifikasi_rekam_medis.
+                 * Jika keseluruhan rekam medis sebelumnya sudah
+                 * diverifikasi DPJP, perubahan data klinis
+                 * membatalkan verifikasi tersebut.
                  */
-                $this->resetValidasiKaruJikaSudahPending(
-                    $cpptAktif->id_pendaftaran
-                );
+                $this
+                    ->resetVerifikasiRekamMedisDpjpJikaAda(
+                        $cpptAktif->id_pendaftaran
+                    );
 
                 return $cpptKoreksi;
             }
         );
     }
 
-    private function pastikanPendaftaranBelumFinal(
+    /**
+     * Koreksi tidak diperbolehkan ketika finalisasi blockchain
+     * sedang berlangsung atau telah selesai.
+     */
+    private function pastikanRekamMedisBelumDikunci(
         int $idPendaftaran
     ): void {
-        $statusBlockchain = DB::table(
+        $rekamMedis = DB::table(
             'rekam_medis_blockchains'
         )
             ->where(
                 'id_pendaftaran',
                 $idPendaftaran
             )
-            ->whereNull(
-                'deleted_at'
-            )
-            ->value(
-                'status_blockchain'
-            );
+            ->first([
+                'status_finalisasi',
+                'locked_at',
+            ]);
+
+        if (!$rekamMedis) {
+            return;
+        }
 
         if (
-            $statusBlockchain === 'finalized'
+            $rekamMedis->status_finalisasi !== 'idle'
+            || $rekamMedis->locked_at !== null
         ) {
             throw new RuntimeException(
-                'Dokumen sudah difinalisasi, koreksi tidak dapat dilakukan.'
+                'CPPT tidak dapat dikoreksi karena rekam medis sedang atau sudah difinalisasi.'
             );
         }
     }
 
-    private function resetValidasiKaruJikaSudahPending(
+    /**
+     * Perubahan CPPT setelah verifikasi keseluruhan oleh DPJP
+     * membuat verifikasi tersebut tidak lagi berlaku.
+     *
+     * Riwayat verifikasi tetap disimpan pada tabel riwayat,
+     * sedangkan current state dikembalikan menjadi belum
+     * diverifikasi.
+     */
+    private function resetVerifikasiRekamMedisDpjpJikaAda(
         int $idPendaftaran
     ): void {
-        $statusBlockchain = DB::table(
+        $rekamMedis = DB::table(
             'rekam_medis_blockchains'
         )
             ->where(
                 'id_pendaftaran',
                 $idPendaftaran
             )
-            ->whereNull(
-                'deleted_at'
-            )
-            ->value(
-                'status_blockchain'
-            );
+            ->first([
+                'verified_by_dpjp',
+                'verified_at_dpjp',
+            ]);
+
+        if (!$rekamMedis) {
+            return;
+        }
 
         if (
-            $statusBlockchain !== 'pending_krm'
+            $rekamMedis->verified_by_dpjp === null
+            && $rekamMedis->verified_at_dpjp === null
         ) {
             return;
         }
@@ -322,56 +268,15 @@ class KoreksiCpptService
                 'id_pendaftaran',
                 $idPendaftaran
             )
-            ->whereNull(
-                'deleted_at'
-            )
             ->update([
-                'status_blockchain' =>
-                    'active',
-
-                'wallet_karu' =>
+                'verified_by_dpjp' =>
                     null,
 
-                'tx_hash_karu' =>
-                    null,
-
-                'verified_at_karu' =>
+                'verified_at_dpjp' =>
                     null,
 
                 'updated_at' =>
                     now(),
             ]);
-    }
-
-    private function ensureWalletMatchesUser(
-        int $idUser,
-        ?string $walletAddress
-    ): void {
-        $user = User::findOrFail(
-            $idUser
-        );
-
-        if (empty($walletAddress)) {
-            throw new RuntimeException(
-                'Wallet address wajib dikirim.'
-            );
-        }
-
-        if (empty($user->wallet_address)) {
-            throw new RuntimeException(
-                'User belum memiliki wallet address terdaftar.'
-            );
-        }
-
-        if (
-            strtolower($walletAddress)
-            !== strtolower(
-                $user->wallet_address
-            )
-        ) {
-            throw new RuntimeException(
-                'Wallet address tidak sesuai dengan akun Perawat.'
-            );
-        }
     }
 }

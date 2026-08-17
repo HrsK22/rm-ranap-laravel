@@ -14,26 +14,34 @@ class StoreCpptRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'waktu_catatan' => ['required', 'date'],
-            'subjektif' => ['required', 'string'],
-            'objektif' => ['required', 'string'],
-            'asesmen' => ['required', 'string'],
-            'plan' => ['required', 'string'],
-            'instruksi' => ['nullable', 'string'],
-
-            'tx_hash' => [
+            'waktu_catatan' => [
                 'required',
-                'string',
-                'size:66',
-                'regex:/^0x[a-fA-F0-9]{64}$/',
-                'unique:cppts,tx_hash',
+                'date',
             ],
 
-            'wallet_address_perawat' => [
+            'subjektif' => [
                 'required',
                 'string',
-                'size:42',
-                'regex:/^0x[a-fA-F0-9]{40}$/',
+            ],
+
+            'objektif' => [
+                'required',
+                'string',
+            ],
+
+            'asesmen' => [
+                'required',
+                'string',
+            ],
+
+            'plan' => [
+                'required',
+                'string',
+            ],
+
+            'instruksi' => [
+                'nullable',
+                'string',
             ],
         ];
     }
@@ -41,22 +49,38 @@ class StoreCpptRequest extends FormRequest
     public function messages(): array
     {
         return [
-            'waktu_catatan.required' => 'Waktu catatan wajib diisi.',
-            'waktu_catatan.date' => 'Format waktu catatan tidak valid.',
+            'waktu_catatan.required' =>
+                'Waktu catatan wajib diisi.',
 
-            'subjektif.required' => 'Subjektif wajib diisi.',
-            'objektif.required' => 'Objektif wajib diisi.',
-            'asesmen.required' => 'Asesmen wajib diisi.',
-            'plan.required' => 'Plan wajib diisi.',
+            'waktu_catatan.date' =>
+                'Format waktu catatan tidak valid.',
 
-            'tx_hash.required' => 'Transaction hash wajib dikirim.',
-            'tx_hash.size' => 'Transaction hash harus berjumlah 66 karakter.',
-            'tx_hash.regex' => 'Format transaction hash tidak valid.',
-            'tx_hash.unique' => 'Transaction hash CPPT sudah pernah tercatat.',
+            'subjektif.required' =>
+                'Subjektif wajib diisi.',
 
-            'wallet_address_perawat.required' => 'Wallet address Perawat wajib dikirim.',
-            'wallet_address_perawat.size' => 'Wallet address harus berjumlah 42 karakter.',
-            'wallet_address_perawat.regex' => 'Format wallet address Perawat tidak valid.',
+            'subjektif.string' =>
+                'Subjektif harus berupa teks.',
+
+            'objektif.required' =>
+                'Objektif wajib diisi.',
+
+            'objektif.string' =>
+                'Objektif harus berupa teks.',
+
+            'asesmen.required' =>
+                'Asesmen wajib diisi.',
+
+            'asesmen.string' =>
+                'Asesmen harus berupa teks.',
+
+            'plan.required' =>
+                'Plan wajib diisi.',
+
+            'plan.string' =>
+                'Plan harus berupa teks.',
+
+            'instruksi.string' =>
+                'Instruksi harus berupa teks.',
         ];
     }
 }

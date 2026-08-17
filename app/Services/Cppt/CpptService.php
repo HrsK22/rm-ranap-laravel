@@ -5,10 +5,8 @@ namespace App\Services\Cppt;
 use App\DTOs\Cppt\CpptDTO;
 use App\Models\Cppt;
 use App\Models\Pendaftaran;
-use App\Models\User;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Pagination\LengthAwarePaginator;
-use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use RuntimeException;
 
@@ -27,7 +25,10 @@ class CpptService
             ])
             ->whereIn(
                 'status_perawatan',
-                ['Dirawat', 'Selesai']
+                [
+                    'Dirawat',
+                    'Selesai',
+                ]
             )
             ->where(function ($query) {
                 $query
@@ -42,25 +43,6 @@ class CpptService
                             )
                             ->whereHas('cppts');
                     });
-            })
-            ->where(function ($query) {
-                $query
-                    ->whereDoesntHave(
-                        'rekamMedisBlockchain'
-                    )
-                    ->orWhereHas(
-                        'rekamMedisBlockchain',
-                        function ($q) {
-                            $q->whereIn(
-                                'status_blockchain',
-                                [
-                                    'active',
-                                    'pending_krm',
-                                    'finalized',
-                                ]
-                            );
-                        }
-                    );
             })
             ->orderByRaw(
                 "FIELD(status_perawatan, 'Dirawat', 'Selesai')"
@@ -193,81 +175,20 @@ class CpptService
         );
 
         return [
-            'pendaftaran' => $pendaftaran,
+            'pendaftaran' =>
+                $pendaftaran,
         ];
     }
 
     /**
-     * Menyiapkan data yang akan dikirim ke
-     * smart contract melalui catatCPPT().
+     * Menyimpan CPPT baru langsung ke MySQL.
+     *
+     * CPPT operasional belum dikirim ke blockchain.
+     * Data final baru akan dicatat ke blockchain
+     * pada finalisasi rekam medis oleh Kepala Ruangan.
      */
-    public function prepareBlockchain(
-        CpptDTO $dto,
-        string $walletAddressPerawat
-    ): array {
-        if ($dto->is_koreksi) {
-            throw new RuntimeException(
-                'Alur koreksi CPPT harus menggunakan KoreksiCpptService.'
-            );
-        }
-
-        $pendaftaran = Pendaftaran::with([
-            'resumeMedis',
-        ])->findOrFail(
-            $dto->id_pendaftaran
-        );
-
-        $this->ensureCanCreateCppt(
-            $pendaftaran
-        );
-
-        $this->ensureWalletMatchesUser(
-            idUser: $dto->id_user,
-            walletAddress: $walletAddressPerawat
-        );
-
-        $cpptKe = $this->getNextCpptKe(
-            $pendaftaran->id_pendaftaran
-        );
-
-        return [
-            'no_registrasi' =>
-                $pendaftaran->no_registrasi,
-
-            'cppt_ke' =>
-                $cpptKe,
-
-            'versi' =>
-                1,
-
-            'waktu_catatan' =>
-                $dto->waktu_catatan,
-
-            'subjektif' =>
-                $dto->subjektif ?? '',
-
-            'objektif' =>
-                $dto->objektif ?? '',
-
-            'asesmen' =>
-                $dto->asesmen ?? '',
-
-            'plan' =>
-                $dto->plan ?? '',
-
-            'instruksi' =>
-                $dto->instruksi ?? '',
-        ];
-    }
-
-    /**
-     * Menyimpan CPPT ke MySQL setelah transaksi
-     * catatCPPT() berhasil.
-     */
-    public function createAfterBlockchain(
-        CpptDTO $dto,
-        string $walletAddressPerawat,
-        string $txHash
+    public function create(
+        CpptDTO $dto
     ): Cppt {
         if ($dto->is_koreksi) {
             throw new RuntimeException(
@@ -275,26 +196,11 @@ class CpptService
             );
         }
 
-        if (trim($txHash) === '') {
-            throw new RuntimeException(
-                'Transaction hash wajib tersedia sebelum CPPT disimpan.'
-            );
-        }
-
-        $this->ensureWalletMatchesUser(
-            idUser: $dto->id_user,
-            walletAddress: $walletAddressPerawat
-        );
-
         return DB::transaction(
-            function () use (
-                $dto,
-                $walletAddressPerawat,
-                $txHash
-            ) {
+            function () use ($dto) {
                 /*
-                 * Lock pendaftaran untuk menghindari dua
-                 * proses penyimpanan CPPT berjalan bersamaan.
+                 * Lock pendaftaran agar dua proses pembuatan
+                 * CPPT tidak mendapatkan nomor CPPT yang sama.
                  */
                 $pendaftaran = Pendaftaran::query()
                     ->where(
@@ -352,25 +258,13 @@ class CpptService
                     'cppt_id_asal' =>
                         null,
 
-                    'tx_hash' =>
-                        $txHash,
-
-                    'wallet_address_perawat' =>
-                        $walletAddressPerawat,
-
-                    'verified_by' =>
+                    /*
+                     * CPPT baru belum diverifikasi DPJP.
+                     */
+                    'verified_by_dpjp' =>
                         null,
 
-                    'verified_at' =>
-                        null,
-
-                    'is_verified_dpjp' =>
-                        false,
-
-                    'wallet_address_dpjp' =>
-                        null,
-
-                    'tx_hash_verif_dpjp' =>
+                    'verified_at_dpjp' =>
                         null,
                 ]);
             }
@@ -404,94 +298,6 @@ class CpptService
         ];
     }
 
-    public function verifyByDpjpBlockchain(
-        Pendaftaran $pendaftaran,
-        Cppt $cppt,
-        int $idDpjp,
-        string $walletAddressDpjp,
-        string $txHashVerifDpjp
-    ): Cppt {
-        $this->ensureDpjpCanAccessPendaftaran(
-            $pendaftaran,
-            $idDpjp
-        );
-
-        $this->ensureBlockchainStatusActiveOrEmpty(
-            idPendaftaran:
-                $pendaftaran->id_pendaftaran,
-
-            message:
-                'CPPT tidak dapat diverifikasi karena dokumen sudah divalidasi atau dikunci.'
-        );
-
-        if (
-            (int) $cppt->id_pendaftaran
-            !== (int) $pendaftaran->id_pendaftaran
-        ) {
-            throw new RuntimeException(
-                'Data CPPT tidak sesuai dengan pendaftaran.'
-            );
-        }
-
-        if (!$cppt->isAktif()) {
-            throw new RuntimeException(
-                'Versi CPPT ini sudah tidak aktif.'
-            );
-        }
-
-        if (empty($cppt->tx_hash)) {
-            throw new RuntimeException(
-                'CPPT belum tercatat di blockchain oleh Perawat.'
-            );
-        }
-
-        if (
-            $cppt->is_verified_dpjp
-            || $cppt->verified_by !== null
-        ) {
-            throw new RuntimeException(
-                'Catatan CPPT sudah diverifikasi sebelumnya.'
-            );
-        }
-
-        $this->ensureWalletMatchesUser(
-            idUser: $idDpjp,
-            walletAddress: $walletAddressDpjp
-        );
-
-        if (
-            !empty($cppt->wallet_address_perawat)
-            && strtolower(
-                $cppt->wallet_address_perawat
-            ) === strtolower(
-                $walletAddressDpjp
-            )
-        ) {
-            throw new RuntimeException(
-                'Perawat pembuat CPPT tidak boleh memverifikasi CPPT sendiri.'
-            );
-        }
-
-        $cppt->update([
-            'verified_by' =>
-                $idDpjp,
-
-            'verified_at' =>
-                Carbon::now(),
-
-            'is_verified_dpjp' =>
-                true,
-
-            'wallet_address_dpjp' =>
-                $walletAddressDpjp,
-
-            'tx_hash_verif_dpjp' =>
-                $txHashVerifDpjp,
-        ]);
-
-        return $cppt->refresh();
-    }
-
     private function getNextCpptKe(
         int $idPendaftaran
     ): int {
@@ -508,14 +314,30 @@ class CpptService
     private function ensureCanCreateCppt(
         Pendaftaran $pendaftaran
     ): void {
-        $this->ensureBlockchainStatusActiveOrEmpty(
+        /*
+         * CPPT baru hanya dapat ditambahkan selama pasien
+         * masih berada dalam masa perawatan.
+         */
+        if (
+            $pendaftaran->status_perawatan
+            !== 'Dirawat'
+        ) {
+            throw new RuntimeException(
+                'CPPT tidak dapat ditambahkan karena perawatan pasien sudah selesai.'
+            );
+        }
+
+        $this->ensureRekamMedisBelumDikunci(
             idPendaftaran:
                 $pendaftaran->id_pendaftaran,
 
             message:
-                'CPPT tidak dapat ditambahkan karena dokumen sudah divalidasi atau dikunci.'
+                'CPPT tidak dapat ditambahkan karena rekam medis sedang atau sudah difinalisasi.'
         );
 
+        /*
+         * Resume menandakan tahap pencatatan CPPT telah selesai.
+         */
         if (
             $pendaftaran
                 ->resumeMedis()
@@ -527,62 +349,36 @@ class CpptService
         }
     }
 
-    private function ensureBlockchainStatusActiveOrEmpty(
+    /**
+     * Mencegah perubahan data operasional ketika proses
+     * finalisasi blockchain sedang berlangsung atau selesai.
+     */
+    private function ensureRekamMedisBelumDikunci(
         int $idPendaftaran,
         string $message
     ): void {
-        $statusBlockchain = DB::table(
+        $rekamMedis = DB::table(
             'rekam_medis_blockchains'
         )
             ->where(
                 'id_pendaftaran',
                 $idPendaftaran
             )
-            ->whereNull(
-                'deleted_at'
-            )
-            ->value(
-                'status_blockchain'
-            );
+            ->first([
+                'status_finalisasi',
+                'locked_at',
+            ]);
+
+        if (!$rekamMedis) {
+            return;
+        }
 
         if (
-            $statusBlockchain !== null
-            && $statusBlockchain !== 'active'
+            $rekamMedis->status_finalisasi !== 'idle'
+            || $rekamMedis->locked_at !== null
         ) {
             throw new RuntimeException(
                 $message
-            );
-        }
-    }
-
-    private function ensureWalletMatchesUser(
-        int $idUser,
-        ?string $walletAddress
-    ): void {
-        $user = User::findOrFail(
-            $idUser
-        );
-
-        if (empty($walletAddress)) {
-            throw new RuntimeException(
-                'Wallet address wajib dikirim.'
-            );
-        }
-
-        if (empty($user->wallet_address)) {
-            throw new RuntimeException(
-                'User belum memiliki wallet address terdaftar.'
-            );
-        }
-
-        if (
-            strtolower($walletAddress)
-            !== strtolower(
-                $user->wallet_address
-            )
-        ) {
-            throw new RuntimeException(
-                'Wallet address tidak sesuai dengan akun pengguna.'
             );
         }
     }

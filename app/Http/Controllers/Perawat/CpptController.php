@@ -4,10 +4,8 @@ namespace App\Http\Controllers\Perawat;
 
 use App\DTOs\Cppt\CpptDTO;
 use App\Http\Controllers\Controller;
-use App\Http\Requests\Cppt\PrepareCpptBlockchainRequest;
-use App\Http\Requests\Cppt\PrepareKoreksiCpptBlockchainRequest;
 use App\Http\Requests\Cppt\StoreCpptRequest;
-use App\Http\Requests\Cppt\StoreKoreksiCpptBlockchainRequest;
+use App\Http\Requests\Cppt\StoreKoreksiCpptRequest;
 use App\Models\Cppt;
 use App\Models\Pendaftaran;
 use App\Services\Cppt\CpptService;
@@ -16,7 +14,6 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
-use RuntimeException;
 
 class CpptController extends Controller
 {
@@ -25,16 +22,22 @@ class CpptController extends Controller
         private readonly KoreksiCpptService $koreksiCpptService
     ) {}
 
-    public function index(Request $request): View
-    {
+    public function index(
+        Request $request
+    ): View {
         $search = trim(
-            (string) $request->query('search', '')
+            (string) $request->query(
+                'search',
+                ''
+            )
         );
 
         $pendaftarans = $this->cpptService
             ->getActivePatients(
                 10,
-                $search !== '' ? $search : null
+                $search !== ''
+                    ? $search
+                    : null
             );
 
         return view(
@@ -98,59 +101,7 @@ class CpptController extends Controller
     }
 
     /**
-     * Tahap 1 CPPT:
-     * menyiapkan data yang akan dikirim langsung
-     * ke smart contract melalui catatCPPT().
-     *
-     * Belum menyimpan CPPT ke MySQL.
-     */
-    public function prepareBlockchain(
-        PrepareCpptBlockchainRequest $request,
-        Pendaftaran $pendaftaran
-    ): JsonResponse {
-        try {
-            $dto = CpptDTO::fromRequest(
-                $request
-            );
-
-            $walletAddressPerawat =
-                (string) $request->validated(
-                    'wallet_address_perawat'
-                );
-
-            $data = $this->cpptService
-                ->prepareBlockchain(
-                    dto: $dto,
-                    walletAddressPerawat:
-                        $walletAddressPerawat
-                );
-
-            return response()->json([
-                'success' => true,
-
-                'message' =>
-                    'Data CPPT siap dikirim ke blockchain.',
-
-                'data' => array_merge(
-                    $data,
-                    [
-                        'wallet_address_perawat' =>
-                            $walletAddressPerawat,
-                    ]
-                ),
-            ]);
-        } catch (\Throwable $e) {
-            return response()->json([
-                'success' => false,
-                'message' => $e->getMessage(),
-            ], 500);
-        }
-    }
-
-    /**
-     * Tahap 2 CPPT:
-     * menyimpan CPPT ke MySQL setelah transaksi
-     * catatCPPT() berhasil melalui MetaMask.
+     * Menyimpan CPPT baru langsung ke MySQL.
      */
     public function store(
         StoreCpptRequest $request,
@@ -161,31 +112,22 @@ class CpptController extends Controller
                 $request
             );
 
-            $walletAddressPerawat =
-                (string) $request->validated(
-                    'wallet_address_perawat'
-                );
-
-            $txHash =
-                (string) $request->validated(
-                    'tx_hash'
-                );
-
             $cppt = $this->cpptService
-                ->createAfterBlockchain(
-                    dto: $dto,
-                    walletAddressPerawat:
-                        $walletAddressPerawat,
-                    txHash:
-                        $txHash
+                ->create(
+                    $dto
                 );
 
+            /*
+             * Dukungan JSON sementara tetap dipertahankan
+             * agar controller tetap aman selama Blade lama
+             * belum selesai direvisi.
+             */
             if ($request->expectsJson()) {
                 return response()->json([
                     'success' => true,
 
                     'message' =>
-                        'CPPT berhasil disimpan setelah transaksi blockchain berhasil.',
+                        'Catatan CPPT berhasil disimpan.',
 
                     'data' => [
                         'id_cppt' =>
@@ -202,12 +144,6 @@ class CpptController extends Controller
 
                         'is_active' =>
                             $cppt->is_active,
-
-                        'tx_hash' =>
-                            $cppt->tx_hash,
-
-                        'wallet_address_perawat' =>
-                            $cppt->wallet_address_perawat,
                     ],
                 ]);
             }
@@ -219,7 +155,7 @@ class CpptController extends Controller
                 )
                 ->with(
                     'success',
-                    'Catatan CPPT berhasil ditambahkan dan tercatat di blockchain.'
+                    'Catatan CPPT berhasil ditambahkan.'
                 );
         } catch (\Throwable $e) {
             if ($request->expectsJson()) {
@@ -251,6 +187,7 @@ class CpptController extends Controller
                 'pendaftaran.dpjp',
                 'pendaftaran.kasur.ruangan',
                 'pembuat',
+                'verifikator',
                 'koreksi',
             ]);
 
@@ -283,90 +220,10 @@ class CpptController extends Controller
     }
 
     /**
-     * Tahap 1 koreksi CPPT:
-     * menyiapkan full snapshot CPPT versi baru
-     * untuk transaksi koreksiCPPT().
-     *
-     * Belum menyimpan versi koreksi ke MySQL.
-     */
-    public function prepareKoreksiBlockchain(
-        PrepareKoreksiCpptBlockchainRequest $request,
-        Cppt $cppt
-    ): JsonResponse {
-        try {
-            $cppt->load([
-                'pendaftaran',
-                'pembuat',
-                'koreksi',
-            ]);
-
-            /** @var \App\Models\User|null $user */
-            $user = $request->user();
-
-            if (!$user) {
-                throw new RuntimeException(
-                    'Pengguna tidak terautentikasi.'
-                );
-            }
-
-            $dto = CpptDTO::fromKoreksiRequest(
-                $request,
-                $cppt
-            );
-
-            $walletAddressPerawat =
-                (string) $request->validated(
-                    'wallet_address_perawat'
-                );
-
-            $data = $this->koreksiCpptService
-                ->prepareBlockchain(
-                    cpptAsal:
-                        $cppt,
-
-                    dto:
-                        $dto,
-
-                    user:
-                        $user,
-
-                    walletAddressPerawat:
-                        $walletAddressPerawat
-                );
-
-            return response()->json([
-                'success' => true,
-
-                'message' =>
-                    'Data koreksi CPPT siap dikirim ke blockchain.',
-
-                'data' => array_merge(
-                    [
-                        'id_cppt_asal' =>
-                            $cppt->id_cppt,
-                    ],
-                    $data,
-                    [
-                        'wallet_address_perawat' =>
-                            $walletAddressPerawat,
-                    ]
-                ),
-            ]);
-        } catch (\Throwable $e) {
-            return response()->json([
-                'success' => false,
-                'message' => $e->getMessage(),
-            ], 500);
-        }
-    }
-
-    /**
-     * Tahap 2 koreksi CPPT:
-     * menyimpan versi koreksi ke MySQL setelah
-     * koreksiCPPT() berhasil melalui MetaMask.
+     * Menyimpan versi koreksi CPPT langsung ke MySQL.
      */
     public function storeKoreksi(
-        StoreKoreksiCpptBlockchainRequest $request,
+        StoreKoreksiCpptRequest $request,
         Cppt $cppt
     ): RedirectResponse|JsonResponse {
         try {
@@ -380,30 +237,11 @@ class CpptController extends Controller
                 $cppt
             );
 
-            $walletAddressPerawat =
-                (string) $request->validated(
-                    'wallet_address_perawat'
-                );
-
-            $txHash =
-                (string) $request->validated(
-                    'tx_hash'
-                );
-
             $cpptKoreksi =
                 $this->koreksiCpptService
-                    ->simpanSetelahBlockchain(
-                        cpptAsal:
-                            $cppt,
-
-                        dto:
-                            $dto,
-
-                        walletAddressPerawat:
-                            $walletAddressPerawat,
-
-                        txHash:
-                            $txHash
+                    ->koreksi(
+                        cpptAsal: $cppt,
+                        dto: $dto
                     );
 
             if ($request->expectsJson()) {
@@ -411,7 +249,7 @@ class CpptController extends Controller
                     'success' => true,
 
                     'message' =>
-                        'Koreksi CPPT berhasil disimpan setelah transaksi blockchain berhasil.',
+                        'Koreksi CPPT berhasil disimpan.',
 
                     'data' => [
                         'id_cppt' =>
@@ -432,13 +270,6 @@ class CpptController extends Controller
 
                         'is_active' =>
                             $cpptKoreksi->is_active,
-
-                        'tx_hash' =>
-                            $cpptKoreksi->tx_hash,
-
-                        'wallet_address_perawat' =>
-                            $cpptKoreksi
-                                ->wallet_address_perawat,
                     ],
                 ]);
             }
@@ -450,7 +281,7 @@ class CpptController extends Controller
                 )
                 ->with(
                     'success',
-                    'Koreksi CPPT berhasil dibuat dan tercatat di blockchain.'
+                    'Koreksi CPPT berhasil disimpan.'
                 );
         } catch (\Throwable $e) {
             if ($request->expectsJson()) {

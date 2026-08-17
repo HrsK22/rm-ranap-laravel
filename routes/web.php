@@ -224,70 +224,48 @@ Route::middleware('auth')->group(function () {
             )->name('dashboard');
 
             /*
-             * Daftar pasien CPPT.
-             */
+            * Daftar pasien CPPT.
+            */
             Route::get(
                 'cppt',
                 [PerawatCpptController::class, 'index']
             )->name('cppt.index');
 
             /*
-             * Detail riwayat CPPT pasien.
-             */
+            * Detail riwayat CPPT pasien.
+            */
             Route::get(
                 'cppt/{pendaftaran}',
                 [PerawatCpptController::class, 'show']
             )->name('cppt.show');
 
             /*
-             * Form tambah CPPT.
-             */
+            * Form tambah CPPT.
+            */
             Route::get(
                 'cppt/{pendaftaran}/create',
                 [PerawatCpptController::class, 'create']
             )->name('cppt.create');
 
             /*
-             * Tahap 1:
-             * menyiapkan data untuk catatCPPT().
-             */
-            Route::post(
-                'cppt/{pendaftaran}/prepare-blockchain',
-                [PerawatCpptController::class, 'prepareBlockchain']
-            )->name('cppt.prepare-blockchain');
-
-            /*
-             * Tahap 2:
-             * menyimpan CPPT ke MySQL setelah
-             * transaksi catatCPPT() berhasil.
-             */
+            * Menyimpan CPPT langsung ke MySQL.
+            */
             Route::post(
                 'cppt/{pendaftaran}',
                 [PerawatCpptController::class, 'store']
             )->name('cppt.store');
 
             /*
-             * Form koreksi CPPT.
-             */
+            * Form koreksi CPPT.
+            */
             Route::get(
                 'cppt/{cppt}/koreksi',
                 [PerawatCpptController::class, 'koreksi']
             )->name('cppt.koreksi');
 
             /*
-             * Tahap 1 koreksi:
-             * menyiapkan data untuk koreksiCPPT().
-             */
-            Route::post(
-                'cppt/{cppt}/koreksi/prepare-blockchain',
-                [PerawatCpptController::class, 'prepareKoreksiBlockchain']
-            )->name('cppt.koreksi.prepare-blockchain');
-
-            /*
-             * Tahap 2 koreksi:
-             * menyimpan versi baru CPPT setelah
-             * koreksiCPPT() berhasil.
-             */
+            * Menyimpan versi koreksi CPPT langsung ke MySQL.
+            */
             Route::post(
                 'cppt/{cppt}/koreksi',
                 [PerawatCpptController::class, 'storeKoreksi']
