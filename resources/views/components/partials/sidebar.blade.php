@@ -486,8 +486,60 @@
                 <span class="text-sm">Verifikasi Rekam Medis</span>
             </x-ui.nav-link>
 
-        {{-- Menu Otoritas --}}
-        @elseif(Auth::user()->getRawRole() === 'Kepala Ruangan' || Auth::user()->getRawRole() === 'Kepala Rekam Medis')
+        {{-- Menu Kepala Ruangan --}}
+        @elseif(Auth::user()->getRawRole() === 'Kepala Ruangan')
+            <div class="pb-1">
+                <p class="px-4 py-2 text-[10px] font-bold uppercase tracking-[0.16em] text-teal-100/40">
+                    Utama
+                </p>
+            </div>
+
+            <x-ui.nav-link
+                href="{{ route('kepala-ruangan.dashboard') }}"
+                :active="request()->is('kepala-ruangan/dashboard')"
+            >
+                <svg
+                    class="mr-3 h-5 w-5 shrink-0"
+                    fill="none"
+                    stroke="currentColor"
+                    viewBox="0 0 24 24"
+                    aria-hidden="true"
+                >
+                    <path
+                        stroke-linecap="round"
+                        stroke-linejoin="round"
+                        stroke-width="2"
+                        d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6"
+                    />
+                </svg>
+
+                <span class="text-sm">Dashboard</span>
+            </x-ui.nav-link>
+
+            <x-ui.nav-link
+                href="{{ route('kepala-ruangan.verifikasi-rekam-medis.index') }}"
+                :active="request()->is('kepala-ruangan/verifikasi-rekam-medis*')"
+            >
+                <svg
+                    class="mr-3 h-5 w-5 shrink-0"
+                    fill="none"
+                    stroke="currentColor"
+                    viewBox="0 0 24 24"
+                    aria-hidden="true"
+                >
+                    <path
+                        stroke-linecap="round"
+                        stroke-linejoin="round"
+                        stroke-width="2"
+                        d="M5 8h14M5 8a2 2 0 110-4h14a2 2 0 110 4M5 8v10a2 2 0 002 2h10a2 2 0 002-2V8m-9 4h4"
+                    />
+                </svg>
+
+                <span class="text-sm">Verifikasi Rekam Medis</span>
+            </x-ui.nav-link>
+
+        {{-- Menu Kepala Rekam Medis --}}
+        @elseif(Auth::user()->getRawRole() === 'Kepala Rekam Medis')
             <div class="pb-1">
                 <p class="px-4 py-2 text-[10px] font-bold uppercase tracking-[0.16em] text-teal-100/40">
                     Utama
@@ -538,29 +590,27 @@
                 <span class="text-sm">Verifikasi Rekam Medis</span>
             </x-ui.nav-link>
 
-            @if(Auth::user()->getRawRole() === 'Kepala Rekam Medis')
-                <x-ui.nav-link
-                    href="{{ route('otoritas.arsip.index') }}"
-                    :active="request()->is('otoritas/arsip*')"
+            <x-ui.nav-link
+                href="{{ route('otoritas.arsip.index') }}"
+                :active="request()->is('otoritas/arsip*')"
+            >
+                <svg
+                    class="mr-3 h-5 w-5 shrink-0"
+                    fill="none"
+                    stroke="currentColor"
+                    viewBox="0 0 24 24"
+                    aria-hidden="true"
                 >
-                    <svg
-                        class="mr-3 h-5 w-5 shrink-0"
-                        fill="none"
-                        stroke="currentColor"
-                        viewBox="0 0 24 24"
-                        aria-hidden="true"
-                    >
-                        <path
-                            stroke-linecap="round"
-                            stroke-linejoin="round"
-                            stroke-width="2"
-                            d="M5 8h14M5 8a2 2 0 110-4h14a2 2 0 110 4M5 8v10a2 2 0 002 2h10a2 2 0 002-2V8m-9 4h4"
-                        />
-                    </svg>
+                    <path
+                        stroke-linecap="round"
+                        stroke-linejoin="round"
+                        stroke-width="2"
+                        d="M5 8h14M5 8a2 2 0 110-4h14a2 2 0 110 4M5 8v10a2 2 0 002 2h10a2 2 0 002-2V8m-9 4h4"
+                    />
+                </svg>
 
-                    <span class="text-sm">Arsip Rekam Medis</span>
-                </x-ui.nav-link>
-            @endif
+                <span class="text-sm">Arsip Rekam Medis</span>
+            </x-ui.nav-link>
         @endif
 
         {{-- Logout --}}

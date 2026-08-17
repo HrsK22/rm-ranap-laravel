@@ -16,6 +16,8 @@ use App\Http\Controllers\Dokter\CpptController as DokterCpptController;
 use App\Http\Controllers\Dokter\DashboardController as DokterDashboardController;
 use App\Http\Controllers\Dokter\ResumeMedisController;
 use App\Http\Controllers\Dokter\VerifikasiRekamMedisController as DokterVerifikasiRekamMedisController;
+use App\Http\Controllers\KepalaRuangan\DashboardController as KepalaRuanganDashboardController;
+use App\Http\Controllers\KepalaRuangan\VerifikasiRekamMedisController as KepalaRuanganVerifikasiRekamMedisController;
 use App\Http\Controllers\Otoritas\ArsipRekamMedisController;
 use App\Http\Controllers\Otoritas\DashboardController as OtoritasDashboardController;
 use App\Http\Controllers\Otoritas\VerifikasiRekamMedisController;
@@ -353,6 +355,56 @@ Route::middleware('auth')->group(function () {
                 'verifikasi-rekam-medis/{pendaftaran}/verify',
                 [DokterVerifikasiRekamMedisController::class, 'verify']
             )->name('verifikasi-rekam-medis.verify');
+        });
+
+    /*
+    |--------------------------------------------------------------------------
+    | Kepala Ruangan
+    |--------------------------------------------------------------------------
+    */
+    Route::prefix('kepala-ruangan')
+        ->middleware('role:Kepala Ruangan')
+        ->name('kepala-ruangan.')
+        ->group(function () {
+            Route::get(
+                'dashboard',
+                [KepalaRuanganDashboardController::class, 'index']
+            )->name('dashboard');
+
+            Route::get(
+                'verifikasi-rekam-medis',
+                [KepalaRuanganVerifikasiRekamMedisController::class, 'index']
+            )->name('verifikasi-rekam-medis.index');
+
+            Route::get(
+                'verifikasi-rekam-medis/{pendaftaran}',
+                [KepalaRuanganVerifikasiRekamMedisController::class, 'show']
+            )->name('verifikasi-rekam-medis.show');
+
+            Route::post(
+                'verifikasi-rekam-medis/{pendaftaran}/prepare',
+                [KepalaRuanganVerifikasiRekamMedisController::class, 'prepare']
+            )->name('verifikasi-rekam-medis.prepare');
+
+            Route::post(
+                'verifikasi-rekam-medis/{pendaftaran}/submitted',
+                [KepalaRuanganVerifikasiRekamMedisController::class, 'submitted']
+            )->name('verifikasi-rekam-medis.submitted');
+
+            Route::post(
+                'verifikasi-rekam-medis/{pendaftaran}/finalize',
+                [KepalaRuanganVerifikasiRekamMedisController::class, 'finalize']
+            )->name('verifikasi-rekam-medis.finalize');
+
+            Route::post(
+                'verifikasi-rekam-medis/{pendaftaran}/cancel',
+                [KepalaRuanganVerifikasiRekamMedisController::class, 'cancel']
+            )->name('verifikasi-rekam-medis.cancel');
+
+            Route::post(
+                'verifikasi-rekam-medis/{pendaftaran}/release-failed',
+                [KepalaRuanganVerifikasiRekamMedisController::class, 'releaseFailed']
+            )->name('verifikasi-rekam-medis.release-failed');
         });
 
     /*
