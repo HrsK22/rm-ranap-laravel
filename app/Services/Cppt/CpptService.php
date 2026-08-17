@@ -298,6 +298,134 @@ class CpptService
         ];
     }
 
+    public function verifyByDpjp(
+        Pendaftaran $pendaftaran,
+        Cppt $cppt,
+        int $idDpjp
+    ): Cppt {
+        $this->ensureDpjpCanAccessPendaftaran(
+            $pendaftaran,
+            $idDpjp
+        );
+
+        if (
+            (int) $cppt->id_pendaftaran
+            !== (int) $pendaftaran->id_pendaftaran
+        ) {
+            throw new RuntimeException(
+                'Data CPPT tidak sesuai dengan pendaftaran.'
+            );
+        }
+
+        if (
+            !in_array(
+                $pendaftaran->status_perawatan,
+                [
+                    'Dirawat',
+                    'Selesai',
+                ],
+                true
+            )
+        ) {
+            throw new RuntimeException(
+                'CPPT tidak dapat diverifikasi pada status pendaftaran saat ini.'
+            );
+        }
+
+        return DB::transaction(
+            function () use (
+                $pendaftaran,
+                $cppt,
+                $idDpjp
+            ) {
+                /*
+                * Lock CPPT agar verifikasi yang sama
+                * tidak dapat diproses bersamaan.
+                */
+                $cpptAktif = Cppt::query()
+                    ->where(
+                        'id_cppt',
+                        $cppt->id_cppt
+                    )
+                    ->lockForUpdate()
+                    ->firstOrFail();
+
+                if (
+                    (int) $cpptAktif->id_pendaftaran
+                    !== (int) $pendaftaran->id_pendaftaran
+                ) {
+                    throw new RuntimeException(
+                        'Data CPPT tidak sesuai dengan pendaftaran.'
+                    );
+                }
+
+                if (!$cpptAktif->isAktif()) {
+                    throw new RuntimeException(
+                        'Versi CPPT ini sudah tidak aktif.'
+                    );
+                }
+
+                if (
+                    $cpptAktif->verified_by_dpjp !== null
+                    || $cpptAktif->verified_at_dpjp !== null
+                ) {
+                    throw new RuntimeException(
+                        'Catatan CPPT sudah diverifikasi sebelumnya.'
+                    );
+                }
+
+                /*
+                * Cek current state rekam medis.
+                * Verifikasi individual CPPT tidak boleh dilakukan
+                * ketika finalisasi sedang berjalan atau sudah selesai.
+                */
+                $rekamMedis = DB::table(
+                    'rekam_medis_blockchains'
+                )
+                    ->where(
+                        'id_pendaftaran',
+                        $pendaftaran->id_pendaftaran
+                    )
+                    ->lockForUpdate()
+                    ->first();
+
+                if ($rekamMedis) {
+                    if (
+                        $rekamMedis->status_finalisasi !== 'idle'
+                        || $rekamMedis->locked_at !== null
+                    ) {
+                        throw new RuntimeException(
+                            'CPPT tidak dapat diverifikasi karena rekam medis sedang atau sudah difinalisasi.'
+                        );
+                    }
+
+                    /*
+                    * Jika keseluruhan rekam medis sudah diverifikasi
+                    * DPJP, tidak boleh ada verifikasi individual baru.
+                    */
+                    if (
+                        $rekamMedis->verified_by_dpjp !== null
+                        || $rekamMedis->verified_at_dpjp !== null
+                    ) {
+                        throw new RuntimeException(
+                            'CPPT tidak dapat diverifikasi karena keseluruhan rekam medis sudah diverifikasi oleh DPJP.'
+                        );
+                    }
+                }
+
+                $cpptAktif->update([
+                    'verified_by_dpjp' =>
+                        $idDpjp,
+
+                    'verified_at_dpjp' =>
+                        now(),
+                ]);
+
+                return $cpptAktif->refresh();
+            }
+        );
+    }
+
     private function getNextCpptKe(
         int $idPendaftaran
     ): int {

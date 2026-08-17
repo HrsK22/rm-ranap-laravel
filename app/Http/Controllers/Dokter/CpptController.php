@@ -3,11 +3,11 @@
 namespace App\Http\Controllers\Dokter;
 
 use App\Http\Controllers\Controller;
-use App\Http\Requests\Cppt\VerifyCpptBlockchainRequest;
+use App\Http\Requests\Cppt\VerifyCpptRequest;
 use App\Models\Cppt;
 use App\Models\Pendaftaran;
 use App\Services\Cppt\CpptService;
-use Illuminate\Http\JsonResponse;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
 use RuntimeException;
@@ -98,14 +98,14 @@ class CpptController extends Controller
     }
 
     /**
-     * Menyimpan hasil transaksi
-     * verifyCPPTByDPJP() ke MySQL.
+     * Memverifikasi versi CPPT aktif oleh DPJP
+     * langsung di MySQL.
      */
     public function verify(
-        VerifyCpptBlockchainRequest $request,
+        VerifyCpptRequest $request,
         Pendaftaran $pendaftaran,
         Cppt $cppt
-    ): JsonResponse {
+    ): RedirectResponse {
         try {
             /** @var \App\Models\User|null $user */
             $user = $request->user();
@@ -116,60 +116,37 @@ class CpptController extends Controller
                 );
             }
 
-            $cppt =
-                $this->cpptService
-                    ->verifyByDpjpBlockchain(
-                        pendaftaran:
-                            $pendaftaran,
+            $this->cpptService
+                ->verifyByDpjp(
+                    pendaftaran:
+                        $pendaftaran,
 
-                        cppt:
-                            $cppt,
+                    cppt:
+                        $cppt,
 
-                        idDpjp:
-                            (int) $user->getKey(),
+                    idDpjp:
+                        (int) $user->getKey()
+                );
 
-                        walletAddressDpjp:
-                            (string) $request->validated(
-                                'wallet_address_dpjp'
-                            ),
-
-                        txHashVerifDpjp:
-                            (string) $request->validated(
-                                'tx_hash_verif_dpjp'
-                            )
-                    );
-
-            return response()->json([
-                'success' => true,
-
-                'message' =>
-                    'Catatan CPPT berhasil diverifikasi oleh DPJP.',
-
-                'data' => [
-                    'id_cppt' =>
-                        $cppt->id_cppt,
-
-                    'cppt_ke' =>
-                        $cppt->cppt_ke,
-
-                    'versi' =>
-                        $cppt->versi,
-
-                    'is_verified_dpjp' =>
-                        $cppt->is_verified_dpjp,
-
-                    'wallet_address_dpjp' =>
-                        $cppt->wallet_address_dpjp,
-
-                    'tx_hash_verif_dpjp' =>
-                        $cppt->tx_hash_verif_dpjp,
-                ],
-            ]);
+            return redirect()
+                ->route(
+                    'dokter.cppt.show',
+                    $pendaftaran->id_pendaftaran
+                )
+                ->with(
+                    'success',
+                    'Catatan CPPT berhasil diverifikasi oleh DPJP.'
+                );
         } catch (\Throwable $e) {
-            return response()->json([
-                'success' => false,
-                'message' => $e->getMessage(),
-            ], 500);
+            return redirect()
+                ->route(
+                    'dokter.cppt.show',
+                    $pendaftaran->id_pendaftaran
+                )
+                ->with(
+                    'error',
+                    $e->getMessage()
+                );
         }
     }
 }
