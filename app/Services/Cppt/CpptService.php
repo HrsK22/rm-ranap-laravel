@@ -97,9 +97,51 @@ class CpptService
                 'id_dpjp',
                 $idDpjp
             )
-            ->where(
-                'status_perawatan',
-                'Dirawat'
+            ->where(function ($query) {
+                /*
+                * Pasien Dirawat tetap ditampilkan untuk
+                * proses verifikasi CPPT normal.
+                */
+                $query->where(
+                    'status_perawatan',
+                    'Dirawat'
+                )
+
+                /*
+                * Pasien Selesai hanya ditampilkan jika
+                * terdapat CPPT aktif yang harus
+                * diverifikasi ulang setelah koreksi.
+                */
+                ->orWhere(function ($q) {
+                    $q->where(
+                        'status_perawatan',
+                        'Selesai'
+                    )
+                    ->whereHas(
+                        'cppts',
+                        function ($cpptQuery) {
+                            $cpptQuery
+                                ->where(
+                                    'is_active',
+                                    true
+                                )
+                                ->where(
+                                    function ($verifikasiQuery) {
+                                        $verifikasiQuery
+                                            ->whereNull(
+                                                'verified_by_dpjp'
+                                            )
+                                            ->orWhereNull(
+                                                'verified_at_dpjp'
+                                            );
+                                    }
+                                );
+                        }
+                    );
+                });
+            })
+            ->orderByRaw(
+                "FIELD(status_perawatan, 'Dirawat', 'Selesai')"
             )
             ->orderBy(
                 'tanggal_masuk',

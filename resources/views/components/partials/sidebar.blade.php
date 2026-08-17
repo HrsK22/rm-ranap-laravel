@@ -464,6 +464,28 @@
                 <span class="text-sm">Resume Medis</span>
             </x-ui.nav-link>
 
+            <x-ui.nav-link
+                href="{{ route('dokter.verifikasi-rekam-medis.index') }}"
+                :active="request()->is('dokter/verifikasi-rekam-medis*')"
+            >
+                <svg
+                    class="mr-3 h-5 w-5 shrink-0"
+                    fill="none"
+                    stroke="currentColor"
+                    viewBox="0 0 24 24"
+                    aria-hidden="true"
+                >
+                    <path
+                        stroke-linecap="round"
+                        stroke-linejoin="round"
+                        stroke-width="2"
+                        d="M5 8h14M5 8a2 2 0 110-4h14a2 2 0 110 4M5 8v10a2 2 0 002 2h10a2 2 0 002-2V8m-9 4h4"
+                    />
+                </svg>
+
+                <span class="text-sm">Verifikasi Rekam Medis</span>
+            </x-ui.nav-link>
+
         {{-- Menu Otoritas --}}
         @elseif(Auth::user()->getRawRole() === 'Kepala Ruangan' || Auth::user()->getRawRole() === 'Kepala Rekam Medis')
             <div class="pb-1">

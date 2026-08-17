@@ -2,7 +2,7 @@
 
     {{-- Ringkasan utama --}}
     <section
-        class="mb-8 grid grid-cols-1 gap-6 sm:grid-cols-2 xl:grid-cols-3"
+        class="mb-8 grid grid-cols-1 gap-6 sm:grid-cols-2"
         aria-label="Ringkasan tugas Dokter DPJP"
     >
         {{-- Pasien rawat inap aktif --}}
@@ -129,9 +129,9 @@
             </a>
         </div>
 
-        {{-- Resume medis perlu dibuat --}}
+        {{-- Resume Medis perlu dibuat --}}
         <div
-            class="flex flex-col overflow-hidden rounded-2xl border border-outline-variant/30 bg-surface-container-lowest shadow-sm transition-colors hover:border-primary/40 sm:col-span-2 xl:col-span-1"
+            class="flex flex-col overflow-hidden rounded-2xl border border-outline-variant/30 bg-surface-container-lowest shadow-sm transition-colors hover:border-primary/40"
         >
             <div class="flex flex-1 flex-col p-6">
                 <div
@@ -173,6 +173,69 @@
                 class="flex items-center justify-between border-t border-outline-variant/20 bg-surface-container-low px-6 py-4 text-sm font-semibold text-error transition-colors hover:bg-error-container/20 focus:outline-none focus-visible:ring-2 focus-visible:ring-error/30"
             >
                 <span>Buat resume medis akhir</span>
+
+                <svg
+                    class="h-4 w-4"
+                    fill="none"
+                    stroke="currentColor"
+                    viewBox="0 0 24 24"
+                    aria-hidden="true"
+                >
+                    <path
+                        stroke-linecap="round"
+                        stroke-linejoin="round"
+                        stroke-width="2"
+                        d="M9 5l7 7-7 7"
+                    />
+                </svg>
+            </a>
+        </div>
+
+        {{-- Rekam Medis perlu diverifikasi --}}
+        <div
+            class="flex flex-col overflow-hidden rounded-2xl border border-outline-variant/30 bg-surface-container-lowest shadow-sm transition-colors hover:border-primary/40"
+        >
+            <div class="flex flex-1 flex-col p-6">
+                <div
+                    class="mb-5 flex h-12 w-12 items-center justify-center rounded-xl bg-primary/10 text-primary"
+                    aria-hidden="true"
+                >
+                    <svg
+                        class="h-7 w-7"
+                        fill="none"
+                        stroke="currentColor"
+                        viewBox="0 0 24 24"
+                        aria-hidden="true"
+                    >
+                        <path
+                            stroke-linecap="round"
+                            stroke-linejoin="round"
+                            stroke-width="2"
+                            d="M5 8h14M5 8a2 2 0 110-4h14a2 2 0 110 4M5 8v10a2 2 0 002 2h10a2 2 0 002-2V8m-9 4h4"
+                        />
+                    </svg>
+                </div>
+
+                <p class="text-sm font-medium text-on-surface-variant">
+                    Rekam Medis Perlu Diverifikasi
+                </p>
+
+                <div class="mt-1 flex items-end gap-2">
+                    <p class="text-4xl font-bold leading-tight text-on-surface">
+                        {{ $rekamMedisPerluDiverifikasi }}
+                    </p>
+
+                    <span class="pb-1 text-sm text-on-surface-variant">
+                        pasien
+                    </span>
+                </div>
+            </div>
+
+            <a
+                href="{{ route('dokter.verifikasi-rekam-medis.index') }}"
+                class="flex items-center justify-between border-t border-outline-variant/20 bg-surface-container-low px-6 py-4 text-sm font-semibold text-primary transition-colors hover:bg-primary/5 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/30"
+            >
+                <span>Verifikasi rekam medis</span>
 
                 <svg
                     class="h-4 w-4"

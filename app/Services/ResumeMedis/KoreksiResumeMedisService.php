@@ -275,6 +275,35 @@ class KoreksiResumeMedisService
     private function resetVerifikasiRekamMedisDpjp(
         int $idPendaftaran
     ): void {
+        $rekamMedis =
+            DB::table(
+                'rekam_medis_blockchains'
+            )
+                ->where(
+                    'id_pendaftaran',
+                    $idPendaftaran
+                )
+                ->first([
+                    'verified_by_dpjp',
+                    'verified_at_dpjp',
+                ]);
+
+        if (!$rekamMedis) {
+            return;
+        }
+
+        if (
+            $rekamMedis->verified_by_dpjp === null
+            && $rekamMedis->verified_at_dpjp === null
+        ) {
+            return;
+        }
+
+        $waktuInvalidasi = now();
+
+        /*
+        * Reset current-state verifikasi Rekam Medis.
+        */
         DB::table(
             'rekam_medis_blockchains'
         )
@@ -282,15 +311,6 @@ class KoreksiResumeMedisService
                 'id_pendaftaran',
                 $idPendaftaran
             )
-            ->where(function ($query) {
-                $query
-                    ->whereNotNull(
-                        'verified_by_dpjp'
-                    )
-                    ->orWhereNotNull(
-                        'verified_at_dpjp'
-                    );
-            })
             ->update([
                 'verified_by_dpjp' =>
                     null,
@@ -299,7 +319,29 @@ class KoreksiResumeMedisService
                     null,
 
                 'updated_at' =>
-                    now(),
+                    $waktuInvalidasi,
+            ]);
+
+        /*
+        * Riwayat verifikasi yang masih berlaku
+        * dinyatakan tidak berlaku akibat koreksi Resume.
+        */
+        DB::table(
+            'riwayat_verifikasi_rekam_medis'
+        )
+            ->where(
+                'id_pendaftaran',
+                $idPendaftaran
+            )
+            ->whereNull(
+                'invalidated_at'
+            )
+            ->update([
+                'invalidated_at' =>
+                    $waktuInvalidasi,
+
+                'updated_at' =>
+                    $waktuInvalidasi,
             ]);
     }
 

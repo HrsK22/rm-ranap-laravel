@@ -180,9 +180,9 @@ class KoreksiCpptService
                 ]);
 
                 /*
-                 * Jika keseluruhan rekam medis sebelumnya sudah
-                 * diverifikasi DPJP, perubahan data klinis
-                 * membatalkan verifikasi tersebut.
+                 * Perubahan data klinis setelah verifikasi
+                 * Rekam Medis keseluruhan membatalkan
+                 * current-state dan riwayat verifikasi aktif.
                  */
                 $this
                     ->resetVerifikasiRekamMedisDpjpJikaAda(
@@ -231,9 +231,9 @@ class KoreksiCpptService
      * Perubahan CPPT setelah verifikasi keseluruhan oleh DPJP
      * membuat verifikasi tersebut tidak lagi berlaku.
      *
-     * Riwayat verifikasi tetap disimpan pada tabel riwayat,
-     * sedangkan current state dikembalikan menjadi belum
-     * diverifikasi.
+     * Current-state dikembalikan menjadi belum diverifikasi,
+     * sedangkan riwayat verifikasi yang sebelumnya masih
+     * berlaku diberi waktu invalidasi.
      */
     private function resetVerifikasiRekamMedisDpjpJikaAda(
         int $idPendaftaran
@@ -261,6 +261,11 @@ class KoreksiCpptService
             return;
         }
 
+        $waktuInvalidasi = now();
+
+        /*
+         * Reset current-state verifikasi Rekam Medis.
+         */
         DB::table(
             'rekam_medis_blockchains'
         )
@@ -276,7 +281,29 @@ class KoreksiCpptService
                     null,
 
                 'updated_at' =>
-                    now(),
+                    $waktuInvalidasi,
+            ]);
+
+        /*
+         * Riwayat verifikasi yang masih berlaku
+         * dinyatakan tidak berlaku akibat koreksi.
+         */
+        DB::table(
+            'riwayat_verifikasi_rekam_medis'
+        )
+            ->where(
+                'id_pendaftaran',
+                $idPendaftaran
+            )
+            ->whereNull(
+                'invalidated_at'
+            )
+            ->update([
+                'invalidated_at' =>
+                    $waktuInvalidasi,
+
+                'updated_at' =>
+                    $waktuInvalidasi,
             ]);
     }
 }

@@ -15,6 +15,7 @@ use App\Http\Controllers\Auth\AuthController;
 use App\Http\Controllers\Dokter\CpptController as DokterCpptController;
 use App\Http\Controllers\Dokter\DashboardController as DokterDashboardController;
 use App\Http\Controllers\Dokter\ResumeMedisController;
+use App\Http\Controllers\Dokter\VerifikasiRekamMedisController as DokterVerifikasiRekamMedisController;
 use App\Http\Controllers\Otoritas\ArsipRekamMedisController;
 use App\Http\Controllers\Otoritas\DashboardController as OtoritasDashboardController;
 use App\Http\Controllers\Otoritas\VerifikasiRekamMedisController;
@@ -334,6 +335,24 @@ Route::middleware('auth')->group(function () {
                 'resume-medis/{resume}/koreksi',
                 [ResumeMedisController::class, 'storeKoreksi']
             )->name('resume-medis.koreksi.store');
+
+            /*
+             * Verifikasi Rekam Medis keseluruhan oleh DPJP.
+             */
+            Route::get(
+                'verifikasi-rekam-medis',
+                [DokterVerifikasiRekamMedisController::class, 'index']
+            )->name('verifikasi-rekam-medis.index');
+
+            Route::get(
+                'verifikasi-rekam-medis/{pendaftaran}',
+                [DokterVerifikasiRekamMedisController::class, 'show']
+            )->name('verifikasi-rekam-medis.show');
+
+            Route::post(
+                'verifikasi-rekam-medis/{pendaftaran}/verify',
+                [DokterVerifikasiRekamMedisController::class, 'verify']
+            )->name('verifikasi-rekam-medis.verify');
         });
 
     /*

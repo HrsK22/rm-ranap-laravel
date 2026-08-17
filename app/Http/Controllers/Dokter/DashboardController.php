@@ -36,20 +36,23 @@ class DashboardController extends Controller
          * verifikasi individual oleh DPJP.
          *
          * Pasien Dirawat maupun Selesai tetap dapat
-         * memiliki CPPT aktif yang perlu diselesaikan
-         * verifikasinya sebelum tahap berikutnya.
+         * memiliki CPPT aktif yang perlu diverifikasi,
+         * terutama setelah koreksi CPPT.
          */
         $cpptMenunggu = Cppt::query()
             ->where(
                 'is_active',
                 true
             )
-            ->whereNull(
-                'verified_by_dpjp'
-            )
-            ->whereNull(
-                'verified_at_dpjp'
-            )
+            ->where(function ($query) {
+                $query
+                    ->whereNull(
+                        'verified_by_dpjp'
+                    )
+                    ->orWhereNull(
+                        'verified_at_dpjp'
+                    );
+            })
             ->whereHas(
                 'pendaftaran',
                 function ($query) use ($idDpjp) {
@@ -72,8 +75,9 @@ class DashboardController extends Controller
         /*
          * 3. Resume Medis yang perlu dibuat.
          *
-         * Resume dibuat setelah perawatan pasien
-         * dinyatakan selesai.
+         * Resume dibuat saat pasien masih berstatus
+         * Dirawat. Setelah Resume V1 berhasil disimpan,
+         * proses rawat inap berubah menjadi Selesai.
          */
         $resumePerluDibuat = Pendaftaran::query()
             ->where(
@@ -90,8 +94,88 @@ class DashboardController extends Controller
             ->count();
 
         /*
-         * 4. Lima CPPT aktif terbaru yang masih
-         * membutuhkan verifikasi DPJP.
+         * 4. Rekam Medis yang siap dan masih perlu
+         * diverifikasi secara keseluruhan oleh DPJP.
+         *
+         * Syarat:
+         * - rawat inap telah selesai;
+         * - Resume Medis aktif tersedia;
+         * - terdapat CPPT aktif;
+         * - seluruh CPPT aktif telah diverifikasi;
+         * - verifikasi Rekam Medis DPJP belum berlaku;
+         * - belum masuk proses finalisasi.
+         */
+        $rekamMedisPerluDiverifikasi =
+            Pendaftaran::query()
+                ->where(
+                    'id_dpjp',
+                    $idDpjp
+                )
+                ->where(
+                    'status_perawatan',
+                    'Selesai'
+                )
+                ->whereHas(
+                    'resumeMedis'
+                )
+                ->whereHas(
+                    'cppts',
+                    function ($query) {
+                        $query->where(
+                            'is_active',
+                            true
+                        );
+                    }
+                )
+                ->whereDoesntHave(
+                    'cppts',
+                    function ($query) {
+                        $query
+                            ->where(
+                                'is_active',
+                                true
+                            )
+                            ->where(function ($verifikasiQuery) {
+                                $verifikasiQuery
+                                    ->whereNull(
+                                        'verified_by_dpjp'
+                                    )
+                                    ->orWhereNull(
+                                        'verified_at_dpjp'
+                                    );
+                            });
+                    }
+                )
+                ->where(function ($query) {
+                    $query
+                        ->whereDoesntHave(
+                            'rekamMedisBlockchain'
+                        )
+                        ->orWhereHas(
+                            'rekamMedisBlockchain',
+                            function ($rekamMedisQuery) {
+                                $rekamMedisQuery
+                                    ->where(
+                                        'status_finalisasi',
+                                        'idle'
+                                    )
+                                    ->whereNull(
+                                        'locked_at'
+                                    )
+                                    ->whereNull(
+                                        'verified_by_dpjp'
+                                    )
+                                    ->whereNull(
+                                        'verified_at_dpjp'
+                                    );
+                            }
+                        );
+                })
+                ->count();
+
+        /*
+         * 5. Lima CPPT aktif terbaru yang masih
+         * membutuhkan verifikasi individual DPJP.
          */
         $cpptTerbaru = Cppt::with([
                 'pendaftaran.pasien',
@@ -102,12 +186,15 @@ class DashboardController extends Controller
                 'is_active',
                 true
             )
-            ->whereNull(
-                'verified_by_dpjp'
-            )
-            ->whereNull(
-                'verified_at_dpjp'
-            )
+            ->where(function ($query) {
+                $query
+                    ->whereNull(
+                        'verified_by_dpjp'
+                    )
+                    ->orWhereNull(
+                        'verified_at_dpjp'
+                    );
+            })
             ->whereHas(
                 'pendaftaran',
                 function ($query) use ($idDpjp) {
@@ -138,6 +225,7 @@ class DashboardController extends Controller
                 'totalPasien',
                 'cpptMenunggu',
                 'resumePerluDibuat',
+                'rekamMedisPerluDiverifikasi',
                 'cpptTerbaru'
             )
         );
