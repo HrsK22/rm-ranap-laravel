@@ -18,6 +18,8 @@ use App\Http\Controllers\Dokter\ResumeMedisController;
 use App\Http\Controllers\Dokter\VerifikasiRekamMedisController as DokterVerifikasiRekamMedisController;
 use App\Http\Controllers\KepalaRuangan\DashboardController as KepalaRuanganDashboardController;
 use App\Http\Controllers\KepalaRuangan\VerifikasiRekamMedisController as KepalaRuanganVerifikasiRekamMedisController;
+use App\Http\Controllers\KepalaRekamMedis\DashboardController as KepalaRekamMedisDashboardController;
+use App\Http\Controllers\KepalaRekamMedis\ArsipRekamMedisController as KepalaRekamMedisArsipRekamMedisController;
 use App\Http\Controllers\Otoritas\ArsipRekamMedisController;
 use App\Http\Controllers\Otoritas\DashboardController as OtoritasDashboardController;
 use App\Http\Controllers\Otoritas\VerifikasiRekamMedisController;
@@ -405,6 +407,47 @@ Route::middleware('auth')->group(function () {
                 'verifikasi-rekam-medis/{pendaftaran}/release-failed',
                 [KepalaRuanganVerifikasiRekamMedisController::class, 'releaseFailed']
             )->name('verifikasi-rekam-medis.release-failed');
+        });
+
+    /*
+    |--------------------------------------------------------------------------
+    | KEPALA REKAM MEDIS
+    |--------------------------------------------------------------------------
+    */
+    Route::prefix('kepala-rekam-medis')
+        ->middleware('role:Kepala Rekam Medis')
+        ->name('kepala-rekam-medis.')
+        ->group(function () {
+            Route::get(
+                'dashboard',
+                [KepalaRekamMedisDashboardController::class, 'index']
+            )->name('dashboard');
+
+            /*
+             * Daftar pasien yang memiliki
+             * Arsip Rekam Medis finalized.
+             */
+            Route::get(
+                'arsip',
+                [KepalaRekamMedisArsipRekamMedisController::class, 'index']
+            )->name('arsip.index');
+
+            /*
+             * Riwayat Arsip Rekam Medis
+             * milik satu pasien.
+             */
+            Route::get(
+                'arsip/pasien/{pasien}',
+                [KepalaRekamMedisArsipRekamMedisController::class, 'riwayat']
+            )->name('arsip.riwayat');
+
+            /*
+             * Detail satu Arsip Rekam Medis.
+             */
+            Route::get(
+                'arsip/dokumen/{idPendaftaran}',
+                [KepalaRekamMedisArsipRekamMedisController::class, 'show']
+            )->name('arsip.show');
         });
 
     /*

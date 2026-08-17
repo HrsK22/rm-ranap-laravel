@@ -117,7 +117,7 @@ class AuthController extends Controller
         ) {
             return redirect()
                 ->route(
-                    'otoritas.dashboard'
+                    'kepala-rekam-medis.dashboard'
                 );
         }
 

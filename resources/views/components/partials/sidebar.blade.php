@@ -547,8 +547,8 @@
             </div>
 
             <x-ui.nav-link
-                href="{{ route('otoritas.dashboard') }}"
-                :active="request()->is('otoritas/dashboard')"
+                href="{{ route('kepala-rekam-medis.dashboard') }}"
+                :active="request()->is('kepala-rekam-medis/dashboard')"
             >
                 <svg
                     class="mr-3 h-5 w-5 shrink-0"
@@ -569,30 +569,8 @@
             </x-ui.nav-link>
 
             <x-ui.nav-link
-                href="{{ route('otoritas.verifikasi-resume.index') }}"
-                :active="request()->is('otoritas/verifikasi-resume*')"
-            >
-                <svg
-                    class="mr-3 h-5 w-5 shrink-0"
-                    fill="none"
-                    stroke="currentColor"
-                    viewBox="0 0 24 24"
-                    aria-hidden="true"
-                >
-                    <path
-                        stroke-linecap="round"
-                        stroke-linejoin="round"
-                        stroke-width="2"
-                        d="M5 8h14M5 8a2 2 0 110-4h14a2 2 0 110 4M5 8v10a2 2 0 002 2h10a2 2 0 002-2V8m-9 4h4"
-                    />
-                </svg>
-
-                <span class="text-sm">Verifikasi Rekam Medis</span>
-            </x-ui.nav-link>
-
-            <x-ui.nav-link
-                href="{{ route('otoritas.arsip.index') }}"
-                :active="request()->is('otoritas/arsip*')"
+                href="{{ route('kepala-rekam-medis.arsip.index') }}"
+                :active="request()->is('kepala-rekam-medis/arsip*')"
             >
                 <svg
                     class="mr-3 h-5 w-5 shrink-0"

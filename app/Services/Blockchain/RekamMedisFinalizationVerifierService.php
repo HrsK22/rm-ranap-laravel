@@ -47,6 +47,76 @@ class RekamMedisFinalizationVerifierService
     ) {}
 
     /**
+     * Membaca snapshot Rekam Medis final terbaru
+     * langsung dari state Smart Contract.
+     *
+     * Method ini digunakan oleh modul Arsip Rekam Medis
+     * untuk validasi integritas dan penyajian data klinis.
+     */
+    public function readFinalizedSnapshotForArchive(
+        string $noRegistrasi
+    ): array {
+        $noRegistrasi = trim(
+            $noRegistrasi
+        );
+
+        if ($noRegistrasi === '') {
+            throw new RuntimeException(
+                'Nomor registrasi tidak boleh kosong.'
+            );
+        }
+
+        /*
+        |--------------------------------------------------------------------------
+        | Pastikan RPC berada pada jaringan yang benar
+        |--------------------------------------------------------------------------
+        */
+
+        $expectedChainId =
+            (int) config(
+                'blockchain.chain_id'
+            );
+
+        if (
+            $this->rpc->getChainId()
+            !== $expectedChainId
+        ) {
+            throw new RuntimeException(
+                'RPC blockchain tidak terhubung ke jaringan Sepolia yang benar.'
+            );
+        }
+
+        /*
+        |--------------------------------------------------------------------------
+        | Contract RekamMedis
+        |--------------------------------------------------------------------------
+        */
+
+        $contractAddress =
+            $this->normalizeAddress(
+                (string) config(
+                    'blockchain.contract_address'
+                )
+            );
+
+        /*
+        |--------------------------------------------------------------------------
+        | Baca state terbaru Smart Contract
+        |--------------------------------------------------------------------------
+        |
+        | Rekam Medis yang sudah finalized bersifat immutable,
+        | sehingga pembacaan latest aman digunakan untuk arsip.
+        |
+        */
+
+        return $this->readFinalizedSnapshot(
+            $contractAddress,
+            $noRegistrasi,
+            'latest'
+        );
+    }
+
+    /**
      * Memverifikasi transaksi finalisasi Rekam Medis
      * dan membandingkan snapshot blockchain dengan MySQL.
      */
