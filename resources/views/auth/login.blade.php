@@ -7,7 +7,7 @@
 
         <p class="text-sm leading-relaxed text-on-surface-variant sm:text-base">
             Silakan masukkan alamat email dan kata sandi Anda untuk
-            mengakses sistem RS X.
+            mengakses sistem Rumah Sakit Umum Muhammadiyah Kota Cirebon.
         </p>
     </div>
 

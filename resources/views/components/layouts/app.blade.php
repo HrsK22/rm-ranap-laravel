@@ -13,7 +13,7 @@
         content="{{ csrf_token() }}"
     >
 
-    <title>{{ $title ?? 'Dashboard' }} - RS X</title>
+    <title>{{ $title ?? 'Dashboard' }} - Rumah Sakit Umum Muhammadiyah Kota Cirebon</title>
 
     {{-- Tailwind CSS dan JavaScript melalui Vite --}}
     @vite([

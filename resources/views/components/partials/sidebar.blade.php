@@ -12,25 +12,28 @@
 >
     {{-- Logo dan branding --}}
     <div class="relative flex h-20 shrink-0 items-center border-b border-white/10 px-5">
-        <a href="#" class="group flex items-center gap-3">
+        <a
+            href="#"
+            class="group flex items-center gap-3"
+            aria-label="Rumah Sakit Umum Muhammadiyah Kota Cirebon"
+        >
             <div
-                class="flex h-10 w-10 items-center justify-center rounded-lg border border-white/15 bg-white/10 transition-colors group-hover:bg-white/15"
+                class="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-white/15 bg-white/10 p-1.5 transition-colors group-hover:bg-white/15"
             >
-                <span
-                    class="material-symbols-outlined text-[24px] text-white"
-                    aria-hidden="true"
+                <img
+                    src="{{ asset('assets/images/logo-rsumc.png') }}"
+                    alt="Logo Rumah Sakit Umum Muhammadiyah Kota Cirebon"
+                    class="h-full w-full object-contain"
                 >
-                    health_and_safety
-                </span>
             </div>
 
-            <div>
+            <div class="min-w-0">
                 <p class="text-xl font-extrabold leading-none tracking-tight text-white">
-                    RSX
+                    RSUMC
                 </p>
 
                 <p class="mt-1 text-[10px] font-bold uppercase tracking-[0.16em] text-teal-100/50">
-                    Healthcare Mgmt
+                    Kota Cirebon
                 </p>
             </div>
         </a>

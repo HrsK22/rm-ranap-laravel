@@ -69,8 +69,8 @@
         }
 
         .logo-img {
-            width: 48px;
-            height: 48px;
+            width: 55px;
+            height: 55px;
             object-fit: contain;
         }
 
@@ -82,21 +82,28 @@
             border-radius: 50%;
             line-height: 46px;
             text-align: center;
-            font-size: 11px;
+            font-size: 8px;
             font-weight: bold;
+        }
+
+        .rs-prefix {
+            font-family: DejaVu Serif, serif;
+            font-size: 10px;
+            font-weight: bold;
+            line-height: 1;
         }
 
         .rs-name {
             font-family: DejaVu Serif, serif;
-            font-size: 13px;
+            font-size: 15px;
             font-weight: bold;
             line-height: 1.05;
         }
 
         .rs-address {
             margin-top: 2px;
-            font-size: 7.5px;
-            line-height: 1.2;
+            font-size: 8px;
+            line-height: 1.25;
         }
 
         .sticker-box {
@@ -512,14 +519,9 @@
 <body>
 
 @php
-    $logoCandidates = [
-        public_path('images/logo-rumah-sakit.png'),
-        public_path('images/logo-rsx.png'),
-        public_path('images/logo.png'),
-    ];
-
-    $logoPath = collect($logoCandidates)
-        ->first(fn ($path) => is_file($path));
+    $logoPath = public_path(
+        'assets/images/logo-rsumc.png'
+    );
 
     $formatDate = function ($date) {
         return $date
@@ -571,26 +573,31 @@
 <table class="kop">
     <tr>
         <td class="kop-logo">
-            @if($logoPath)
+            @if(is_file($logoPath))
                 <img
                     src="{{ $logoPath }}"
                     class="logo-img"
-                    alt="Logo Rumah Sakit"
+                    alt="Logo Rumah Sakit Umum Muhammadiyah Kota Cirebon"
                 >
             @else
                 <div class="logo-fallback">
-                    RSX
+                    RSUMC
                 </div>
             @endif
         </td>
 
         <td class="kop-identitas-rs">
+            <div class="rs-prefix">
+                RSU
+            </div>
+
             <div class="rs-name">
-                RUMAH SAKIT X
+                MUHAMMADIYAH
             </div>
 
             <div class="rs-address">
-                Rekam Medis Rawat Inap
+                Jl. Dr. Wahidin Sudirohusodo No. 79<br>
+                Cirebon
             </div>
         </td>
 
@@ -1086,26 +1093,31 @@
     <table class="kop">
         <tr>
             <td class="kop-logo">
-                @if($logoPath)
+                @if(is_file($logoPath))
                     <img
                         src="{{ $logoPath }}"
                         class="logo-img"
-                        alt="Logo Rumah Sakit"
+                        alt="Logo Rumah Sakit Umum Muhammadiyah Kota Cirebon"
                     >
                 @else
                     <div class="logo-fallback">
-                        RSX
+                        RSUMC
                     </div>
                 @endif
             </td>
 
             <td class="kop-identitas-rs">
+                <div class="rs-prefix">
+                    RSU
+                </div>
+
                 <div class="rs-name">
-                    RUMAH SAKIT X
+                    MUHAMMADIYAH
                 </div>
 
                 <div class="rs-address">
-                    Rekam Medis Rawat Inap
+                    Jl. Dr. Wahidin Sudirohusodo No. 79<br>
+                    Cirebon
                 </div>
             </td>
 
