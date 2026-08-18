@@ -82,6 +82,43 @@
         </x-ui.button>
     </div>
 
+    {{-- Pesan gagal download PDF --}}
+    @if(session('error'))
+        <div
+            class="mb-6 flex items-start gap-4 rounded-xl border border-error/30 bg-error-container/30 p-5 shadow-sm"
+            role="alert"
+        >
+            <div
+                class="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-error-container/60 text-error"
+            >
+                <svg
+                    class="h-5 w-5"
+                    fill="none"
+                    stroke="currentColor"
+                    viewBox="0 0 24 24"
+                    aria-hidden="true"
+                >
+                    <path
+                        stroke-linecap="round"
+                        stroke-linejoin="round"
+                        stroke-width="2"
+                        d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"
+                    />
+                </svg>
+            </div>
+
+            <div class="min-w-0">
+                <h3 class="text-sm font-bold text-error">
+                    Download PDF Gagal
+                </h3>
+
+                <p class="mt-1 text-sm leading-relaxed text-error">
+                    {{ session('error') }}
+                </p>
+            </div>
+        </div>
+    @endif
+
     {{-- Informasi pasien dan rawat inap --}}
     <x-ui.card>
         <div class="flex flex-col gap-5">
@@ -412,31 +449,69 @@
             </div>
         </div>
 
-        @if($rekamMedisBlockchain->tx_hash && $explorerBase)
-            <div class="mt-5 flex justify-end border-t border-outline-variant/20 pt-5">
-                <a
-                    href="{{ $explorerBase }}/{{ $rekamMedisBlockchain->tx_hash }}"
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    class="inline-flex w-full items-center justify-center gap-2 rounded-lg bg-primary px-4 py-2.5 text-sm font-semibold text-on-primary transition hover:opacity-90 sm:w-auto"
-                >
-                    <svg
-                        class="h-4 w-4"
-                        fill="none"
-                        stroke="currentColor"
-                        viewBox="0 0 24 24"
-                        aria-hidden="true"
+        {{-- Aksi Arsip --}}
+        @if(
+            ($isValid && $arsipData)
+            ||
+            ($rekamMedisBlockchain->tx_hash && $explorerBase)
+        )
+            <div
+                class="mt-5 flex flex-col gap-3 border-t border-outline-variant/20 pt-5 sm:flex-row sm:items-center sm:justify-end"
+            >
+                {{-- Download PDF hanya jika integritas valid --}}
+                @if($isValid && $arsipData)
+                    <a
+                        href="{{ route(
+                            'kepala-rekam-medis.arsip.download',
+                            $pendaftaran->id_pendaftaran
+                        ) }}"
+                        class="inline-flex w-full items-center justify-center gap-2 rounded-lg border border-primary bg-surface-container-lowest px-4 py-2.5 text-sm font-semibold text-primary transition hover:bg-primary/5 sm:w-auto"
                     >
-                        <path
-                            stroke-linecap="round"
-                            stroke-linejoin="round"
-                            stroke-width="2"
-                            d="M14 3h7m0 0v7m0-7L10 14M5 5h5M5 5a2 2 0 00-2 2v12a2 2 0 002 2h12a2 2 0 002-2v-5"
-                        />
-                    </svg>
+                        <svg
+                            class="h-4 w-4"
+                            fill="none"
+                            stroke="currentColor"
+                            viewBox="0 0 24 24"
+                            aria-hidden="true"
+                        >
+                            <path
+                                stroke-linecap="round"
+                                stroke-linejoin="round"
+                                stroke-width="2"
+                                d="M12 10v6m0 0l-3-3m3 3l3-3M6 20h12a2 2 0 002-2V8l-6-6H6a2 2 0 00-2 2v14a2 2 0 002 2z"
+                            />
+                        </svg>
 
-                    Lihat Bukti Blockchain
-                </a>
+                        Download PDF
+                    </a>
+                @endif
+
+                {{-- Bukti blockchain tetap dapat dilihat --}}
+                @if($rekamMedisBlockchain->tx_hash && $explorerBase)
+                    <a
+                        href="{{ $explorerBase }}/{{ $rekamMedisBlockchain->tx_hash }}"
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        class="inline-flex w-full items-center justify-center gap-2 rounded-lg bg-primary px-4 py-2.5 text-sm font-semibold text-on-primary transition hover:opacity-90 sm:w-auto"
+                    >
+                        <svg
+                            class="h-4 w-4"
+                            fill="none"
+                            stroke="currentColor"
+                            viewBox="0 0 24 24"
+                            aria-hidden="true"
+                        >
+                            <path
+                                stroke-linecap="round"
+                                stroke-linejoin="round"
+                                stroke-width="2"
+                                d="M14 3h7m0 0v7m0-7L10 14M5 5h5M5 5a2 2 0 00-2 2v12a2 2 0 002 2h12a2 2 0 002-2v-5"
+                            />
+                        </svg>
+
+                        Lihat Bukti Blockchain
+                    </a>
+                @endif
             </div>
         @endif
     </x-ui.card>

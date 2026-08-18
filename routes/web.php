@@ -448,6 +448,15 @@ Route::middleware('auth')->group(function () {
                 'arsip/dokumen/{idPendaftaran}',
                 [KepalaRekamMedisArsipRekamMedisController::class, 'show']
             )->name('arsip.show');
+
+            /*
+            * Download PDF Arsip Rekam Medis.
+            * Integritas akan divalidasi ulang sebelum PDF dibuat.
+            */
+            Route::get(
+                'arsip/dokumen/{idPendaftaran}/download',
+                [KepalaRekamMedisArsipRekamMedisController::class, 'download']
+            )->name('arsip.download');
         });
 
     /*

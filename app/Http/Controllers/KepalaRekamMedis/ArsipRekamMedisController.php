@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\Pasien;
 use App\Services\Arsip\ArsipRekamMedisService;
 use App\Services\Arsip\IntegritasArsipRekamMedisService;
+use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
 use RuntimeException;
@@ -166,6 +167,153 @@ class ArsipRekamMedisController extends Controller
                 'integritas',
                 'arsipData'
             )
+        );
+    }
+
+    /**
+     * Mengunduh Arsip Rekam Medis dalam bentuk PDF.
+     *
+     * Validasi integritas dilakukan ulang pada saat
+     * request download agar PDF tidak dibuat berdasarkan
+     * status validasi dari halaman yang sebelumnya dibuka.
+     *
+     * Data klinis PDF hanya berasal dari blockchain.
+     */
+    public function download(
+        Request $request,
+        int $idPendaftaran
+    ) {
+        $this->ensureKepalaRekamMedis(
+            $request
+        );
+
+        /*
+        |--------------------------------------------------------------------------
+        | 1. Ambil Arsip Rekam Medis finalized
+        |--------------------------------------------------------------------------
+        */
+
+        $pendaftaran =
+            $this->arsipService
+                ->getDetailPendaftaranFinal(
+                    $idPendaftaran
+                );
+
+        /*
+        |--------------------------------------------------------------------------
+        | 2. Validasi ulang MySQL terhadap blockchain
+        |--------------------------------------------------------------------------
+        */
+
+        $integritas =
+            $this->integritasService
+                ->validate(
+                    $pendaftaran
+                );
+
+        /*
+        |--------------------------------------------------------------------------
+        | 3. PDF hanya boleh dibuat apabila integritas valid
+        |--------------------------------------------------------------------------
+        */
+
+        if (
+            ($integritas['status'] ?? null)
+            !== 'valid'
+            ||
+            !($integritas['is_valid'] ?? false)
+            ||
+            empty($integritas['data'])
+        ) {
+            $message =
+                match (
+                    $integritas['status']
+                    ?? null
+                ) {
+                    'mismatch' =>
+                        'PDF tidak dapat diunduh karena integritas Arsip Rekam Medis tidak sesuai dengan blockchain.',
+
+                    'unavailable' =>
+                        'PDF tidak dapat diunduh karena validasi blockchain belum dapat dilakukan. Silakan coba kembali.',
+
+                    default =>
+                        'PDF tidak dapat diunduh karena integritas Arsip Rekam Medis belum dapat diverifikasi.',
+                };
+
+            return redirect()
+                ->route(
+                    'kepala-rekam-medis.arsip.show',
+                    $pendaftaran
+                        ->id_pendaftaran
+                )
+                ->with(
+                    'error',
+                    $message
+                );
+        }
+
+        /*
+        |--------------------------------------------------------------------------
+        | 4. Data klinis untuk PDF berasal dari blockchain
+        |--------------------------------------------------------------------------
+        */
+
+        $arsipData =
+            $integritas['data'];
+
+        $rekamMedisBlockchain =
+            $pendaftaran
+                ->rekamMedisBlockchain;
+
+        /*
+        |--------------------------------------------------------------------------
+        | 5. Bentuk nama file yang aman
+        |--------------------------------------------------------------------------
+        */
+
+        $noRegistrasi =
+            preg_replace(
+                '/[^A-Za-z0-9_-]+/',
+                '-',
+                (string) $pendaftaran
+                    ->no_registrasi
+            );
+
+        $filename =
+            'Rekam-Medis-'
+            . $noRegistrasi
+            . '.pdf';
+
+        /*
+        |--------------------------------------------------------------------------
+        | 6. Render PDF
+        |--------------------------------------------------------------------------
+        */
+
+        $pdf =
+            Pdf::loadView(
+                'kepala_rekam_medis.arsip.pdf',
+                [
+                    'pendaftaran' =>
+                        $pendaftaran,
+
+                    'rekamMedisBlockchain' =>
+                        $rekamMedisBlockchain,
+
+                    'arsipData' =>
+                        $arsipData,
+
+                    'dicetakPada' =>
+                        now(),
+                ]
+            )
+                ->setPaper(
+                    'a4',
+                    'portrait'
+                );
+
+        return $pdf->download(
+            $filename
         );
     }
 
