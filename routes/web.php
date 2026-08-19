@@ -4,8 +4,8 @@ use App\Http\Controllers\Admin\DashboardController as AdminDashboardController;
 use App\Http\Controllers\Admin\DiagnosisController;
 use App\Http\Controllers\Admin\KasurController;
 use App\Http\Controllers\Admin\KelasController;
-use App\Http\Controllers\Admin\PenggunaController;
 use App\Http\Controllers\Admin\OtorisasiWalletController;
+use App\Http\Controllers\Admin\PenggunaController;
 use App\Http\Controllers\Admin\RuanganController;
 use App\Http\Controllers\Admin\TindakanController;
 use App\Http\Controllers\Admisi\DashboardController as AdmisiDashboardController;
@@ -16,13 +16,10 @@ use App\Http\Controllers\Dokter\CpptController as DokterCpptController;
 use App\Http\Controllers\Dokter\DashboardController as DokterDashboardController;
 use App\Http\Controllers\Dokter\ResumeMedisController;
 use App\Http\Controllers\Dokter\VerifikasiRekamMedisController as DokterVerifikasiRekamMedisController;
+use App\Http\Controllers\KepalaRekamMedis\ArsipRekamMedisController as KepalaRekamMedisArsipRekamMedisController;
+use App\Http\Controllers\KepalaRekamMedis\DashboardController as KepalaRekamMedisDashboardController;
 use App\Http\Controllers\KepalaRuangan\DashboardController as KepalaRuanganDashboardController;
 use App\Http\Controllers\KepalaRuangan\VerifikasiRekamMedisController as KepalaRuanganVerifikasiRekamMedisController;
-use App\Http\Controllers\KepalaRekamMedis\DashboardController as KepalaRekamMedisDashboardController;
-use App\Http\Controllers\KepalaRekamMedis\ArsipRekamMedisController as KepalaRekamMedisArsipRekamMedisController;
-use App\Http\Controllers\Otoritas\ArsipRekamMedisController;
-use App\Http\Controllers\Otoritas\DashboardController as OtoritasDashboardController;
-use App\Http\Controllers\Otoritas\VerifikasiRekamMedisController;
 use App\Http\Controllers\Perawat\CpptController as PerawatCpptController;
 use App\Http\Controllers\Perawat\DashboardController as PerawatDashboardController;
 use App\Http\Controllers\ProfileController;
@@ -89,10 +86,6 @@ Route::middleware('auth')->group(function () {
         '/profile',
         [ProfileController::class, 'update']
     )->name('profile.update');
-
-    Route::get('/dashboard', function () {
-        return view('dashboard');
-    })->name('dashboard');
 
     /*
     |--------------------------------------------------------------------------
@@ -229,48 +222,48 @@ Route::middleware('auth')->group(function () {
             )->name('dashboard');
 
             /*
-            * Daftar pasien CPPT.
-            */
+             * Daftar pasien CPPT.
+             */
             Route::get(
                 'cppt',
                 [PerawatCpptController::class, 'index']
             )->name('cppt.index');
 
             /*
-            * Detail riwayat CPPT pasien.
-            */
+             * Detail riwayat CPPT pasien.
+             */
             Route::get(
                 'cppt/{pendaftaran}',
                 [PerawatCpptController::class, 'show']
             )->name('cppt.show');
 
             /*
-            * Form tambah CPPT.
-            */
+             * Form tambah CPPT.
+             */
             Route::get(
                 'cppt/{pendaftaran}/create',
                 [PerawatCpptController::class, 'create']
             )->name('cppt.create');
 
             /*
-            * Menyimpan CPPT langsung ke MySQL.
-            */
+             * Menyimpan CPPT langsung ke MySQL.
+             */
             Route::post(
                 'cppt/{pendaftaran}',
                 [PerawatCpptController::class, 'store']
             )->name('cppt.store');
 
             /*
-            * Form koreksi CPPT.
-            */
+             * Form koreksi CPPT.
+             */
             Route::get(
                 'cppt/{cppt}/koreksi',
                 [PerawatCpptController::class, 'koreksi']
             )->name('cppt.koreksi');
 
             /*
-            * Menyimpan versi koreksi CPPT langsung ke MySQL.
-            */
+             * Menyimpan versi koreksi CPPT langsung ke MySQL.
+             */
             Route::post(
                 'cppt/{cppt}/koreksi',
                 [PerawatCpptController::class, 'storeKoreksi']
@@ -310,8 +303,8 @@ Route::middleware('auth')->group(function () {
             )->name('cppt.verify');
 
             /*
-            * Resume Medis.
-            */
+             * Resume Medis.
+             */
             Route::get(
                 'resume-medis',
                 [ResumeMedisController::class, 'index']
@@ -328,8 +321,8 @@ Route::middleware('auth')->group(function () {
             )->name('resume-medis.store');
 
             /*
-            * Koreksi Resume Medis.
-            */
+             * Koreksi Resume Medis.
+             */
             Route::get(
                 'resume-medis/{resume}/koreksi',
                 [ResumeMedisController::class, 'koreksi']
@@ -361,7 +354,7 @@ Route::middleware('auth')->group(function () {
 
     /*
     |--------------------------------------------------------------------------
-    | Kepala Ruangan
+    | KEPALA RUANGAN
     |--------------------------------------------------------------------------
     */
     Route::prefix('kepala-ruangan')
@@ -450,79 +443,12 @@ Route::middleware('auth')->group(function () {
             )->name('arsip.show');
 
             /*
-            * Download PDF Arsip Rekam Medis.
-            * Integritas akan divalidasi ulang sebelum PDF dibuat.
-            */
+             * Download PDF Arsip Rekam Medis.
+             * Integritas akan divalidasi ulang sebelum PDF dibuat.
+             */
             Route::get(
                 'arsip/dokumen/{idPendaftaran}/download',
                 [KepalaRekamMedisArsipRekamMedisController::class, 'download']
             )->name('arsip.download');
-        });
-
-    /*
-    |--------------------------------------------------------------------------
-    | KEPALA RUANGAN / KEPALA REKAM MEDIS
-    |--------------------------------------------------------------------------
-    */
-    Route::prefix('otoritas')
-        ->middleware('role:Kepala Ruangan,Kepala Rekam Medis')
-        ->name('otoritas.')
-        ->group(function () {
-            Route::get(
-                '/dashboard',
-                [OtoritasDashboardController::class, 'index']
-            )->name('dashboard');
-
-            /*
-             * Verifikasi Rekam Medis.
-             */
-            Route::get(
-                'verifikasi-resume',
-                [VerifikasiRekamMedisController::class, 'index']
-            )->name('verifikasi-resume.index');
-
-            Route::get(
-                'verifikasi-resume/{pendaftaran}',
-                [VerifikasiRekamMedisController::class, 'show']
-            )->name('verifikasi-resume.show');
-
-            /*
-             * Tahap 1:
-             * menyiapkan snapshot CPPT aktif,
-             * Resume aktif, serta tx hash Karu
-             * jika tahapnya KRM.
-             */
-            Route::post(
-                'verifikasi-resume/{pendaftaran}/prepare-blockchain',
-                [VerifikasiRekamMedisController::class, 'prepareBlockchain']
-            )->name('verifikasi-resume.prepare-blockchain');
-
-            /*
-             * Tahap 2:
-             * menyimpan hasil transaksi validasi
-             * Karu/KRM ke MySQL.
-             */
-            Route::post(
-                'verifikasi-resume/{pendaftaran}/store',
-                [VerifikasiRekamMedisController::class, 'storeBlockchain']
-            )->name('verifikasi-resume.store');
-
-            /*
-             * Arsip Rekam Medis.
-             */
-            Route::get(
-                'arsip',
-                [ArsipRekamMedisController::class, 'index']
-            )->name('arsip.index');
-
-            Route::get(
-                'arsip/pasien/{pasien}',
-                [ArsipRekamMedisController::class, 'riwayat']
-            )->name('arsip.riwayat');
-
-            Route::get(
-                'arsip/dokumen/{pendaftaran}',
-                [ArsipRekamMedisController::class, 'show']
-            )->name('arsip.show');
         });
 });
